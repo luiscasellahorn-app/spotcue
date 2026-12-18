@@ -74,7 +74,7 @@ export default function CueSheetTable({
     : spots.filter((s) => visibleSpotIds.includes(s.id));
 
   const isCompact = project.spotDensity !== 'stacked';
-  const spotColWidth = isCompact ? 344 : 276;
+  const spotColWidth = isCompact ? 382 : 296;
   const opById = new Map(operators.map((op) => [op.id, op]));
 
   const spotCols = project.spotCols || [];
@@ -328,7 +328,7 @@ export default function CueSheetTable({
           <div className="min-w-full w-max pb-56">
             {/* Sticky Table Header */}
             <div
-              className={`sticky top-0 flex items-stretch bg-zinc-900 border-b border-zinc-700 text-[10px] font-mono text-zinc-400 select-none px-1.5 ${
+              className={`sticky top-0 flex items-stretch bg-zinc-900 border-b border-zinc-700 border-l border-l-transparent text-[10px] font-mono text-zinc-400 select-none px-1.5 ${
                 quickEditSpotId ? 'z-50' : 'z-40'
               }`}
             >
@@ -340,7 +340,7 @@ export default function CueSheetTable({
               {/* Sticky Left Resizable Global Column Header */}
               <div
                 style={{ width: project.globalWidth || 245 }}
-                className="sticky left-16 z-30 shrink-0 bg-zinc-900 border-r border-zinc-800 px-2 py-1.5 flex flex-col justify-center gap-0.5 text-left"
+                className="sticky left-16 z-30 shrink-0 bg-zinc-900 border-r border-zinc-700/90 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.8)] px-2 py-1.5 flex flex-col justify-center gap-0.5 text-left"
               >
                 <div className="flex items-center justify-between uppercase tracking-wider text-zinc-300 font-semibold">
                   <span>{t('cueSheet.timeHeader')}</span>

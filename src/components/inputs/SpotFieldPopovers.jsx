@@ -54,7 +54,7 @@ export function PosCombobox({ value = '', inheritedValue = '', disabled = false,
               inputRef.current?.select();
             }, 0);
           }}
-          className={`w-full px-1.5 py-0.5 rounded border text-left font-mono text-[11px] truncate flex items-center justify-between gap-1 ${
+          className={`w-full px-1 py-0.5 rounded border text-left font-mono text-[11px] truncate flex items-center justify-between gap-0.5 ${
             disabled
               ? 'bg-zinc-950/60 border-zinc-800/70 cursor-default'
               : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'
@@ -174,7 +174,7 @@ export function IntensityCombobox({
               inputRef.current?.select();
             }, 0);
           }}
-          className={`w-full px-1.5 py-0.5 rounded border text-left font-mono text-[11px] tabular-nums truncate flex items-center justify-between gap-1 ${
+          className={`w-full px-1 py-0.5 rounded border text-left font-mono text-[11px] tabular-nums truncate flex items-center justify-between gap-0.5 ${
             disabled
               ? 'bg-zinc-950/60 border-zinc-800/70 cursor-default'
               : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'

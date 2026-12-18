@@ -60,7 +60,7 @@ export default function CueRow({
   }, [cue.trigger, project.globalWidth]);
 
   const isCompact = project.spotDensity !== 'stacked';
-  const spotColWidth = isCompact ? 344 : 276;
+  const spotColWidth = isCompact ? 382 : 296;
 
   const globalColsMap = Object.fromEntries(
     (project.globalCols || []).map((c) => [c.id, c.visible])
@@ -137,7 +137,7 @@ export default function CueRow({
     switch (fieldId) {
       case 'pos':
         return (
-          <div key="pos" className={isCompact ? 'w-[54px] shrink-0' : 'flex-1 min-w-[54px]'}>
+          <div key="pos" className={isCompact ? 'w-[56px] shrink-0' : 'flex-1 min-w-[56px]'}>
             <PosCombobox
               value={action.pos || ''}
               inheritedValue={inherit ? eff.pos : ''}
@@ -148,7 +148,7 @@ export default function CueRow({
         );
       case 'intensity':
         return (
-          <div key="intensity" className={isCompact ? 'w-[56px] shrink-0' : 'flex-1 min-w-[56px]'}>
+          <div key="intensity" className={isCompact ? 'w-[60px] shrink-0' : 'flex-1 min-w-[60px]'}>
             <IntensityCombobox
               value={action.intensity || ''}
               inheritedValue={inherit ? eff.intensity : ''}
@@ -170,7 +170,7 @@ export default function CueRow({
         );
       case 'size':
         return (
-          <div key="size" className={isCompact ? 'flex-1 min-w-[66px]' : 'flex-1 min-w-[78px]'}>
+          <div key="size" className={isCompact ? 'flex-1 min-w-[82px]' : 'flex-1 min-w-[82px]'}>
             <SizeCombobox
               value={action.size || ''}
               inheritedValue={inherit ? eff.size : ''}
@@ -182,7 +182,7 @@ export default function CueRow({
         );
       case 'color':
         return (
-          <div key="color" className={isCompact ? 'flex-[1.15] min-w-[82px]' : 'flex-[1.2] min-w-[92px]'}>
+          <div key="color" className={isCompact ? 'flex-[1.25] min-w-[104px]' : 'flex-[1.25] min-w-[104px]'}>
             <ColorFrameCombobox
               value={action.color || ''}
               inheritedValue={inherit ? eff.color : ''}
@@ -371,7 +371,7 @@ export default function CueRow({
       {/* Sticky Left Global Block (top-aligned, proportional Timecode, multi-line Trigger, bottom Note) */}
       <div
         style={{ width: globalWidth }}
-        className={`sticky left-16 z-20 shrink-0 border-r border-zinc-800 p-1.5 flex flex-col justify-start gap-1 ${
+        className={`sticky left-16 z-20 shrink-0 border-r border-zinc-700/90 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.8)] p-1.5 flex flex-col justify-start gap-1 ${
           isSelected ? 'bg-[#081221]' : 'bg-zinc-950'
         }`}
       >
@@ -477,7 +477,7 @@ export default function CueRow({
           >
             {/* Line 1: UPPERCASE Command + Bold White Target */}
             <div className="flex items-center gap-1.5 text-left">
-              <div className={isCompact ? 'w-[116px] shrink-0' : 'w-[108px] shrink-0'}>
+              <div className="w-[118px] shrink-0">
                 <CommandCombobox
                   compact
                   value={action.cmd || ''}

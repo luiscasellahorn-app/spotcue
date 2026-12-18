@@ -112,11 +112,11 @@ export default function CommandCombobox({
               : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'
         }`}
       >
-        <span className="flex items-center gap-1.5 min-w-0 truncate">
+        <span className="flex items-center gap-1 min-w-0 truncate">
           {currentMeta ? (
             <>
               <CommandIcon cmd={value} className={`w-3.5 h-3.5 ${currentMeta.textClass}`} />
-              <span className={`font-bold uppercase tracking-wider text-[10.5px] truncate ${currentMeta.textClass}`}>
+              <span className={`font-bold uppercase tracking-wide text-[10.5px] truncate ${currentMeta.textClass}`}>
                 {currentLabel}
               </span>
             </>
