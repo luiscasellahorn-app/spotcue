@@ -34,6 +34,11 @@ import ShowModeView from './components/show/ShowModeView.jsx';
 import SpotsBoomerangTab from './components/followspots/SpotsBoomerangTab.jsx';
 import OperatorsCrewTab from './components/followspots/OperatorsCrewTab.jsx';
 import CastConfigView from './components/cast/CastConfigView.jsx';
+import PrintExportView from './components/print/PrintExportView.jsx';
+import ShowSettingsView from './components/views/ShowSettingsView.jsx';
+import PreferencesView from './components/views/PreferencesView.jsx';
+import BackupsView from './components/views/BackupsView.jsx';
+import AccountView from './components/views/AccountView.jsx';
 import SaveVersionModal from './components/modals/SaveVersionModal.jsx';
 import ExportSealModal from './components/modals/ExportSealModal.jsx';
 import NewProjectModal from './components/modals/NewProjectModal.jsx';
@@ -60,6 +65,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
   const [mode, setMode] = useState('edit'); // 'edit' | 'show'
   const [sheetViewMode, setSheetViewMode] = useState('table'); // 'table' | 'timeline'
   const [followspotsTab, setFollowspotsTab] = useState('spots'); // 'spots' | 'crew'
+  const [focusOperatorId, setFocusOperatorId] = useState(null);
   const [spotFilterId, setSpotFilterId] = useState(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [selectedCueId, setSelectedCueId] = useState(null);
@@ -514,8 +520,24 @@ function SpotCueShell({ workspace, setWorkspace }) {
     return imported;
   };
 
+  const requestSealAndExport = (exportLabel, actionCallback) => {
+    setSealModalState({
+      open: true,
+      exportLabel,
+      onConfirmed: actionCallback
+    });
+  };
+
   const handleConfirmSeal = ({ tag }) => {
     if (!realActiveProject) return;
+    if (previewVersion) {
+      const cb = sealModalState.onConfirmed;
+      setSealModalState({ open: false, exportLabel: '', onConfirmed: null });
+      if (typeof cb === 'function') {
+        cb(effectiveProject, previewVersion);
+      }
+      return;
+    }
     const { sealedProject, sealedVersion } = applyAutoSeal(realActiveProject, { tag });
     commitWorkspace((prev) => {
       const idx = prev.projects.findIndex((p) => p.id === realActiveProject.id);
@@ -529,6 +551,30 @@ function SpotCueShell({ workspace, setWorkspace }) {
     if (typeof cb === 'function') {
       cb(sealedProject, sealedVersion);
     }
+  };
+
+  const handleUpdatePreferences = (patch) => {
+    commitWorkspace((prev) => ({
+      ...prev,
+      appPreferences: {
+        ...prev.appPreferences,
+        ...patch
+      }
+    }));
+  };
+
+  const handleRestoreWorkspace = (nextWs) => {
+    setHistoryByProject({});
+    setPreviewVersionId(null);
+    setSelectedCueId(null);
+    setShowCueIndex(0);
+    commitWorkspace(nextWs);
+    setActiveView(nextWs.activeProjectId ? 'cuesheet' : 'projects');
+  };
+
+  const handleResetDemoWorkspace = () => {
+    const demo = createDemoWorkspace();
+    handleRestoreWorkspace(demo);
   };
 
   // Cue Sheet & Cast Quick-Add Mutations
@@ -914,7 +960,8 @@ function SpotCueShell({ workspace, setWorkspace }) {
                   isReadOnly={isReadOnly}
                   onUpdateProject={updateActiveProject}
                   onJumpToCrew={() => {
-                    handleAddOperator();
+                    const created = handleAddOperator();
+                    if (created?.id) setFocusOperatorId(created.id);
                     setFollowspotsTab('crew');
                   }}
                 />
@@ -922,6 +969,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
                 <OperatorsCrewTab
                   operators={workspace.operators}
                   activeProject={effectiveProject}
+                  focusOperatorId={focusOperatorId}
                   onAddOperator={handleAddOperator}
                   onUpdateOperator={handleUpdateOperator}
                   onDeleteOperator={handleDeleteOperator}
@@ -959,26 +1007,65 @@ function SpotCueShell({ workspace, setWorkspace }) {
       );
     }
 
-    // Milestone 5 complementary views placeholder during Milestone 4 build
-    return (
-      <div className="flex-1 flex items-center justify-center p-6 text-center">
-        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 max-w-md space-y-2">
-          <div className="text-xs font-mono uppercase text-[#0A84FF] font-bold">
-            {activeView}
-          </div>
-          <div className="text-sm font-semibold text-zinc-100">
-            {effectiveProject.title} ({effectiveProject.currentVersion})
-          </div>
-          <p className="text-xs text-zinc-400">
-            View arriving in Milestone 5.
-          </p>
-        </div>
-      </div>
-    );
+    if (activeView === 'print') {
+      return (
+        <PrintExportView
+          project={effectiveProject}
+          operators={workspace.operators}
+          orderedCues={orderedCues}
+          trackingByCue={trackingByCue}
+          designerName={workspace.appPreferences?.designerName || ''}
+          isReadOnly={isReadOnly}
+          onUpdateProject={updateActiveProject}
+          onRequestSeal={requestSealAndExport}
+        />
+      );
+    }
+
+    if (activeView === 'showSettings') {
+      return (
+        <ShowSettingsView
+          project={effectiveProject}
+          allProjects={workspace.projects}
+          isReadOnly={isReadOnly}
+          onUpdateProject={updateActiveProject}
+        />
+      );
+    }
+
+    if (activeView === 'preferences') {
+      return (
+        <PreferencesView
+          appPreferences={workspace.appPreferences}
+          onUpdatePreferences={handleUpdatePreferences}
+        />
+      );
+    }
+
+    if (activeView === 'backups') {
+      return (
+        <BackupsView
+          workspace={workspace}
+          onRestoreWorkspace={handleRestoreWorkspace}
+          onResetDemoWorkspace={handleResetDemoWorkspace}
+        />
+      );
+    }
+
+    if (activeView === 'account') {
+      return (
+        <AccountView
+          appPreferences={workspace.appPreferences}
+          onUpdatePreferences={handleUpdatePreferences}
+        />
+      );
+    }
+
+    return null;
   };
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-zinc-950 text-zinc-100 overflow-hidden">
+    <div className="app-shell-print-reset h-screen w-screen flex flex-col bg-zinc-950 text-zinc-100 overflow-hidden">
       <TopBar
         activeProject={effectiveProject}
         isDirty={isDirty}
@@ -1005,7 +1092,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
         />
       )}
 
-      <div className="flex-1 flex min-h-0 overflow-hidden">
+      <div className="app-shell-print-reset flex-1 flex min-h-0 overflow-hidden">
         {mode === 'edit' && (
           <Sidebar
             activeProject={effectiveProject}
@@ -1020,7 +1107,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
           />
         )}
 
-        <main className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-zinc-950">
+        <main className="app-shell-print-reset flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden bg-zinc-950">
           {renderMainContent()}
         </main>
       </div>

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ShieldAlert, Lock, Plus, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { isBirthdayUpcoming } from '../../utils/privacy.js';
@@ -16,13 +16,20 @@ function getInitials(name) {
 export default function OperatorsCrewTab({
   operators = [],
   activeProject,
+  focusOperatorId = null,
   onAddOperator,
   onUpdateOperator,
   onDeleteOperator
 }) {
   const { t } = useLang();
-  const [selectedId, setSelectedId] = useState(() => operators[0]?.id || null);
+  const [selectedId, setSelectedId] = useState(() => focusOperatorId || operators[0]?.id || null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
+
+  useEffect(() => {
+    if (focusOperatorId) {
+      setSelectedId(focusOperatorId);
+    }
+  }, [focusOperatorId]);
 
   const selected = operators.find((o) => o.id === selectedId) || operators[0] || null;
 

@@ -67,6 +67,15 @@
     display: none !important;
   }
 
+  .app-shell-print-reset {
+    display: block !important;
+    height: auto !important;
+    min-height: 0 !important;
+    width: 100% !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+  }
+
   .print-only-container {
     display: block !important;
     position: static !important;

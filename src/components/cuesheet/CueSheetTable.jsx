@@ -234,7 +234,7 @@ export default function CueSheetTable({
         renderTimelineSlot()
       ) : (
         <div className="flex-1 overflow-auto min-h-0 bg-zinc-950">
-          <div className="min-w-max">
+          <div className="min-w-max pb-52">
             {/* Sticky Table Header */}
             <div className="sticky top-0 z-20 flex items-stretch bg-zinc-900 border-b border-zinc-700 text-[10px] font-mono uppercase tracking-wider text-zinc-400 select-none">
               <div className="w-16 shrink-0 border-r border-zinc-800 px-2 py-2 flex items-center justify-center font-bold text-zinc-300">
