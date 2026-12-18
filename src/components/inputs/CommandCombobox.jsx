@@ -1,0 +1,194 @@
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { ChevronDown, Search, Ban } from 'lucide-react';
+import { COMMAND_LIST, COMMANDS_META } from '../../utils/tracking.js';
+import { translateWithDict } from '../../i18n/LangContext.jsx';
+import { useLang } from '../../i18n/LangContext.jsx';
+import { CommandIcon } from './CommandIcons.jsx';
+
+export default function CommandCombobox({
+  value,
+  isTracked = false,
+  disabled = false,
+  onSelect,
+  compact = false
+}) {
+  const { lang, t } = useLang();
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeIdx, setActiveIdx] = useState(0);
+  const containerRef = useRef(null);
+  const searchRef = useRef(null);
+
+  const options = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = COMMAND_LIST.map((cmdId) => {
+      const enLabel = translateWithDict('en', `commands.${cmdId}`);
+      const esLabel = translateWithDict('es', `commands.${cmdId}`);
+      const displayLabel = lang === 'es' ? esLabel : enLabel;
+      return {
+        id: cmdId,
+        label: displayLabel,
+        enLabel,
+        esLabel,
+        meta: COMMANDS_META[cmdId]
+      };
+    }).filter((item) => {
+      if (!q) return true;
+      return (
+        item.enLabel.toLowerCase().includes(q) ||
+        item.esLabel.toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q)
+      );
+    });
+    return [{ id: '', label: t('commands.noAction'), isClear: true }, ...list];
+  }, [query, lang, t]);
+
+  useEffect(() => {
+    if (!open) return;
+    setActiveIdx(0);
+    const id = setTimeout(() => searchRef.current?.focus(), 0);
+    const handleClickOutside = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => {
+      clearTimeout(id);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [open]);
+
+  const currentMeta = value ? COMMANDS_META[value] : null;
+  const currentLabel = value ? t(`commands.${value}`) : '';
+
+  const choose = (cmdId) => {
+    onSelect(cmdId);
+    setOpen(false);
+    setQuery('');
+  };
+
+  const handleKeyDown = (e) => {
+    if (!open) {
+      if (e.key === 'Enter' || e.key === ' ' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        if (!disabled) setOpen(true);
+      }
+      return;
+    }
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActiveIdx((i) => Math.min(options.length - 1, i + 1));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActiveIdx((i) => Math.max(0, i - 1));
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const chosen = options[activeIdx];
+      if (chosen) choose(chosen.id);
+    } else if (e.key === 'Tab') {
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div ref={containerRef} className="relative w-full text-left">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => !disabled && setOpen((o) => !o)}
+        onKeyDown={handleKeyDown}
+        className={`w-full flex items-center justify-between gap-1 rounded border text-left transition-colors ${
+          compact ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-1 text-xs'
+        } ${
+          disabled
+            ? 'bg-zinc-950/60 border-zinc-800/70 opacity-75 cursor-default'
+            : open
+              ? 'bg-zinc-900 border-[#0A84FF]'
+              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'
+        }`}
+      >
+        <span className="flex items-center gap-1.5 min-w-0 truncate">
+          {currentMeta ? (
+            <>
+              <CommandIcon cmd={value} className={`w-3.5 h-3.5 ${currentMeta.textClass}`} />
+              <span className={`font-semibold truncate ${currentMeta.textClass}`}>
+                {currentLabel}
+              </span>
+            </>
+          ) : isTracked ? (
+            <span className="text-zinc-500 italic text-[11px] font-medium truncate">
+              ↳ {t('commands.track')}
+            </span>
+          ) : (
+            <span className="text-zinc-600 text-[11px]">—</span>
+          )}
+        </span>
+        {!disabled && <ChevronDown className="w-3 h-3 text-zinc-500 shrink-0" />}
+      </button>
+
+      {open && (
+        <div
+          onKeyDown={handleKeyDown}
+          className="absolute left-0 top-full mt-1 w-56 z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden"
+        >
+          <div className="p-1.5 border-b border-zinc-800 flex items-center gap-1.5 bg-zinc-950">
+            <Search className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+            <input
+              ref={searchRef}
+              type="text"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setActiveIdx(0);
+              }}
+              placeholder={t('commands.searchPlaceholder')}
+              className="w-full bg-transparent text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
+            />
+          </div>
+          <div className="max-h-60 overflow-y-auto py-1">
+            {options.map((opt, idx) => {
+              const isHighlighted = idx === activeIdx;
+              const isSelected = opt.id === (value || '');
+              return (
+                <button
+                  key={opt.id || '__none'}
+                  type="button"
+                  onMouseEnter={() => setActiveIdx(idx)}
+                  onClick={() => choose(opt.id)}
+                  className={`w-full px-2.5 py-1.5 flex items-center justify-between text-left text-xs transition-colors ${
+                    isHighlighted ? 'bg-zinc-800' : 'hover:bg-zinc-800/60'
+                  } ${isSelected ? 'ring-1 ring-inset ring-[#0A84FF]/40' : ''}`}
+                >
+                  {opt.isClear ? (
+                    <span className="flex items-center gap-2 text-zinc-400">
+                      <Ban className="w-3.5 h-3.5" />
+                      <span>{opt.label}</span>
+                    </span>
+                  ) : (
+                    <>
+                      <span className={`flex items-center gap-2 font-medium ${opt.meta.textClass}`}>
+                        <CommandIcon cmd={opt.id} className="w-3.5 h-3.5" />
+                        <span>{opt.label}</span>
+                      </span>
+                      {lang === 'es' && opt.enLabel !== opt.esLabel && (
+                        <span className="text-[10px] text-zinc-500 font-mono">{opt.enLabel}</span>
+                      )}
+                      {lang === 'en' && opt.enLabel !== opt.esLabel && (
+                        <span className="text-[10px] text-zinc-500 font-mono">{opt.esLabel}</span>
+                      )}
+                    </>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

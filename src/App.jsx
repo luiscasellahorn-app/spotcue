@@ -20,13 +20,17 @@ import {
   restoreVersionSnapshot,
   deepClone
 } from './utils/versioning.js';
-import { getOrderedCues } from './utils/tracking.js';
+import { getOrderedCues, computeProjectTracking } from './utils/tracking.js';
 import { LangProvider, useLang } from './i18n/LangContext.jsx';
 import TopBar from './components/layout/TopBar.jsx';
 import Sidebar from './components/layout/Sidebar.jsx';
 import HistoryBanner from './components/layout/HistoryBanner.jsx';
 import ProjectsLibraryView from './components/views/ProjectsLibraryView.jsx';
 import VersionsView from './components/views/VersionsView.jsx';
+import CueSheetTable from './components/cuesheet/CueSheetTable.jsx';
+import CueInspector from './components/cuesheet/CueInspector.jsx';
+import CueTimelineView from './components/timeline/CueTimelineView.jsx';
+import ShowModeView from './components/show/ShowModeView.jsx';
 import SaveVersionModal from './components/modals/SaveVersionModal.jsx';
 import ExportSealModal from './components/modals/ExportSealModal.jsx';
 import NewProjectModal from './components/modals/NewProjectModal.jsx';
@@ -44,17 +48,15 @@ function isTypingElement(target) {
   );
 }
 
-function SpotCueShell({
-  workspace,
-  setWorkspace,
-  onChangeLang
-}) {
+function SpotCueShell({ workspace, setWorkspace }) {
   const { t } = useLang();
 
   const [activeView, setActiveView] = useState(() =>
     workspace.activeProjectId ? 'cuesheet' : 'projects'
   );
   const [mode, setMode] = useState('edit'); // 'edit' | 'show'
+  const [sheetViewMode, setSheetViewMode] = useState('table'); // 'table' | 'timeline'
+  const [spotFilterId, setSpotFilterId] = useState(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [selectedCueId, setSelectedCueId] = useState(null);
   const [showCueIndex, setShowCueIndex] = useState(0);
@@ -110,6 +112,16 @@ function SpotCueShell({
 
   const isSealed = Boolean(activeVersionRecord?.isSealed);
 
+  const orderedCues = useMemo(
+    () => (effectiveProject ? getOrderedCues(effectiveProject) : []),
+    [effectiveProject]
+  );
+
+  const trackingByCue = useMemo(
+    () => (effectiveProject ? computeProjectTracking(effectiveProject) : {}),
+    [effectiveProject]
+  );
+
   // Persist helper
   const commitWorkspace = useCallback(
     (updaterFn) => {
@@ -122,7 +134,7 @@ function SpotCueShell({
     [setWorkspace]
   );
 
-  // Mutates active project with optional Undo recording (never runs when read-only)
+  // Mutates active project with optional Undo recording
   const updateActiveProject = useCallback(
     (mutatorFn, { recordUndo = true } = {}) => {
       if (!realActiveProject || previewVersionId) return;
@@ -232,15 +244,25 @@ function SpotCueShell({
 
   // Redirect to Projects automatically if no active project
   useEffect(() => {
-    if (!realActiveProject && activeView !== 'projects' && !['preferences', 'backups', 'account'].includes(activeView)) {
+    if (
+      !realActiveProject &&
+      activeView !== 'projects' &&
+      !['preferences', 'backups', 'account'].includes(activeView)
+    ) {
       setActiveView('projects');
     }
   }, [realActiveProject, activeView]);
 
-  const orderedCues = useMemo(
-    () => (effectiveProject ? getOrderedCues(effectiveProject) : []),
-    [effectiveProject]
-  );
+  // Ensure valid spotFilterId when switching projects
+  useEffect(() => {
+    if (
+      spotFilterId &&
+      effectiveProject &&
+      !(effectiveProject.spots || []).some((s) => s.id === spotFilterId)
+    ) {
+      setSpotFilterId(null);
+    }
+  }, [effectiveProject, spotFilterId]);
 
   // Global Keyboard Shortcuts (Section 12)
   useEffect(() => {
@@ -310,7 +332,10 @@ function SpotCueShell({
         return;
       }
 
-      if ((mod && e.key.toLowerCase() === 'z' && e.shiftKey) || (mod && e.key.toLowerCase() === 'y')) {
+      if (
+        (mod && e.key.toLowerCase() === 'z' && e.shiftKey) ||
+        (mod && e.key.toLowerCase() === 'y')
+      ) {
         if (!isTypingElement(e.target) && canRedo) {
           e.preventDefault();
           handleRedo();
@@ -337,7 +362,7 @@ function SpotCueShell({
     commitWorkspace
   ]);
 
-  // Handlers
+  // Shell & Versioning Handlers
   const handleToggleSidebar = () => {
     commitWorkspace((prev) => ({
       ...prev,
@@ -444,6 +469,7 @@ function SpotCueShell({
       activeProjectId: saved.id
     }));
     setPreviewVersionId(null);
+    setSelectedCueId(cueId);
     setActiveView('cuesheet');
   };
 
@@ -484,14 +510,6 @@ function SpotCueShell({
     return imported;
   };
 
-  const requestSealAndExport = (exportLabel, actionCallback) => {
-    setSealModalState({
-      open: true,
-      exportLabel,
-      onConfirmed: actionCallback
-    });
-  };
-
   const handleConfirmSeal = ({ tag }) => {
     if (!realActiveProject) return;
     const { sealedProject, sealedVersion } = applyAutoSeal(realActiveProject, { tag });
@@ -509,6 +527,7 @@ function SpotCueShell({
     }
   };
 
+  // Cue Sheet & Cast Quick-Add Mutations
   const handleChangeCast = (nextCast) => {
     updateActiveProject((proj) => ({
       ...proj,
@@ -516,20 +535,221 @@ function SpotCueShell({
     }));
   };
 
+  const handleAddSection = () => {
+    updateActiveProject((proj) => {
+      const nextNum = String((proj.sections?.length || 0) + 1).padStart(2, '0');
+      const secId = generateId();
+      return {
+        ...proj,
+        sections: [
+          ...(proj.sections || []),
+          { id: secId, title: `${nextNum} - ${t('cueSheet.newSectionTitle')}`, collapsed: false }
+        ]
+      };
+    });
+  };
+
+  const handleRenameSection = (sectionId, nextTitle) => {
+    updateActiveProject((proj) => ({
+      ...proj,
+      sections: (proj.sections || []).map((s) =>
+        s.id === sectionId ? { ...s, title: nextTitle } : s
+      )
+    }));
+  };
+
+  const handleToggleSectionCollapse = (sectionId) => {
+    updateActiveProject(
+      (proj) => ({
+        ...proj,
+        sections: (proj.sections || []).map((s) =>
+          s.id === sectionId ? { ...s, collapsed: !s.collapsed } : s
+        )
+      }),
+      { recordUndo: false }
+    );
+  };
+
+  const handleDeleteSection = (sectionId) => {
+    updateActiveProject((proj) => ({
+      ...proj,
+      sections: (proj.sections || []).filter((s) => s.id !== sectionId),
+      cues: (proj.cues || []).filter((c) => c.sectionId !== sectionId)
+    }));
+  };
+
+  const handleAddCue = (sectionId) => {
+    const newId = generateId();
+    updateActiveProject((proj) => {
+      const maxNum = (proj.cues || []).reduce((acc, c) => {
+        const parsed = parseInt(c.num, 10);
+        return Number.isFinite(parsed) ? Math.max(acc, parsed) : acc;
+      }, 0);
+      const newCue = {
+        id: newId,
+        sectionId,
+        num: String(maxNum + 1),
+        flag: 'none',
+        timeMode: proj.defaultTimeMode || 'tc',
+        timecode: '',
+        isVisual: false,
+        trigger: '',
+        lxQ: '',
+        notes: '',
+        spots: {}
+      };
+      // Insert after last cue of target section
+      const cues = [...(proj.cues || [])];
+      let insertIdx = cues.length;
+      for (let i = cues.length - 1; i >= 0; i -= 1) {
+        if (cues[i].sectionId === sectionId) {
+          insertIdx = i + 1;
+          break;
+        }
+      }
+      cues.splice(insertIdx, 0, newCue);
+      return { ...proj, cues };
+    });
+    setSelectedCueId(newId);
+  };
+
+  const handleUpdateCue = (cueId, patch) => {
+    updateActiveProject((proj) => ({
+      ...proj,
+      cues: (proj.cues || []).map((c) => (c.id === cueId ? { ...c, ...patch } : c))
+    }));
+  };
+
+  const handleUpdateSpotAction = (cueId, spotId, nextAction) => {
+    updateActiveProject((proj) => ({
+      ...proj,
+      cues: (proj.cues || []).map((c) => {
+        if (c.id !== cueId) return c;
+        return {
+          ...c,
+          spots: {
+            ...(c.spots || {}),
+            [spotId]: nextAction
+          }
+        };
+      })
+    }));
+  };
+
+  const handleDeleteCue = (cueId) => {
+    updateActiveProject((proj) => ({
+      ...proj,
+      cues: (proj.cues || []).filter((c) => c.id !== cueId)
+    }));
+    if (selectedCueId === cueId) setSelectedCueId(null);
+  };
+
+  const handleDuplicateCue = (cueId) => {
+    const newId = generateId();
+    updateActiveProject((proj) => {
+      const cues = [...(proj.cues || [])];
+      const idx = cues.findIndex((c) => c.id === cueId);
+      if (idx === -1) return proj;
+      const src = cues[idx];
+      const copy = {
+        ...deepClone(src),
+        id: newId,
+        num: `${src.num}.5`
+      };
+      cues.splice(idx + 1, 0, copy);
+      return { ...proj, cues };
+    });
+    setSelectedCueId(newId);
+  };
+
+  const handleReorderCue = (draggedCueId, beforeCueId, targetSectionId) => {
+    updateActiveProject((proj) => {
+      const ordered = getOrderedCues(proj);
+      const draggedIdx = ordered.findIndex((c) => c.id === draggedCueId);
+      if (draggedIdx === -1) return proj;
+
+      const [dragged] = ordered.splice(draggedIdx, 1);
+      const updatedDragged = { ...dragged, sectionId: targetSectionId };
+
+      if (beforeCueId) {
+        const targetIdx = ordered.findIndex((c) => c.id === beforeCueId);
+        if (targetIdx !== -1) {
+          ordered.splice(targetIdx, 0, updatedDragged);
+        } else {
+          ordered.push(updatedDragged);
+        }
+      } else {
+        // Dropped onto section header -> place at start of that section
+        const firstInSec = ordered.findIndex((c) => c.sectionId === targetSectionId);
+        if (firstInSec !== -1) {
+          ordered.splice(firstInSec, 0, updatedDragged);
+        } else {
+          ordered.push(updatedDragged);
+        }
+      }
+
+      return { ...proj, cues: ordered };
+    });
+  };
+
+  const handleRenumberCues = () => {
+    updateActiveProject((proj) => {
+      const ordered = getOrderedCues(proj);
+      const numById = new Map(ordered.map((c, idx) => [c.id, String(idx + 1)]));
+      return {
+        ...proj,
+        cues: (proj.cues || []).map((c) => ({
+          ...c,
+          num: numById.get(c.id) || c.num
+        }))
+      };
+    });
+  };
+
+  const handleAddCharacterToCast = (charName) => {
+    const clean = String(charName || '').trim();
+    if (!clean) return;
+    updateActiveProject((proj) => {
+      const exists = (proj.characters || []).some(
+        (c) => c.name.trim().toLowerCase() === clean.toLowerCase()
+      );
+      if (exists) return proj;
+      const casts = {};
+      (proj.castGroups || []).forEach((g) => {
+        casts[g] = '';
+      });
+      return {
+        ...proj,
+        characters: [
+          ...(proj.characters || []),
+          {
+            id: generateId(),
+            name: clean,
+            category: 'Principal',
+            visualId: '',
+            casts
+          }
+        ]
+      };
+    });
+  };
+
+  const handleSelectCueFromTimeline = (cueId) => {
+    setSelectedCueId(cueId);
+    setInspectorOpen(true);
+  };
+
   const renderMainContent = () => {
     if (mode === 'show' && effectiveProject) {
       return (
-        <div className="flex-1 flex items-center justify-center p-6 text-center">
-          <div className="bg-zinc-900 border border-rose-500/40 rounded-xl p-6 max-w-md space-y-2">
-            <div className="text-xs font-mono text-rose-400 uppercase font-bold">
-              {t('app.showMode')}
-            </div>
-            <div className="text-sm font-semibold text-zinc-100">
-              {effectiveProject.title} · {orderedCues.length} cues
-            </div>
-            <p className="text-xs text-zinc-400">Cue Sheet & SHOW View arrive in Milestone 3.</p>
-          </div>
-        </div>
+        <ShowModeView
+          project={effectiveProject}
+          operators={workspace.operators}
+          orderedCues={orderedCues}
+          trackingByCue={trackingByCue}
+          activeIndex={showCueIndex}
+          onChangeIndex={setShowCueIndex}
+        />
       );
     }
 
@@ -544,6 +764,68 @@ function SpotCueShell({
           onImportSpotcue={handleImportSpotcue}
           onBackToActive={() => setActiveView('cuesheet')}
         />
+      );
+    }
+
+    if (activeView === 'cuesheet') {
+      return (
+        <div className="flex-1 flex min-h-0 overflow-hidden">
+          <CueSheetTable
+            project={effectiveProject}
+            orderedCues={orderedCues}
+            trackingByCue={trackingByCue}
+            isReadOnly={isReadOnly}
+            canUndo={canUndo}
+            canRedo={canRedo}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            sheetViewMode={sheetViewMode}
+            onChangeSheetViewMode={setSheetViewMode}
+            spotFilterId={spotFilterId}
+            onChangeSpotFilterId={setSpotFilterId}
+            inspectorOpen={inspectorOpen}
+            onToggleInspector={() => setInspectorOpen((v) => !v)}
+            selectedCueId={selectedCueId}
+            onSelectCue={(id) => setSelectedCueId(id)}
+            onUpdateProject={updateActiveProject}
+            onRenumberCues={handleRenumberCues}
+            onAddSection={handleAddSection}
+            onRenameSection={handleRenameSection}
+            onToggleSectionCollapse={handleToggleSectionCollapse}
+            onDeleteSection={handleDeleteSection}
+            onAddCue={handleAddCue}
+            onUpdateCue={handleUpdateCue}
+            onUpdateSpotAction={handleUpdateSpotAction}
+            onAddCharacterToCast={handleAddCharacterToCast}
+            onDeleteCue={handleDeleteCue}
+            onDuplicateCue={handleDuplicateCue}
+            onReorderCue={handleReorderCue}
+            renderTimelineSlot={() => (
+              <CueTimelineView
+                project={effectiveProject}
+                orderedCues={orderedCues}
+                trackingByCue={trackingByCue}
+                spotFilterId={spotFilterId}
+                selectedCueId={selectedCueId}
+                onSelectCue={handleSelectCueFromTimeline}
+              />
+            )}
+          />
+
+          <CueInspector
+            isOpen={inspectorOpen}
+            project={effectiveProject}
+            orderedCues={orderedCues}
+            selectedCueId={selectedCueId}
+            trackingByCue={trackingByCue}
+            isReadOnly={isReadOnly}
+            onSelectCue={(id) => setSelectedCueId(id)}
+            onClose={() => setInspectorOpen(false)}
+            onUpdateCue={handleUpdateCue}
+            onUpdateSpotAction={handleUpdateSpotAction}
+            onAddCharacterToCast={handleAddCharacterToCast}
+          />
+        </div>
       );
     }
 
@@ -563,7 +845,7 @@ function SpotCueShell({
       );
     }
 
-    // Milestone 3/4/5 views placeholder during Milestone 2 build
+    // Milestone 4/5 views placeholder during Milestone 3 build
     return (
       <div className="flex-1 flex items-center justify-center p-6 text-center">
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 max-w-md space-y-2">
@@ -574,7 +856,7 @@ function SpotCueShell({
             {effectiveProject.title} ({effectiveProject.currentVersion})
           </div>
           <p className="text-xs text-zinc-400">
-            Module view ready for Milestone 3–5 implementation. Undo steps: {projectHistory.past.length}.
+            Module view ready for Milestone 4–5 implementation.
           </p>
         </div>
       </div>
@@ -591,6 +873,10 @@ function SpotCueShell({
         mode={mode}
         onChangeMode={(nextMode) => {
           if (nextMode === 'show' && previewVersion) return;
+          if (nextMode === 'show' && selectedCueId) {
+            const idx = orderedCues.findIndex((c) => c.id === selectedCueId);
+            if (idx !== -1) setShowCueIndex(idx);
+          }
           setMode(nextMode);
         }}
         onOpenSaveModal={() => setSaveModalOpen(true)}
@@ -674,11 +960,7 @@ export default function App() {
       lang={workspace.appPreferences?.lang || 'en'}
       onChangeLang={handleChangeLang}
     >
-      <SpotCueShell
-        workspace={workspace}
-        setWorkspace={setWorkspace}
-        onChangeLang={handleChangeLang}
-      />
+      <SpotCueShell workspace={workspace} setWorkspace={setWorkspace} />
     </LangProvider>
   );
 }
