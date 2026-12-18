@@ -31,6 +31,9 @@ import CueSheetTable from './components/cuesheet/CueSheetTable.jsx';
 import CueInspector from './components/cuesheet/CueInspector.jsx';
 import CueTimelineView from './components/timeline/CueTimelineView.jsx';
 import ShowModeView from './components/show/ShowModeView.jsx';
+import SpotsBoomerangTab from './components/followspots/SpotsBoomerangTab.jsx';
+import OperatorsCrewTab from './components/followspots/OperatorsCrewTab.jsx';
+import CastConfigView from './components/cast/CastConfigView.jsx';
 import SaveVersionModal from './components/modals/SaveVersionModal.jsx';
 import ExportSealModal from './components/modals/ExportSealModal.jsx';
 import NewProjectModal from './components/modals/NewProjectModal.jsx';
@@ -56,6 +59,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
   );
   const [mode, setMode] = useState('edit'); // 'edit' | 'show'
   const [sheetViewMode, setSheetViewMode] = useState('table'); // 'table' | 'timeline'
+  const [followspotsTab, setFollowspotsTab] = useState('spots'); // 'spots' | 'crew'
   const [spotFilterId, setSpotFilterId] = useState(null);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [selectedCueId, setSelectedCueId] = useState(null);
@@ -739,6 +743,48 @@ function SpotCueShell({ workspace, setWorkspace }) {
     setInspectorOpen(true);
   };
 
+  // Shared Global Crew Directory CRUD (never marks any project as Edited)
+  const handleAddOperator = () => {
+    const newOp = {
+      id: generateId(),
+      name: 'New Operator',
+      callsign: '',
+      preferredBooth: '',
+      role: 'Principal',
+      birthday: '',
+      teamSport: '',
+      drink: '',
+      vibesNotes: ''
+    };
+    commitWorkspace((prev) => ({
+      ...prev,
+      operators: [...(prev.operators || []), newOp]
+    }));
+    return newOp;
+  };
+
+  const handleUpdateOperator = (opId, patch) => {
+    commitWorkspace((prev) => ({
+      ...prev,
+      operators: (prev.operators || []).map((op) =>
+        op.id === opId ? { ...op, ...patch } : op
+      )
+    }));
+  };
+
+  const handleDeleteOperator = (opId) => {
+    commitWorkspace((prev) => ({
+      ...prev,
+      operators: (prev.operators || []).filter((op) => op.id !== opId),
+      projects: (prev.projects || []).map((proj) => ({
+        ...proj,
+        spots: (proj.spots || []).map((sp) =>
+          sp.operatorId === opId ? { ...sp, operatorId: '' } : sp
+        )
+      }))
+    }));
+  };
+
   const renderMainContent = () => {
     if (mode === 'show' && effectiveProject) {
       return (
@@ -829,6 +875,74 @@ function SpotCueShell({ workspace, setWorkspace }) {
       );
     }
 
+    if (activeView === 'followspots') {
+      return (
+        <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+          <div className="h-10 shrink-0 border-b border-zinc-800 bg-zinc-900/70 px-4 flex items-center gap-2">
+            <div className="inline-flex rounded-md bg-zinc-950 border border-zinc-800 p-0.5 text-xs">
+              <button
+                type="button"
+                onClick={() => setFollowspotsTab('spots')}
+                className={`px-3 py-1 rounded font-semibold transition-colors ${
+                  followspotsTab === 'spots'
+                    ? 'bg-[#0A84FF] text-white'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {t('followspots.tabSpots')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setFollowspotsTab('crew')}
+                className={`px-3 py-1 rounded font-semibold transition-colors ${
+                  followspotsTab === 'crew'
+                    ? 'bg-[#0A84FF] text-white'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {t('followspots.tabCrew')}
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-6">
+            <div className="max-w-6xl mx-auto">
+              {followspotsTab === 'spots' ? (
+                <SpotsBoomerangTab
+                  project={effectiveProject}
+                  operators={workspace.operators}
+                  isReadOnly={isReadOnly}
+                  onUpdateProject={updateActiveProject}
+                  onJumpToCrew={() => {
+                    handleAddOperator();
+                    setFollowspotsTab('crew');
+                  }}
+                />
+              ) : (
+                <OperatorsCrewTab
+                  operators={workspace.operators}
+                  activeProject={effectiveProject}
+                  onAddOperator={handleAddOperator}
+                  onUpdateOperator={handleUpdateOperator}
+                  onDeleteOperator={handleDeleteOperator}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (activeView === 'cast') {
+      return (
+        <CastConfigView
+          project={effectiveProject}
+          isReadOnly={isReadOnly}
+          onUpdateProject={updateActiveProject}
+        />
+      );
+    }
+
     if (activeView === 'versions') {
       return (
         <VersionsView
@@ -845,7 +959,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
       );
     }
 
-    // Milestone 4/5 views placeholder during Milestone 3 build
+    // Milestone 5 complementary views placeholder during Milestone 4 build
     return (
       <div className="flex-1 flex items-center justify-center p-6 text-center">
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-6 max-w-md space-y-2">
@@ -856,7 +970,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
             {effectiveProject.title} ({effectiveProject.currentVersion})
           </div>
           <p className="text-xs text-zinc-400">
-            Module view ready for Milestone 4–5 implementation.
+            View arriving in Milestone 5.
           </p>
         </div>
       </div>
