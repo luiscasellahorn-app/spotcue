@@ -1,0 +1,894 @@
+import { generateId } from '../utils/storage.js';
+import { extractContent } from '../utils/versioning.js';
+import leeFilters from './leeFilters.json';
+import roscoFilters from './roscoFilters.json';
+
+export const SPOT_ACCENT_PALETTE = [
+  '#A855F7', // FS 1 Violet
+  '#EC4899', // FS 2 Fuchsia
+  '#818CF8', // FS 3 Indigo
+  '#14B8A6', // FS 4 Teal
+  '#06B6D4', // FS 5 Cyan
+  '#C084FC', // FS 6 Lavender
+  '#3B82F6', // FS 7 Blue
+  '#F472B6'  // FS 8 Rose
+];
+
+export const PROJECT_LOGO_COLORS = [
+  '#0A84FF',
+  '#A855F7',
+  '#EC4899',
+  '#14B8A6',
+  '#818CF8',
+  '#F59E0B',
+  '#10B981',
+  '#F43F5E'
+];
+
+export const DEFAULT_BEAM_SIZES = [
+  'Pinspot',
+  'Head',
+  'Head & Shoulders',
+  'Bust',
+  'Waist',
+  'Three-Quarter',
+  'Full Body',
+  'Full Stage'
+];
+
+export const DEFAULT_POS_PRESETS = [
+  'DSC',
+  'CS',
+  'USC',
+  'DSL',
+  'DSR',
+  'SL',
+  'SR',
+  'USL',
+  'USR',
+  'Podium',
+  'Apron'
+];
+
+export const DEFAULT_GLOBAL_COLS = [
+  { id: 'timecode', visible: true },
+  { id: 'lxQ', visible: true },
+  { id: 'trigger', visible: true },
+  { id: 'notes', visible: true }
+];
+
+export const DEFAULT_SPOT_COLS = [
+  { id: 'pos', row: 2, visible: true },
+  { id: 'intensity', row: 2, visible: true },
+  { id: 'time', row: 2, visible: true },
+  { id: 'size', row: 3, visible: true },
+  { id: 'color', row: 3, visible: true },
+  { id: 'spotNotes', row: 4, visible: false }
+];
+
+export const ALL_GEL_CATALOG = [...leeFilters, ...roscoFilters];
+
+function computeUpcomingBirthdayISO(offsetDays = 2, birthYear = 1991) {
+  const target = new Date();
+  target.setDate(target.getDate() + offsetDays);
+  const mm = String(target.getMonth() + 1).padStart(2, '0');
+  const dd = String(target.getDate()).padStart(2, '0');
+  return `${birthYear}-${mm}-${dd}`;
+}
+
+function makeFrame(slot, code, brand, name, hex) {
+  return {
+    id: generateId(),
+    slot,
+    code,
+    brand,
+    name,
+    hex
+  };
+}
+
+export function createDefaultBoomerang() {
+  return [
+    makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
+    makeFrame('F1', 'L201', 'LEE', 'Full C.T. Blue', '#C2E0FF'),
+    makeFrame('F2', 'L205', 'LEE', 'Half C.T. Orange', '#FFD6B0'),
+    makeFrame('F3', 'R302', 'Rosco', 'Pale Bastard Amber', '#FCE8D5'),
+    makeFrame('F4', 'L119', 'LEE', 'Dark Blue', '#0055FF')
+  ];
+}
+
+export function createFollowspotTemplate(index, operatorId = '') {
+  const num = index + 1;
+  const accent = SPOT_ACCENT_PALETTE[index % SPOT_ACCENT_PALETTE.length];
+  const locations = ['FOH Port', 'FOH Stbd', 'Balcony Left', 'Balcony Right', 'Truss Left', 'Truss Right'];
+  return {
+    id: generateId(),
+    name: `FS ${num}`,
+    location: locations[index % locations.length],
+    accent,
+    fixtureModel: num <= 2 ? 'Robert Juliat Cyrano 2500W' : 'Robert Juliat Aramis 2500W',
+    lensSetup: num <= 2 ? 'Short Throw 7°–14.5° · Soft Frost F5' : 'Long Throw 4.5°–8°',
+    operatorId,
+    boothNotes: '',
+    frames: createDefaultBoomerang()
+  };
+}
+
+export function createDemoWorkspace() {
+  const now = new Date().toISOString();
+  const yesterday = new Date(Date.now() - 86400000).toISOString();
+
+  // Shared global crew directory (4 operators, 1 upcoming birthday within +2 days)
+  const opCharly = {
+    id: generateId(),
+    name: 'Carlos Méndez',
+    callsign: 'Charly',
+    preferredBooth: 'FOH Port',
+    role: 'Principal',
+    birthday: computeUpcomingBirthdayISO(2, 1991),
+    teamSport: 'River Plate / Cycling',
+    drink: 'Mate amargo',
+    vibesNotes: 'Always brings extra black gaff tape. Loves 90s rock.'
+  };
+
+  const opHan = {
+    id: generateId(),
+    name: 'Hannah Brooks',
+    callsign: 'Han',
+    preferredBooth: 'FOH Stbd',
+    role: 'Principal',
+    birthday: '1994-06-14',
+    teamSport: 'Arsenal / Climbing',
+    drink: 'Oat Flat White',
+    vibesNotes: 'Super sharp on downbeat snap cues.'
+  };
+
+  const opMati = {
+    id: generateId(),
+    name: 'Mateo Álvarez',
+    callsign: 'Mati',
+    preferredBooth: 'Balcony Left',
+    role: 'Swing',
+    birthday: '1996-09-22',
+    teamSport: 'Formula 1 / Trail Run',
+    drink: 'Double Espresso',
+    vibesNotes: 'Prefers iris cues called 2 beats early.'
+  };
+
+  const opClaire = {
+    id: generateId(),
+    name: 'Claire Dubois',
+    callsign: 'Claire',
+    preferredBooth: 'Balcony Right',
+    role: 'Principal',
+    birthday: '1989-03-08',
+    teamSport: 'Tennis / Opera',
+    drink: 'Earl Grey Tea',
+    vibesNotes: 'Keep edge slightly soft during Act I duet.'
+  };
+
+  const operators = [opCharly, opHan, opMati, opClaire];
+
+  // --- Project 1: Oceanic Gala (4 spots, 2 sections, 6 rich cues) ---
+  const ogSpot1 = {
+    id: generateId(),
+    name: 'FS 1',
+    location: 'FOH Port',
+    accent: SPOT_ACCENT_PALETTE[0],
+    fixtureModel: 'Robert Juliat Cyrano 2500W',
+    lensSetup: 'Short Throw 7°–14.5° · Soft Frost F5',
+    operatorId: opCharly.id,
+    boothNotes: 'Keep edge slightly soft during ballads.',
+    frames: [
+      makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
+      makeFrame('F1', 'L201', 'LEE', 'Full C.T. Blue', '#C2E0FF'),
+      makeFrame('F2', 'L205', 'LEE', 'Half C.T. Orange', '#FFD6B0'),
+      makeFrame('F3', 'R302', 'Rosco', 'Pale Bastard Amber', '#FCE8D5'),
+      makeFrame('F4', 'L119', 'LEE', 'Dark Blue', '#0055FF')
+    ]
+  };
+
+  const ogSpot2 = {
+    id: generateId(),
+    name: 'FS 2',
+    location: 'FOH Stbd',
+    accent: SPOT_ACCENT_PALETTE[1],
+    fixtureModel: 'Robert Juliat Cyrano 2500W',
+    lensSetup: 'Short Throw 7°–14.5°',
+    operatorId: opHan.id,
+    boothNotes: 'Match FS 1 trim on center duet.',
+    frames: [
+      makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
+      makeFrame('F1', 'L201', 'LEE', 'Full C.T. Blue', '#C2E0FF'),
+      makeFrame('F2', 'L205', 'LEE', 'Half C.T. Orange', '#FFD6B0'),
+      makeFrame('F3', 'R302', 'Rosco', 'Pale Bastard Amber', '#FCE8D5'),
+      makeFrame('F4', 'L119', 'LEE', 'Dark Blue', '#0055FF')
+    ]
+  };
+
+  const ogSpot3 = {
+    id: generateId(),
+    name: 'FS 3',
+    location: 'Balcony Left',
+    accent: SPOT_ACCENT_PALETTE[2],
+    fixtureModel: 'Robert Juliat Aramis 2500W',
+    lensSetup: 'Long Throw 4.5°–8°',
+    operatorId: opMati.id,
+    boothNotes: 'Watch USR masking curtain clearance.',
+    frames: [
+      makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
+      makeFrame('F1', 'L202', 'LEE', 'Half C.T. Blue', '#DBEEFF'),
+      makeFrame('F2', 'L204', 'LEE', 'Full C.T. Orange', '#FFB878'),
+      makeFrame('F3', 'R54', 'Rosco', 'Special Lavender', '#D4C2FF'),
+      makeFrame('F4', 'L161', 'LEE', 'Slate Blue', '#7CC2FF')
+    ]
+  };
+
+  const ogSpot4 = {
+    id: generateId(),
+    name: 'FS 4',
+    location: 'Balcony Right',
+    accent: SPOT_ACCENT_PALETTE[3],
+    fixtureModel: 'Robert Juliat Aramis 2500W',
+    lensSetup: 'Long Throw 4.5°–8°',
+    operatorId: opClaire.id,
+    boothNotes: 'Tight pinspot focus for soloists.',
+    frames: [
+      makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
+      makeFrame('F1', 'L202', 'LEE', 'Half C.T. Blue', '#DBEEFF'),
+      makeFrame('F2', 'L204', 'LEE', 'Full C.T. Orange', '#FFB878'),
+      makeFrame('F3', 'R54', 'Rosco', 'Special Lavender', '#D4C2FF'),
+      makeFrame('F4', 'L161', 'LEE', 'Slate Blue', '#7CC2FF')
+    ]
+  };
+
+  const ogCharacters = [
+    {
+      id: generateId(),
+      name: 'Host',
+      category: 'Principal',
+      visualId: 'Navy tuxedo, silver lapel',
+      casts: { 'Cast A': 'Arthur Pendelton', 'Cast B': 'Diego Silva' }
+    },
+    {
+      id: generateId(),
+      name: 'LS1',
+      category: 'Principal',
+      visualId: 'Emerald gown, gold trim',
+      casts: { 'Cast A': 'Elena Vance', 'Cast B': 'Sofía Morales' }
+    },
+    {
+      id: generateId(),
+      name: 'LS2',
+      category: 'Principal',
+      visualId: 'Crimson velvet tailcoat',
+      casts: { 'Cast A': 'Julian Mercer', 'Cast B': 'Tomás Herrera' }
+    },
+    {
+      id: generateId(),
+      name: 'Solo Dancer',
+      category: 'Ensemble',
+      visualId: 'Pearl silk leotard',
+      casts: { 'Cast A': 'Mina Sato', 'Cast B': 'Camille Laurent' }
+    },
+    {
+      id: generateId(),
+      name: 'New Dancer',
+      category: 'Ensemble',
+      visualId: 'Sapphire sash ensemble',
+      casts: { 'Cast A': '', 'Cast B': '' }
+    }
+  ];
+
+  const ogSec1 = { id: generateId(), title: '01 - Overture', collapsed: false };
+  const ogSec2 = { id: generateId(), title: '02 - Act I: Central Duet', collapsed: false };
+
+  const ogCues = [
+    {
+      id: generateId(),
+      sectionId: ogSec1.id,
+      num: '1',
+      flag: 'none',
+      timeMode: 'tc',
+      timecode: '00:45',
+      isVisual: false,
+      trigger: 'House to half · Host enters DSC',
+      lxQ: '10',
+      notes: 'Overture brass hit',
+      spots: {
+        [ogSpot1.id]: {
+          cmd: 'fade_in',
+          target: 'Host',
+          pos: 'DSC',
+          intensity: '75%',
+          size: 'Waist',
+          color: 'L201',
+          time: '2s',
+          spotNotes: 'Pick up at podium edge'
+        },
+        [ogSpot2.id]: {
+          cmd: 'standby',
+          target: 'LS1',
+          pos: 'CS',
+          intensity: '',
+          size: 'Full Body',
+          color: 'L205',
+          time: '',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec1.id,
+      num: '2',
+      flag: 'none',
+      timeMode: 'tc',
+      timecode: '01:30',
+      isVisual: false,
+      trigger: 'Blackout transition to Deck Lift',
+      lxQ: '14',
+      notes: '',
+      spots: {
+        [ogSpot1.id]: {
+          cmd: 'snap_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '0s',
+          spotNotes: ''
+        },
+        [ogSpot2.id]: {
+          cmd: 'fade_in',
+          target: 'LS1',
+          pos: 'CS',
+          intensity: 'FULL',
+          size: 'Full Body',
+          color: 'L205',
+          time: '2s',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec2.id,
+      num: '3',
+      flag: 'attention',
+      timeMode: 'rel',
+      timecode: '02:15',
+      isVisual: true,
+      trigger: 'LS1 appears on center riser',
+      lxQ: '18',
+      notes: 'Take visual on riser step',
+      spots: {
+        [ogSpot1.id]: {
+          cmd: 'fade_in',
+          target: 'LS1',
+          pos: 'CS',
+          intensity: 'FULL',
+          size: 'Full Body',
+          color: 'L205',
+          time: '3s',
+          spotNotes: 'Soft edge on riser'
+        },
+        [ogSpot2.id]: {
+          cmd: 'standby',
+          target: 'LS2',
+          pos: 'USR',
+          intensity: '',
+          size: 'Waist',
+          color: 'R302',
+          time: '',
+          spotNotes: ''
+        },
+        [ogSpot3.id]: {
+          cmd: 'iris_in',
+          target: 'Solo Dancer',
+          pos: 'DSL',
+          intensity: '75%',
+          size: 'Head & Shoulders',
+          color: 'L202',
+          time: '2s',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec2.id,
+      num: '4',
+      flag: 'none',
+      timeMode: 'tc',
+      timecode: '03:05',
+      isVisual: true,
+      trigger: 'LS2 & choir enter duet',
+      lxQ: '22',
+      notes: 'Dual spot balance on bridge',
+      spots: {
+        // FS 1 intentionally blank -> auto-tracks LS1 from Q3!
+        [ogSpot2.id]: {
+          cmd: 'snap_in',
+          target: 'LS2',
+          pos: 'USR',
+          intensity: 'FULL',
+          size: 'Waist',
+          color: 'R302',
+          time: '0s',
+          spotNotes: ''
+        },
+        [ogSpot3.id]: {
+          cmd: 'slide',
+          target: 'Solo Dancer',
+          pos: 'CS',
+          intensity: '75%',
+          size: 'Waist',
+          color: 'L202',
+          time: '1s',
+          spotNotes: ''
+        },
+        [ogSpot4.id]: {
+          cmd: 'fade_in',
+          target: 'Solo Dancer',
+          pos: 'CS',
+          intensity: '75%',
+          size: 'Head',
+          color: 'R54',
+          time: '2s',
+          spotNotes: 'Backlight highlight'
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec2.id,
+      num: '5',
+      flag: 'critical',
+      timeMode: 'tc',
+      timecode: '04:10',
+      isVisual: false,
+      trigger: 'Key change · String swell',
+      lxQ: '28',
+      notes: 'CRITICAL: FS1 dips to 50% on key shift',
+      spots: {
+        [ogSpot1.id]: {
+          cmd: 'adjust',
+          target: '',
+          pos: '',
+          intensity: '50%',
+          size: 'Bust',
+          color: 'L201',
+          time: '2s',
+          spotNotes: 'Cool down to L201'
+        },
+        [ogSpot2.id]: {
+          cmd: 'slide',
+          target: 'LS1',
+          pos: 'CS',
+          intensity: 'FULL',
+          size: 'Full Body',
+          color: 'L205',
+          time: '1.5s',
+          spotNotes: 'Cross-take LS1'
+        },
+        [ogSpot3.id]: {
+          cmd: 'fade_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '2s',
+          spotNotes: ''
+        },
+        [ogSpot4.id]: {
+          cmd: 'iris_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '2s',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec2.id,
+      num: '6',
+      flag: 'none',
+      timeMode: 'rel',
+      timecode: '05:00',
+      isVisual: false,
+      trigger: 'Final chord · Finale ensemble',
+      lxQ: '35',
+      notes: 'Hold New Dancer through curtain call',
+      spots: {
+        [ogSpot1.id]: {
+          cmd: 'iris_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '2s',
+          spotNotes: ''
+        },
+        [ogSpot2.id]: {
+          cmd: 'fade_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '2s',
+          spotNotes: ''
+        },
+        [ogSpot3.id]: {
+          cmd: 'fade_in',
+          target: 'New Dancer',
+          pos: 'DSC',
+          intensity: 'FULL',
+          size: 'Full Body',
+          color: 'L204',
+          time: '2s',
+          spotNotes: ''
+        }
+      }
+    }
+  ];
+
+  const oceanicBase = {
+    id: generateId(),
+    folder: 'Season 2026',
+    title: 'Oceanic Gala',
+    venue: 'Royal Court Theatre',
+    logoText: 'OG',
+    logoColor: '#0A84FF',
+    activeCast: 'Cast A',
+    castGroups: ['Cast A', 'Cast B'],
+    targetDisplayMode: 'character',
+    defaultTimeMode: 'tc',
+    intensityFormat: 'off_full',
+    beamSizes: [...DEFAULT_BEAM_SIZES],
+    globalWidth: 245,
+    globalCols: DEFAULT_GLOBAL_COLS.map((c) => ({ ...c })),
+    spotCols: DEFAULT_SPOT_COLS.map((c) => ({ ...c })),
+    spots: [ogSpot1, ogSpot2, ogSpot3, ogSpot4],
+    characters: ogCharacters,
+    sections: [ogSec1, ogSec2],
+    cues: ogCues,
+    versions: [],
+    currentVersion: 'v1.1',
+    currentVersionId: null,
+    updatedAt: now
+  };
+
+  const ogSnap = extractContent(oceanicBase);
+  const ogV1_0 = {
+    id: generateId(),
+    major: 1,
+    minor: 0,
+    label: 'v1.0',
+    tag: 'Tech Rehearsal',
+    date: yesterday,
+    notes: 'Initial plotting of Overture and Act I Duet.',
+    isSealed: true,
+    exportedAt: yesterday,
+    snapshot: ogSnap
+  };
+  const ogV1_1 = {
+    id: generateId(),
+    major: 1,
+    minor: 1,
+    label: 'v1.1',
+    tag: 'Dress Rehearsal',
+    date: now,
+    notes: 'Added FS3/FS4 duet balance and Q5 L201 cooling trim.',
+    isSealed: false,
+    exportedAt: null,
+    snapshot: ogSnap
+  };
+  oceanicBase.versions = [ogV1_1, ogV1_0];
+  oceanicBase.currentVersionId = ogV1_1.id;
+
+  // --- Project 2: Hamlet 2026 (Repertory) ---
+  const hmSpot1 = {
+    id: generateId(),
+    name: 'FS 1',
+    location: 'Gallery Center',
+    accent: SPOT_ACCENT_PALETTE[0],
+    fixtureModel: 'Robert Juliat Lancelot 4000W',
+    lensSetup: '2°–5° Narrow',
+    operatorId: opCharly.id,
+    boothNotes: 'Hard crisp shutter edge for ghost scenes.',
+    frames: [
+      makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
+      makeFrame('F1', 'L201', 'LEE', 'Full C.T. Blue', '#C2E0FF'),
+      makeFrame('F2', 'L161', 'LEE', 'Slate Blue', '#7CC2FF'),
+      makeFrame('F3', 'R119', 'Rosco', 'Light Hamburg Frost', '#F8FAFC')
+    ]
+  };
+  const hmSpot2 = {
+    id: generateId(),
+    name: 'FS 2',
+    location: 'Upper Circle L',
+    accent: SPOT_ACCENT_PALETTE[2],
+    fixtureModel: 'Robert Juliat Aramis 2500W',
+    lensSetup: '4.5°–8°',
+    operatorId: opMati.id,
+    boothNotes: '',
+    frames: [
+      makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
+      makeFrame('F1', 'L202', 'LEE', 'Half C.T. Blue', '#DBEEFF'),
+      makeFrame('F2', 'R302', 'Rosco', 'Pale Bastard Amber', '#FCE8D5')
+    ]
+  };
+  const hmSpot3 = {
+    id: generateId(),
+    name: 'FS 3',
+    location: 'Upper Circle R',
+    accent: SPOT_ACCENT_PALETTE[3],
+    fixtureModel: 'Robert Juliat Aramis 2500W',
+    lensSetup: '4.5°–8°',
+    operatorId: opClaire.id,
+    boothNotes: '',
+    frames: [
+      makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
+      makeFrame('F1', 'L205', 'LEE', 'Half C.T. Orange', '#FFD6B0'),
+      makeFrame('F2', 'L119', 'LEE', 'Dark Blue', '#0055FF')
+    ]
+  };
+
+  const hmCharacters = [
+    {
+      id: generateId(),
+      name: 'Hamlet',
+      category: 'Principal',
+      visualId: 'Black wool coat',
+      casts: { 'Evening Cast': 'Marcus Thorne', 'Matinee Cast': 'Leo Bennett' }
+    },
+    {
+      id: generateId(),
+      name: 'Ophelia',
+      category: 'Principal',
+      visualId: 'Ivory linen dress',
+      casts: { 'Evening Cast': 'Clara Lin', 'Matinee Cast': 'Nora Reid' }
+    },
+    {
+      id: generateId(),
+      name: 'Ghost',
+      category: 'Principal',
+      visualId: 'Silver armor cloak',
+      casts: { 'Evening Cast': 'Victor Vance', 'Matinee Cast': 'Victor Vance' }
+    },
+    {
+      id: generateId(),
+      name: 'Horatio',
+      category: 'Principal',
+      visualId: 'Charcoal greatcoat',
+      casts: { 'Evening Cast': 'Samir Patel', 'Matinee Cast': 'Owen Gallagher' }
+    }
+  ];
+
+  const hmSec1 = { id: generateId(), title: 'Act I - Battlements', collapsed: false };
+  const hmSec2 = { id: generateId(), title: 'Act III - To Be or Not To Be', collapsed: false };
+
+  const hmCues = [
+    {
+      id: generateId(),
+      sectionId: hmSec1.id,
+      num: '1',
+      flag: 'none',
+      timeMode: 'rel',
+      timecode: '00:20',
+      isVisual: true,
+      trigger: 'Midnight bell · Ghost enters ramparts',
+      lxQ: '101',
+      notes: 'Keep edge frosty',
+      spots: {
+        [hmSpot1.id]: {
+          cmd: 'fade_in',
+          target: 'Ghost',
+          pos: 'USC',
+          intensity: '60%',
+          size: 'Full Body',
+          color: 'L201',
+          time: '3s',
+          spotNotes: ''
+        },
+        [hmSpot2.id]: {
+          cmd: 'standby',
+          target: 'Hamlet',
+          pos: 'DSL',
+          intensity: '',
+          size: 'Waist',
+          color: 'L202',
+          time: '',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: hmSec1.id,
+      num: '2',
+      flag: 'none',
+      timeMode: 'rel',
+      timecode: '01:05',
+      isVisual: false,
+      trigger: '"Angels and ministers of grace..."',
+      lxQ: '104',
+      notes: '',
+      spots: {
+        [hmSpot1.id]: {
+          cmd: 'fade_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '2s',
+          spotNotes: ''
+        },
+        [hmSpot2.id]: {
+          cmd: 'fade_in',
+          target: 'Hamlet',
+          pos: 'DSL',
+          intensity: '80%',
+          size: 'Three-Quarter',
+          color: 'L202',
+          time: '2s',
+          spotNotes: ''
+        },
+        [hmSpot3.id]: {
+          cmd: 'fade_in',
+          target: 'Horatio',
+          pos: 'DSR',
+          intensity: '65%',
+          size: 'Waist',
+          color: 'L205',
+          time: '2s',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: hmSec2.id,
+      num: '3',
+      flag: 'attention',
+      timeMode: 'rel',
+      timecode: '03:40',
+      isVisual: false,
+      trigger: 'Soliloquy downstage center',
+      lxQ: '305',
+      notes: 'Tighten iris slowly during speech',
+      spots: {
+        [hmSpot1.id]: {
+          cmd: 'iris_in',
+          target: 'Hamlet',
+          pos: 'DSC',
+          intensity: 'FULL',
+          size: 'Head & Shoulders',
+          color: 'Open',
+          time: '3s',
+          spotNotes: ''
+        },
+        [hmSpot2.id]: {
+          cmd: 'fade_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '2s',
+          spotNotes: ''
+        },
+        [hmSpot3.id]: {
+          cmd: 'fade_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '2s',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: hmSec2.id,
+      num: '4',
+      flag: 'none',
+      timeMode: 'rel',
+      timecode: '06:10',
+      isVisual: true,
+      trigger: 'Ophelia enters reading prayer book',
+      lxQ: '310',
+      notes: '',
+      spots: {
+        [hmSpot1.id]: {
+          cmd: 'adjust',
+          target: '',
+          pos: '',
+          intensity: '75%',
+          size: 'Waist',
+          color: 'L201',
+          time: '2s',
+          spotNotes: ''
+        },
+        [hmSpot3.id]: {
+          cmd: 'fade_in',
+          target: 'Ophelia',
+          pos: 'CS',
+          intensity: '85%',
+          size: 'Full Body',
+          color: 'L205',
+          time: '2.5s',
+          spotNotes: ''
+        }
+      }
+    }
+  ];
+
+  const hamletBase = {
+    id: generateId(),
+    folder: 'Repertory',
+    title: 'Hamlet 2026',
+    venue: 'Barbican Stage',
+    logoText: 'HM',
+    logoColor: '#818CF8',
+    activeCast: 'Evening Cast',
+    castGroups: ['Evening Cast', 'Matinee Cast'],
+    targetDisplayMode: 'character',
+    defaultTimeMode: 'rel',
+    intensityFormat: 'off_full',
+    beamSizes: [...DEFAULT_BEAM_SIZES],
+    globalWidth: 245,
+    globalCols: DEFAULT_GLOBAL_COLS.map((c) => ({ ...c })),
+    spotCols: DEFAULT_SPOT_COLS.map((c) => ({ ...c })),
+    spots: [hmSpot1, hmSpot2, hmSpot3],
+    characters: hmCharacters,
+    sections: [hmSec1, hmSec2],
+    cues: hmCues,
+    versions: [],
+    currentVersion: 'v1.0',
+    currentVersionId: null,
+    updatedAt: yesterday
+  };
+
+  const hmSnap = extractContent(hamletBase);
+  const hmV1_0 = {
+    id: generateId(),
+    major: 1,
+    minor: 0,
+    label: 'v1.0',
+    tag: 'Opening Night',
+    date: yesterday,
+    notes: 'Locked repertory plot for London run.',
+    isSealed: true,
+    exportedAt: yesterday,
+    snapshot: hmSnap
+  };
+  hamletBase.versions = [hmV1_0];
+  hamletBase.currentVersionId = hmV1_0.id;
+
+  return {
+    schemaVersion: 1,
+    appPreferences: {
+      lang: 'en',
+      designerName: 'Alex Mercer (LD)',
+      defaultVenue: 'Royal Court Theatre',
+      sidebarCollapsed: false,
+      showTooltips: true
+    },
+    operators,
+    projects: [oceanicBase, hamletBase],
+    activeProjectId: oceanicBase.id
+  };
+}

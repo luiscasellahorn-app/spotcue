@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#09090B" />
+  <rect x="16" y="16" width="480" height="480" rx="96" stroke="#27272A" stroke-width="8" />
+  <defs>
+    <linearGradient id="beam" x1="120" y1="120" x2="400" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0A84FF" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.15" />
+    </linearGradient>
+  </defs>
+  <!-- Spotlight Cone -->
+  <path d="M156 172 L396 290 L316 408 L138 192 Z" fill="url(#beam)" />
+  <!-- Spotlight Housing -->
+  <rect x="100" y="128" width="94" height="58" rx="14" transform="rotate(28 147 157)" fill="#F4F4F5" />
+  <circle cx="348" cy="348" r="56" fill="#0A84FF" fill-opacity="0.24" stroke="#0A84FF" stroke-width="10" />
+  <circle cx="348" cy="348" r="22" fill="#F4F4F5" />
+</svg>

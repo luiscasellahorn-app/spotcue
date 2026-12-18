@@ -1,0 +1,417 @@
+import { formatIntensityValue, parseIntensityNumeric } from './intensity.js';
+
+export const COMMAND_LIST = [
+  'fade_in',
+  'snap_in',
+  'iris_in',
+  'fade_out',
+  'snap_out',
+  'iris_out',
+  'slide',
+  'standby',
+  'adjust'
+];
+
+export const COMMANDS_META = {
+  fade_in: {
+    id: 'fade_in',
+    turnsOn: true,
+    turnsOff: false,
+    isStandby: false,
+    textClass: 'text-emerald-400',
+    badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+    hex: '#34D399'
+  },
+  snap_in: {
+    id: 'snap_in',
+    turnsOn: true,
+    turnsOff: false,
+    isStandby: false,
+    textClass: 'text-emerald-400',
+    badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35',
+    hex: '#10B981'
+  },
+  iris_in: {
+    id: 'iris_in',
+    turnsOn: true,
+    turnsOff: false,
+    isStandby: false,
+    textClass: 'text-teal-400',
+    badgeClass: 'bg-teal-500/15 text-teal-300 border-teal-500/35',
+    hex: '#2DD4BF'
+  },
+  fade_out: {
+    id: 'fade_out',
+    turnsOn: false,
+    turnsOff: true,
+    isStandby: false,
+    textClass: 'text-rose-400',
+    badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+    hex: '#FB7185'
+  },
+  snap_out: {
+    id: 'snap_out',
+    turnsOn: false,
+    turnsOff: true,
+    isStandby: false,
+    textClass: 'text-rose-400',
+    badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+    hex: '#F43F5E'
+  },
+  iris_out: {
+    id: 'iris_out',
+    turnsOn: false,
+    turnsOff: true,
+    isStandby: false,
+    textClass: 'text-rose-400',
+    badgeClass: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+    hex: '#FB7185'
+  },
+  slide: {
+    id: 'slide',
+    turnsOn: true,
+    turnsOff: false,
+    isStandby: false,
+    textClass: 'text-sky-400',
+    badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-500/35',
+    hex: '#38BDF8'
+  },
+  standby: {
+    id: 'standby',
+    turnsOn: false,
+    turnsOff: false,
+    isStandby: true,
+    textClass: 'text-amber-400',
+    badgeClass: 'bg-amber-500/15 text-amber-300 border-amber-500/35',
+    hex: '#FBBF24'
+  },
+  adjust: {
+    id: 'adjust',
+    turnsOn: true,
+    turnsOff: false,
+    isStandby: false,
+    textClass: 'text-cyan-400',
+    badgeClass: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/35',
+    hex: '#22D3EE'
+  }
+};
+
+export function createEmptySpotAction() {
+  return {
+    cmd: '',
+    target: '',
+    pos: '',
+    intensity: '',
+    size: '',
+    color: '',
+    time: '',
+    spotNotes: ''
+  };
+}
+
+/**
+ * Applies Section 2 automatic command rules when user picks a command.
+ */
+export function applyCommandAutoRules(prevAction = {}, newCmd, intensityFormat = 'off_full', trackedCell = null) {
+  const base = { ...createEmptySpotAction(), ...prevAction };
+  if (!newCmd) {
+    return {
+      ...base,
+      cmd: ''
+    };
+  }
+
+  const fullStr = formatIntensityValue(100, intensityFormat);
+  const offStr = formatIntensityValue(0, intensityFormat);
+  const next = { ...base, cmd: newCmd };
+
+  switch (newCmd) {
+    case 'fade_in':
+    case 'iris_in': {
+      if (!next.intensity || parseIntensityNumeric(next.intensity) === 0) {
+        next.intensity = fullStr;
+      }
+      if (!next.time) {
+        next.time = '2s';
+      }
+      break;
+    }
+    case 'snap_in': {
+      next.time = '0s';
+      if (!next.intensity || parseIntensityNumeric(next.intensity) === 0) {
+        next.intensity = fullStr;
+      }
+      break;
+    }
+    case 'fade_out':
+    case 'iris_out': {
+      next.intensity = offStr;
+      if (!next.time) {
+        next.time = '2s';
+      }
+      break;
+    }
+    case 'snap_out': {
+      next.intensity = offStr;
+      next.time = '0s';
+      break;
+    }
+    case 'standby': {
+      // Standby never forces intensity or fade time
+      break;
+    }
+    case 'slide': {
+      if (!next.intensity && trackedCell?.effective?.intensity) {
+        next.intensity = trackedCell.effective.intensity;
+      }
+      if (!next.time) {
+        next.time = '1s';
+      }
+      break;
+    }
+    case 'adjust': {
+      if (!next.time) {
+        next.time = '2s';
+      }
+      break;
+    }
+    default:
+      break;
+  }
+
+  return next;
+}
+
+/**
+ * Promotes a tracked cell (cmd === '' while active) to 'adjust' when user edits a live parameter.
+ */
+export function promoteTrackedEdit(prevAction = {}, patch = {}, trackedCell = null) {
+  const base = { ...createEmptySpotAction(), ...prevAction, ...patch };
+  if (!base.cmd && trackedCell?.isTracked) {
+    const technicalKeys = ['target', 'pos', 'intensity', 'size', 'color', 'time'];
+    const editedTechnical = technicalKeys.some(
+      (k) => Object.prototype.hasOwnProperty.call(patch, k) && String(patch[k] ?? '').trim() !== ''
+    );
+    if (editedTechnical) {
+      base.cmd = 'adjust';
+    }
+  }
+  return base;
+}
+
+export function getOrderedCues(project) {
+  if (!project) return [];
+  const cues = project.cues || [];
+  const sections = project.sections || [];
+  const ordered = [];
+  const seen = new Set();
+
+  for (const sec of sections) {
+    for (const cue of cues) {
+      if (cue.sectionId === sec.id && !seen.has(cue.id)) {
+        seen.add(cue.id);
+        ordered.push(cue);
+      }
+    }
+  }
+
+  for (const cue of cues) {
+    if (!seen.has(cue.id)) {
+      seen.add(cue.id);
+      ordered.push(cue);
+    }
+  }
+  return ordered;
+}
+
+export function findFrameForCode(spot, colorCode) {
+  if (!spot || !colorCode) return null;
+  const normalized = String(colorCode).trim().toLowerCase();
+  return (spot.frames || []).find((f) => f.code.trim().toLowerCase() === normalized) || null;
+}
+
+export function formatFrameLabel(spot, colorCode) {
+  if (!colorCode) return '';
+  const frame = findFrameForCode(spot, colorCode);
+  if (!frame) return colorCode;
+  return `${frame.slot} ■ ${frame.code}`;
+}
+
+/**
+ * Sequential followspot tracking engine across ordered sections & cues.
+ */
+export function computeProjectTracking(project) {
+  const orderedCues = getOrderedCues(project);
+  const spots = project?.spots || [];
+  const intensityFormat = project?.intensityFormat || 'off_full';
+  const trackingByCue = {};
+
+  const runningBySpot = {};
+  for (const spot of spots) {
+    runningBySpot[spot.id] = {
+      active: false,
+      target: '',
+      pos: '',
+      intensity: '',
+      intensityNum: 0,
+      size: '',
+      color: ''
+    };
+  }
+
+  for (const cue of orderedCues) {
+    trackingByCue[cue.id] = {};
+    for (const spot of spots) {
+      const action = { ...createEmptySpotAction(), ...(cue.spots?.[spot.id] || {}) };
+      const prev = runningBySpot[spot.id];
+      const cmd = action.cmd || '';
+      const meta = cmd ? COMMANDS_META[cmd] : null;
+
+      const wasActiveBefore = prev.active;
+      const isStandby = cmd === 'standby';
+      const isTracked = !cmd && wasActiveBefore;
+      const isExiting = Boolean(meta?.turnsOff);
+
+      let effective = {
+        target: prev.target,
+        pos: prev.pos,
+        intensity: prev.intensity,
+        intensityNum: prev.intensityNum,
+        size: prev.size,
+        color: prev.color
+      };
+
+      let isActiveInCue = false;
+
+      if (meta?.turnsOn) {
+        const parsedInt = parseIntensityNumeric(action.intensity);
+        const effIntNum =
+          parsedInt !== null
+            ? parsedInt
+            : prev.active && prev.intensityNum > 0
+              ? prev.intensityNum
+              : 100;
+        const effIntStr =
+          action.intensity || formatIntensityValue(effIntNum, intensityFormat);
+
+        effective = {
+          target: action.target || prev.target || '',
+          pos: action.pos || prev.pos || '',
+          intensity: effIntStr,
+          intensityNum: effIntNum,
+          size: action.size || prev.size || '',
+          color: action.color || prev.color || ''
+        };
+
+        runningBySpot[spot.id] = {
+          active: effIntNum > 0,
+          ...effective
+        };
+        isActiveInCue = true;
+      } else if (isExiting) {
+        effective = {
+          target: action.target || prev.target || '',
+          pos: action.pos || prev.pos || '',
+          intensity: action.intensity || formatIntensityValue(0, intensityFormat),
+          intensityNum: 0,
+          size: action.size || prev.size || '',
+          color: action.color || prev.color || ''
+        };
+        runningBySpot[spot.id] = {
+          active: false,
+          target: '',
+          pos: '',
+          intensity: '',
+          intensityNum: 0,
+          size: '',
+          color: ''
+        };
+        isActiveInCue = false;
+      } else if (isStandby) {
+        // Standby NEVER turns on the spot in tracking!
+        effective = {
+          target: action.target || (wasActiveBefore ? prev.target : ''),
+          pos: action.pos || (wasActiveBefore ? prev.pos : ''),
+          intensity: wasActiveBefore ? prev.intensity : '',
+          intensityNum: wasActiveBefore ? prev.intensityNum : 0,
+          size: action.size || (wasActiveBefore ? prev.size : ''),
+          color: action.color || (wasActiveBefore ? prev.color : '')
+        };
+        isActiveInCue = wasActiveBefore;
+      } else if (isTracked) {
+        isActiveInCue = true;
+        effective = { ...prev };
+      }
+
+      const frameObj = findFrameForCode(spot, effective.color || action.color);
+
+      trackingByCue[cue.id][spot.id] = {
+        action,
+        cmd,
+        wasActiveBefore,
+        isActive: isActiveInCue,
+        isTracked,
+        isStandby,
+        isExiting,
+        previousIntensityNum: prev.intensityNum,
+        effective,
+        frameObj
+      };
+    }
+  }
+
+  return trackingByCue;
+}
+
+/**
+ * Formats SpotAction.target according to normalized Character match, activeCast and targetDisplayMode.
+ */
+export function formatTargetDisplay(
+  rawTarget,
+  characters = [],
+  activeCast = '',
+  targetDisplayMode = 'character',
+  unassignedLabel = 'Unassigned'
+) {
+  const trimmed = String(rawTarget || '').trim();
+  if (!trimmed) {
+    return {
+      display: '',
+      character: null,
+      actor: '',
+      isMatched: false,
+      isUnassignedInActiveCast: false
+    };
+  }
+
+  const normalized = trimmed.toLowerCase();
+  const character = characters.find((c) => c.name.trim().toLowerCase() === normalized) || null;
+
+  if (!character) {
+    return {
+      display: trimmed,
+      character: null,
+      actor: '',
+      isMatched: false,
+      isUnassignedInActiveCast: false
+    };
+  }
+
+  const actor = String(character.casts?.[activeCast] || '').trim();
+  const isUnassigned = !actor;
+
+  let display = character.name;
+  if (targetDisplayMode === 'actor') {
+    display = actor || `${character.name} (${unassignedLabel})`;
+  } else if (targetDisplayMode === 'both') {
+    display = actor ? `${character.name} (${actor})` : character.name;
+  }
+
+  return {
+    display,
+    character,
+    actor,
+    isMatched: true,
+    isUnassignedInActiveCast: isUnassigned
+  };
+}
