@@ -63,7 +63,7 @@ export default function Sidebar({
   return (
     <aside
       className={`no-print shrink-0 bg-zinc-900 border-r border-zinc-800 flex flex-col select-none transition-all duration-150 ${
-        collapsed ? 'w-12' : 'w-[188px]'
+        collapsed ? 'w-12' : 'w-[176px]'
       }`}
     >
       <div className="flex flex-col min-h-0 overflow-y-auto py-2 px-2 space-y-3">

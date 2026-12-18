@@ -120,7 +120,7 @@ export default function StepperTimeInput({
 
   return (
     <div
-      className={`group/time inline-flex w-auto shrink-0 items-center rounded border bg-zinc-950 transition-colors overflow-hidden ${
+      className={`group/time relative inline-flex h-[26px] w-auto shrink-0 items-center rounded border bg-zinc-950 transition-colors overflow-hidden ${
         disabled
           ? 'border-zinc-800/70 opacity-80'
           : focused || scrubVal !== null
@@ -134,59 +134,61 @@ export default function StepperTimeInput({
         disabled={disabled}
         onClick={() => !disabled && onChangeMode(isTC ? 'rel' : 'tc')}
         title={isTC ? 'Timecode (TC) — click to switch to REL' : 'Relative (REL) — click to switch to TC'}
-        className={`px-1.5 py-1 text-[10px] font-mono font-bold border-r border-zinc-800 shrink-0 transition-colors ${
+        className={`h-full px-1.5 flex items-center text-[10px] font-mono font-bold border-r border-zinc-800 shrink-0 transition-colors ${
           isTC ? 'text-[#4ADE80] bg-emerald-950/20' : 'text-zinc-100 bg-zinc-900'
         }`}
       >
         {isTC ? 'TC' : 'REL'}
       </button>
 
-      {/* Proportional centered time value */}
-      <input
-        type="text"
-        size={1}
-        disabled={disabled}
-        value={displayed}
-        style={{ width: `${charLen + 1.4}ch` }}
-        onFocus={(e) => {
-          setFocused(true);
-          e.target.select();
-        }}
-        onBlur={() => {
-          setFocused(false);
-          commitText(draft);
-        }}
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder="--:--"
-        className={`bg-transparent px-1 py-0.5 text-center font-mono text-xs tabular-nums focus:outline-none ${
-          isTC ? 'text-[#4ADE80]' : 'text-zinc-100'
-        } placeholder-zinc-600`}
-      />
+      {/* Proportional centered time value (no phantom space on right) */}
+      <div className="relative h-full flex items-center justify-center">
+        <input
+          type="text"
+          size={1}
+          disabled={disabled}
+          value={displayed}
+          style={{ width: `${charLen + 2.2}ch` }}
+          onFocus={(e) => {
+            setFocused(true);
+            e.target.select();
+          }}
+          onBlur={() => {
+            setFocused(false);
+            commitText(draft);
+          }}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="--:--"
+          className={`h-full bg-transparent px-1.5 text-center font-mono text-xs font-semibold tabular-nums focus:outline-none ${
+            isTC ? 'text-[#4ADE80]' : 'text-zinc-100'
+          } placeholder-zinc-600`}
+        />
 
-      {/* Hover / Focus vertical steppers & scrub */}
-      {!disabled && (
-        <div className="flex flex-col border-l border-zinc-800/80 opacity-0 group-hover/time:opacity-100 group-focus-within/time:opacity-100 transition-opacity shrink-0">
-          <button
-            type="button"
-            tabIndex={-1}
-            onPointerDown={(e) => startScrub(e, 1)}
-            title="Click +1s or drag vertically to scrub"
-            className="px-0.5 h-3 flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-ns-resize"
-          >
-            <ChevronUp className="w-2.5 h-2.5" />
-          </button>
-          <button
-            type="button"
-            tabIndex={-1}
-            onPointerDown={(e) => startScrub(e, -1)}
-            title="Click -1s or drag vertically to scrub"
-            className="px-0.5 h-3 flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-ns-resize border-t border-zinc-800/80"
-          >
-            <ChevronDown className="w-2.5 h-2.5" />
-          </button>
-        </div>
-      )}
+        {/* Overlaid Hover / Focus vertical steppers & scrub (0px at rest so text stays dead-center) */}
+        {!disabled && (
+          <div className="absolute right-0 inset-y-0 flex flex-col bg-zinc-950/95 border-l border-zinc-800/90 opacity-0 pointer-events-none group-hover/time:opacity-100 group-hover/time:pointer-events-auto group-focus-within/time:opacity-100 group-focus-within/time:pointer-events-auto transition-opacity">
+            <button
+              type="button"
+              tabIndex={-1}
+              onPointerDown={(e) => startScrub(e, 1)}
+              title="Click +1s or drag vertically to scrub"
+              className="flex-1 px-0.5 flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-ns-resize"
+            >
+              <ChevronUp className="w-2.5 h-2.5" />
+            </button>
+            <button
+              type="button"
+              tabIndex={-1}
+              onPointerDown={(e) => startScrub(e, -1)}
+              title="Click -1s or drag vertically to scrub"
+              className="flex-1 px-0.5 flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-ns-resize border-t border-zinc-800/80"
+            >
+              <ChevronDown className="w-2.5 h-2.5" />
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

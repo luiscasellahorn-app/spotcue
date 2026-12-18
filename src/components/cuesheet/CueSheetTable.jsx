@@ -53,8 +53,10 @@ export default function CueSheetTable({
   const { t } = useLang();
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
   const [quickEditSpotId, setQuickEditSpotId] = useState(null);
+  const [footerDragSecId, setFooterDragSecId] = useState(null);
   const popoverRef = useRef(null);
-  const resizeRef = useRef({ active: false, startX: 0, startW: 245 });
+  const lastCustomSpotIdsRef = useRef(null);
+  const resizeRef = useRef({ active: false, startX: 0, startW: 184 });
 
   useEffect(() => {
     if (!quickEditSpotId) return;
@@ -74,7 +76,7 @@ export default function CueSheetTable({
     : spots.filter((s) => visibleSpotIds.includes(s.id));
 
   const isCompact = project.spotDensity !== 'stacked';
-  const spotColWidth = isCompact ? 382 : 296;
+  const spotColWidth = isCompact ? 252 : 224;
   const opById = new Map(operators.map((op) => [op.id, op]));
 
   const spotCols = project.spotCols || [];
@@ -94,14 +96,33 @@ export default function CueSheetTable({
     ? []
     : visibleTechCols.filter((c) => c.row === 3).map((c) => fullLabelMap[c.id] || c.id);
 
-  // Smart Solo + Multi-select logic (zero extra toggle switches!)
+  // Smart Toggle on "All": switches to All, or toggles back to previous custom selection
+  const handleAllSpotsClick = () => {
+    if (!isAllActive) {
+      if (Array.isArray(visibleSpotIds) && visibleSpotIds.length > 0) {
+        lastCustomSpotIdsRef.current = visibleSpotIds;
+      }
+      onChangeVisibleSpotIds(null);
+      return;
+    }
+    const prev = (lastCustomSpotIdsRef.current || []).filter((id) =>
+      spots.some((s) => s.id === id)
+    );
+    if (prev.length > 0) {
+      onChangeVisibleSpotIds(prev);
+    }
+  };
+
+  // Smart Solo + Persistent Multi-select (selecting 1..N keeps all N selected without resetting to All)
   const handleSpotPillClick = (spotId, e) => {
     if (e.altKey) {
+      lastCustomSpotIdsRef.current = [spotId];
       onChangeVisibleSpotIds([spotId]);
       return;
     }
     if (isAllActive) {
       // First click from All isolates that single spot (Solo)
+      lastCustomSpotIdsRef.current = [spotId];
       onChangeVisibleSpotIds([spotId]);
       return;
     }
@@ -117,15 +138,13 @@ export default function CueSheetTable({
       next = spots
         .filter((s) => visibleSpotIds.includes(s.id) || s.id === spotId)
         .map((s) => s.id);
-      if (next.length === spots.length) {
-        onChangeVisibleSpotIds(null);
-        return;
-      }
     }
+    lastCustomSpotIdsRef.current = next;
     onChangeVisibleSpotIds(next);
   };
 
   const handleSpotPillDoubleClick = (spotId) => {
+    lastCustomSpotIdsRef.current = [spotId];
     onChangeVisibleSpotIds([spotId]);
   };
 
@@ -139,14 +158,14 @@ export default function CueSheetTable({
   const startResizeGlobal = (e) => {
     if (isReadOnly) return;
     e.preventDefault();
-    const startW = project.globalWidth || 245;
+    const startW = project.globalWidth || 184;
     resizeRef.current = { active: true, startX: e.clientX, startW };
 
     const onMove = (moveEvt) => {
       if (!resizeRef.current.active) return;
       const nextW = Math.max(
-        190,
-        Math.min(420, resizeRef.current.startW + (moveEvt.clientX - resizeRef.current.startX))
+        165,
+        Math.min(400, resizeRef.current.startW + (moveEvt.clientX - resizeRef.current.startX))
       );
       onUpdateProject(
         (proj) => ({ ...proj, globalWidth: Math.round(nextW) }),
@@ -245,7 +264,7 @@ export default function CueSheetTable({
               </button>
               <button
                 type="button"
-                onClick={onAddSection}
+                onClick={() => onAddSection()}
                 className="inline-flex items-center gap-1 px-2 py-1 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-medium text-zinc-200"
               >
                 <Plus className="w-3.5 h-3.5 text-[#0A84FF]" />
@@ -255,15 +274,15 @@ export default function CueSheetTable({
           )}
         </div>
 
-        {/* Right: Smart Solo + Multi-select Followspot Pills + Inspector */}
+        {/* Right: Smart Solo + Persistent Multi-select Followspot Pills + Inspector */}
         <div className="flex items-center gap-2 shrink-0">
           <div
             className="inline-flex items-center bg-zinc-950 border border-zinc-800 rounded p-0.5"
-            title="Click from All to Solo · Click others to add/remove · Alt+Click or Double-click to Solo"
+            title="Click All to toggle All / previous selection · Click spots to Solo & toggle · Alt+Click or Double-click to Solo"
           >
             <button
               type="button"
-              onClick={() => onChangeVisibleSpotIds(null)}
+              onClick={handleAllSpotsClick}
               className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors ${
                 isAllActive
                   ? 'bg-zinc-800 text-zinc-100'
@@ -332,15 +351,15 @@ export default function CueSheetTable({
                 quickEditSpotId ? 'z-50' : 'z-40'
               }`}
             >
-              {/* Sticky Left Q# Corner */}
-              <div className="sticky left-0 z-30 w-16 shrink-0 bg-zinc-900 border-r border-zinc-800 px-2 py-2 flex items-center justify-center font-bold uppercase tracking-wider text-zinc-300">
+              {/* Sticky Left Q# Corner (50px) */}
+              <div className="sticky left-0 z-30 w-[50px] shrink-0 bg-zinc-900 border-r border-zinc-800 px-1 py-2 flex items-center justify-center font-bold uppercase tracking-wider text-zinc-300">
                 {t('cueSheet.cueNumber')}
               </div>
 
-              {/* Sticky Left Resizable Global Column Header */}
+              {/* Sticky Left Resizable Global Column Header (left-[50px]) */}
               <div
-                style={{ width: project.globalWidth || 245 }}
-                className="sticky left-16 z-30 shrink-0 bg-zinc-900 border-r border-zinc-700/90 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.8)] px-2 py-1.5 flex flex-col justify-center gap-0.5 text-left"
+                style={{ width: project.globalWidth || 184 }}
+                className="sticky left-[50px] z-30 shrink-0 bg-zinc-900 border-r border-zinc-700/90 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.8)] px-1.5 py-1.5 flex flex-col justify-center gap-0.5 text-left"
               >
                 <div className="flex items-center justify-between uppercase tracking-wider text-zinc-300 font-semibold">
                   <span>{t('cueSheet.timeHeader')}</span>
@@ -371,26 +390,26 @@ export default function CueSheetTable({
                       width: spotColWidth,
                       backgroundColor: hexToRgba(spot.accent, 0.09)
                     }}
-                    className="shrink-0 border-r border-zinc-800 px-2 py-1.5 text-left relative"
+                    className="shrink-0 border-r border-zinc-800 px-1.5 py-1.5 text-left relative"
                   >
                     <div
                       className="absolute top-0 inset-x-0 h-[3px]"
                       style={{ backgroundColor: spot.accent }}
                     />
-                    <div className="flex items-center justify-between gap-1.5 text-xs font-sans">
-                      <div className="flex items-center gap-1.5 min-w-0 truncate">
+                    <div className="flex items-center justify-between gap-1 text-xs font-sans">
+                      <div className="flex items-center gap-1 min-w-0 truncate">
                         <span
                           className="w-2 h-2 rounded-full shrink-0"
                           style={{ backgroundColor: spot.accent }}
                         />
                         <span className="font-bold text-zinc-100 shrink-0">{spot.name}</span>
                         {spot.location && (
-                          <span className="text-[11px] text-zinc-400 truncate">
+                          <span className="text-[10.5px] text-zinc-400 truncate">
                             · {spot.location}
                           </span>
                         )}
                         {op && (
-                          <span className="text-[11px] text-zinc-200 font-medium truncate">
+                          <span className="text-[10.5px] text-zinc-200 font-medium truncate shrink-0">
                             · {op.callsign || op.name}
                             {bdaySoon ? ' 🎂' : ''}
                           </span>
@@ -417,11 +436,11 @@ export default function CueSheetTable({
                     </div>
 
                     {/* Full-word dynamic field legend synced with Cue Fields */}
-                    <div className="text-[10px] font-sans text-zinc-400 mt-0.5 truncate">
+                    <div className="text-[9.5px] font-sans text-zinc-400 mt-0.5 truncate">
                       {row2Legend.join(' · ')}
                     </div>
                     {row3Legend.length > 0 && (
-                      <div className="text-[10px] font-sans text-zinc-400 truncate">
+                      <div className="text-[9.5px] font-sans text-zinc-400 truncate">
                         {row3Legend.join(' · ')}
                       </div>
                     )}
@@ -545,7 +564,7 @@ export default function CueSheetTable({
                 {!isReadOnly && (
                   <button
                     type="button"
-                    onClick={onAddSection}
+                    onClick={() => onAddSection()}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-white"
                   >
                     <Plus className="w-3.5 h-3.5" />
@@ -554,11 +573,11 @@ export default function CueSheetTable({
                 )}
               </div>
             ) : (
-              sections.map((section, secIdx) => {
+              sections.map((section) => {
                 const sectionCues = orderedCues.filter((c) => c.sectionId === section.id);
-                const isLastSection = secIdx === sections.length - 1;
+                const isFooterDragOver = footerDragSecId === section.id;
                 return (
-                  <div key={section.id} className="mb-1">
+                  <div key={section.id} className="mb-3.5">
                     <SectionHeader
                       section={section}
                       cueCount={sectionCues.length}
@@ -568,7 +587,7 @@ export default function CueSheetTable({
                       onAddCue={onAddCue}
                       onDeleteSection={onDeleteSection}
                       onDropCueToSection={(draggedId, secId) =>
-                        onReorderCue(draggedId, null, secId)
+                        onReorderCue(draggedId, null, secId, 'before')
                       }
                     />
                     {!section.collapsed && (
@@ -588,31 +607,52 @@ export default function CueSheetTable({
                             onAddCharacterToCast={onAddCharacterToCast}
                             onDeleteCue={onDeleteCue}
                             onDuplicateCue={onDuplicateCue}
-                            onDropCueBefore={onReorderCue}
+                            onDropCue={onReorderCue}
                           />
                         ))}
 
-                        {/* Bottom quick-add row for every section (+ New Section on final section) */}
+                        {/* Bottom quick-add bar: tucked close to the last cue, sticky left-0, drop-enabled for end of section */}
                         {!isReadOnly && (
-                          <div className="sticky left-0 flex items-center gap-2 px-3 py-2">
-                            <button
-                              type="button"
-                              onClick={() => onAddCue(section.id)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-zinc-900 hover:bg-[#0A84FF] border border-dashed border-zinc-700 hover:border-[#0A84FF] text-[11px] font-semibold text-zinc-300 hover:text-white transition-colors"
-                            >
-                              <Plus className="w-3 h-3" />
-                              <span>{t('cueSheet.addCueBtn')}</span>
-                            </button>
-                            {isLastSection && (
+                          <div
+                            onDragOver={(e) => {
+                              e.preventDefault();
+                              if (footerDragSecId !== section.id) setFooterDragSecId(section.id);
+                            }}
+                            onDragLeave={(e) => {
+                              if (!e.currentTarget.contains(e.relatedTarget)) {
+                                setFooterDragSecId(null);
+                              }
+                            }}
+                            onDrop={(e) => {
+                              e.preventDefault();
+                              setFooterDragSecId(null);
+                              const draggedCueId = e.dataTransfer.getData('text/spotcue-cue-id');
+                              if (draggedCueId) {
+                                onReorderCue(draggedCueId, null, section.id, 'end');
+                              }
+                            }}
+                            className={`w-full pt-0.5 pb-0.5 transition-colors ${
+                              isFooterDragOver ? 'border-t-2 border-t-[#0A84FF] bg-[#0A84FF]/10' : ''
+                            }`}
+                          >
+                            <div className="sticky left-0 inline-flex items-center gap-1.5 px-1.5">
                               <button
                                 type="button"
-                                onClick={onAddSection}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-dashed border-zinc-700 text-[11px] font-semibold text-zinc-300 hover:text-white transition-colors"
+                                onClick={() => onAddCue(section.id)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-zinc-900 hover:bg-[#0A84FF] border border-dashed border-zinc-700 hover:border-[#0A84FF] text-[11px] font-semibold text-zinc-300 hover:text-white transition-colors"
+                              >
+                                <Plus className="w-3 h-3" />
+                                <span>{t('cueSheet.addCueBtn')}</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => onAddSection(section.id)}
+                                className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-zinc-950 hover:bg-zinc-800 border border-dashed border-zinc-800 hover:border-zinc-600 text-[11px] font-medium text-zinc-400 hover:text-zinc-200 transition-colors"
                               >
                                 <Plus className="w-3 h-3 text-[#0A84FF]" />
                                 <span>{t('cueSheet.newSectionBtn')}</span>
                               </button>
-                            )}
+                            </div>
                           </div>
                         )}
                       </>

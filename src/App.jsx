@@ -21,6 +21,12 @@ import {
   deepClone
 } from './utils/versioning.js';
 import { getOrderedCues, computeProjectTracking } from './utils/tracking.js';
+import {
+  getNextDuplicateCueNum,
+  findDuplicateInsertIndex,
+  getNextAddedCueNum,
+  getNextInsertedSectionTitle
+} from './utils/cueNumbers.js';
 import { LangProvider, useLang } from './i18n/LangContext.jsx';
 import TopBar from './components/layout/TopBar.jsx';
 import Sidebar from './components/layout/Sidebar.jsx';
@@ -270,7 +276,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
     if (!effectiveProject || !Array.isArray(visibleSpotIds)) return;
     const validIds = new Set((effectiveProject.spots || []).map((s) => s.id));
     const filtered = visibleSpotIds.filter((id) => validIds.has(id));
-    if (filtered.length === 0 || filtered.length === validIds.size) {
+    if (filtered.length === 0) {
       setVisibleSpotIds(null);
     } else if (filtered.length !== visibleSpotIds.length) {
       setVisibleSpotIds(filtered);
@@ -445,7 +451,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
       defaultTimeMode: 'tc',
       intensityFormat: 'off_full',
       beamSizes: [...DEFAULT_BEAM_SIZES],
-      globalWidth: 245,
+      globalWidth: 184,
       globalCols: DEFAULT_GLOBAL_COLS.map((c) => ({ ...c })),
       spotCols: DEFAULT_SPOT_COLS.map((c) => ({ ...c })),
       spots,
@@ -590,17 +596,25 @@ function SpotCueShell({ workspace, setWorkspace }) {
     }));
   };
 
-  const handleAddSection = () => {
+  const handleAddSection = (afterSectionId = null) => {
+    const safeAfterId = typeof afterSectionId === 'string' ? afterSectionId : null;
     updateActiveProject((proj) => {
-      const nextNum = String((proj.sections?.length || 0) + 1).padStart(2, '0');
-      const secId = generateId();
-      return {
-        ...proj,
-        sections: [
-          ...(proj.sections || []),
-          { id: secId, title: `${nextNum} - ${t('cueSheet.newSectionTitle')}`, collapsed: false }
-        ]
-      };
+      const existing = [...(proj.sections || [])];
+      const title = getNextInsertedSectionTitle(
+        existing,
+        safeAfterId,
+        t('cueSheet.newSectionTitle')
+      );
+      const newSec = { id: generateId(), title, collapsed: false };
+      if (safeAfterId) {
+        const afterIdx = existing.findIndex((s) => s.id === safeAfterId);
+        if (afterIdx !== -1) {
+          existing.splice(afterIdx + 1, 0, newSec);
+          return { ...proj, sections: existing };
+        }
+      }
+      existing.push(newSec);
+      return { ...proj, sections: existing };
     });
   };
 
@@ -636,14 +650,12 @@ function SpotCueShell({ workspace, setWorkspace }) {
   const handleAddCue = (sectionId) => {
     const newId = generateId();
     updateActiveProject((proj) => {
-      const maxNum = (proj.cues || []).reduce((acc, c) => {
-        const parsed = parseInt(c.num, 10);
-        return Number.isFinite(parsed) ? Math.max(acc, parsed) : acc;
-      }, 0);
+      const ordered = getOrderedCues(proj);
+      const nextNum = getNextAddedCueNum(ordered, sectionId, proj.sections || []);
       const newCue = {
         id: newId,
         sectionId,
-        num: String(maxNum + 1),
+        num: nextNum,
         flag: 'none',
         timeMode: proj.defaultTimeMode || 'tc',
         timecode: '',
@@ -654,7 +666,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
         spots: {}
       };
       // Insert after last cue of target section
-      const cues = [...(proj.cues || [])];
+      const cues = [...ordered];
       let insertIdx = cues.length;
       for (let i = cues.length - 1; i >= 0; i -= 1) {
         if (cues[i].sectionId === sectionId) {
@@ -702,49 +714,71 @@ function SpotCueShell({ workspace, setWorkspace }) {
   const handleDuplicateCue = (cueId) => {
     const newId = generateId();
     updateActiveProject((proj) => {
-      const cues = [...(proj.cues || [])];
+      const cues = [...getOrderedCues(proj)];
       const idx = cues.findIndex((c) => c.id === cueId);
       if (idx === -1) return proj;
       const src = cues[idx];
+      const nextNum = getNextDuplicateCueNum(src.num, cues);
       const copy = {
         ...deepClone(src),
         id: newId,
-        num: `${src.num}.5`
+        num: nextNum
       };
-      cues.splice(idx + 1, 0, copy);
+      const insertIdx = findDuplicateInsertIndex(cues, idx, nextNum);
+      cues.splice(insertIdx, 0, copy);
       return { ...proj, cues };
     });
     setSelectedCueId(newId);
   };
 
-  const handleReorderCue = (draggedCueId, beforeCueId, targetSectionId) => {
-    updateActiveProject((proj) => {
-      const ordered = getOrderedCues(proj);
-      const draggedIdx = ordered.findIndex((c) => c.id === draggedCueId);
-      if (draggedIdx === -1) return proj;
+  const handleReorderCue = (draggedCueId, targetCueId, targetSectionId, position = 'before') => {
+    if (!realActiveProject) return;
+    const prevOrdered = getOrderedCues(realActiveProject);
+    const draggedIdx = prevOrdered.findIndex((c) => c.id === draggedCueId);
+    if (draggedIdx === -1) return;
 
-      const [dragged] = ordered.splice(draggedIdx, 1);
-      const updatedDragged = { ...dragged, sectionId: targetSectionId };
+    const nextOrdered = [...prevOrdered];
+    const [dragged] = nextOrdered.splice(draggedIdx, 1);
+    const updatedDragged = { ...dragged, sectionId: targetSectionId };
 
-      if (beforeCueId) {
-        const targetIdx = ordered.findIndex((c) => c.id === beforeCueId);
-        if (targetIdx !== -1) {
-          ordered.splice(targetIdx, 0, updatedDragged);
-        } else {
-          ordered.push(updatedDragged);
-        }
+    if (targetCueId) {
+      const targetIdx = nextOrdered.findIndex((c) => c.id === targetCueId);
+      if (targetIdx !== -1) {
+        const insertAt = position === 'after' ? targetIdx + 1 : targetIdx;
+        nextOrdered.splice(insertAt, 0, updatedDragged);
       } else {
-        // Dropped onto section header -> place at start of that section
-        const firstInSec = ordered.findIndex((c) => c.sectionId === targetSectionId);
-        if (firstInSec !== -1) {
-          ordered.splice(firstInSec, 0, updatedDragged);
-        } else {
-          ordered.push(updatedDragged);
+        nextOrdered.push(updatedDragged);
+      }
+    } else if (position === 'end') {
+      let lastInSec = -1;
+      for (let i = nextOrdered.length - 1; i >= 0; i -= 1) {
+        if (nextOrdered[i].sectionId === targetSectionId) {
+          lastInSec = i;
+          break;
         }
       }
+      if (lastInSec !== -1) {
+        nextOrdered.splice(lastInSec + 1, 0, updatedDragged);
+      } else {
+        nextOrdered.push(updatedDragged);
+      }
+    } else {
+      const firstInSec = nextOrdered.findIndex((c) => c.sectionId === targetSectionId);
+      if (firstInSec !== -1) {
+        nextOrdered.splice(firstInSec, 0, updatedDragged);
+      } else {
+        nextOrdered.push(updatedDragged);
+      }
+    }
 
-      return { ...proj, cues: ordered };
-    });
+    const isNoOp =
+      prevOrdered.length === nextOrdered.length &&
+      prevOrdered.every(
+        (c, i) => c.id === nextOrdered[i].id && c.sectionId === nextOrdered[i].sectionId
+      );
+    if (isNoOp) return;
+
+    updateActiveProject((proj) => ({ ...proj, cues: nextOrdered }));
   };
 
   const handleRenumberCues = () => {

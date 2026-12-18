@@ -134,10 +134,10 @@ export default function CharacterCombobox({
           disabled={disabled}
           onClick={openEditor}
           title={formatted.display || t('cueSheet.targetPlaceholder')}
-          className={`w-full px-2 py-1 rounded border text-left text-xs truncate transition-colors flex items-center justify-between gap-1 ${
+          className={`w-full h-[26px] px-1.5 rounded border text-left text-xs truncate transition-colors flex items-center justify-between gap-1 ${
             disabled
               ? 'bg-zinc-950/60 border-zinc-800/70 cursor-default'
-              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'
+              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-600'
           }`}
         >
           {formatted.display ? (
@@ -171,7 +171,7 @@ export default function CharacterCombobox({
           }}
           onKeyDown={handleKeyDown}
           placeholder={t('cueSheet.targetPlaceholder')}
-          className="w-full px-2 py-1 rounded border border-[#0A84FF] bg-zinc-900 text-left text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
+          className="w-full h-[26px] px-1.5 rounded border border-[#0A84FF] bg-zinc-900 text-left text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
         />
       )}
 

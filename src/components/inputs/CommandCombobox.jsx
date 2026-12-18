@@ -103,32 +103,32 @@ export default function CommandCombobox({
         onClick={() => !disabled && setOpen((o) => !o)}
         onKeyDown={handleKeyDown}
         className={`w-full flex items-center justify-between gap-1 rounded border text-left transition-colors ${
-          compact ? 'px-1.5 py-0.5 text-[11px]' : 'px-2 py-1 text-xs'
+          compact ? 'h-[26px] px-1.5 text-[10.5px]' : 'px-2 py-1 text-xs'
         } ${
           disabled
             ? 'bg-zinc-950/60 border-zinc-800/70 opacity-75 cursor-default'
             : open
               ? 'bg-zinc-900 border-[#0A84FF]'
-              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'
+              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-600'
         }`}
       >
         <span className="flex items-center gap-1 min-w-0 truncate">
           {currentMeta ? (
             <>
-              <CommandIcon cmd={value} className={`w-3.5 h-3.5 ${currentMeta.textClass}`} />
-              <span className={`font-bold uppercase tracking-wide text-[10.5px] truncate ${currentMeta.textClass}`}>
+              <CommandIcon cmd={value} className={`w-3.5 h-3.5 shrink-0 ${currentMeta.textClass}`} />
+              <span className={`font-bold uppercase tracking-wide text-[10px] truncate ${currentMeta.textClass}`}>
                 {currentLabel}
               </span>
             </>
           ) : isTracked ? (
-            <span className="text-zinc-500 italic text-[11px] font-medium truncate">
+            <span className="text-zinc-500 italic text-[10.5px] font-medium truncate">
               ↳ {t('commands.track')}
             </span>
           ) : (
             <span className="text-zinc-600 text-[11px]">—</span>
           )}
         </span>
-        {!disabled && <ChevronDown className="w-3 h-3 text-zinc-500 shrink-0" />}
+        {!disabled && !compact && <ChevronDown className="w-3 h-3 text-zinc-500 shrink-0" />}
       </button>
 
       {open && (

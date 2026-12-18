@@ -27,13 +27,41 @@ function isValidWorkspaceShape(data) {
   );
 }
 
+function migrateWorkspaceLayout(ws) {
+  if (!ws || !Array.isArray(ws.projects)) return ws;
+  let changed = false;
+  const projects = ws.projects.map((p) => {
+    let nextP = p;
+    if (p.globalWidth === 245) {
+      changed = true;
+      nextP = {
+        ...p,
+        globalWidth: 184,
+        versions: Array.isArray(p.versions)
+          ? p.versions.map((v) =>
+              v?.snapshot?.globalWidth === 245
+                ? { ...v, snapshot: { ...v.snapshot, globalWidth: 184 } }
+                : v
+            )
+          : p.versions
+      };
+    }
+    return nextP;
+  });
+  return changed ? { ...ws, projects } : ws;
+}
+
 export function loadWorkspace(createFallbackFn) {
   try {
     const raw = window.localStorage.getItem(SPOTCUE_STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw);
       if (isValidWorkspaceShape(parsed)) {
-        return parsed;
+        const migrated = migrateWorkspaceLayout(parsed);
+        if (migrated !== parsed) {
+          saveWorkspace(migrated);
+        }
+        return migrated;
       }
     }
   } catch (err) {

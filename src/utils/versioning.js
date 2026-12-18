@@ -27,7 +27,7 @@ export function extractContent(project) {
     defaultTimeMode: project.defaultTimeMode || 'tc',
     intensityFormat: project.intensityFormat || 'off_full',
     beamSizes: project.beamSizes || [],
-    globalWidth: project.globalWidth ?? 245,
+    globalWidth: project.globalWidth ?? 184,
     globalCols: project.globalCols || [],
     spotCols: project.spotCols || [],
     spots: project.spots || [],

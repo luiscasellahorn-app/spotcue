@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Ban } from 'lucide-react';
+import { Ban } from 'lucide-react';
 import { DEFAULT_POS_PRESETS } from '../../data/defaults.js';
 import {
   formatIntensityValue,
@@ -54,10 +54,10 @@ export function PosCombobox({ value = '', inheritedValue = '', disabled = false,
               inputRef.current?.select();
             }, 0);
           }}
-          className={`w-full px-1 py-0.5 rounded border text-left font-mono text-[11px] truncate flex items-center justify-between gap-0.5 ${
+          className={`w-full h-[24px] px-1 rounded border text-center font-mono text-[10.5px] truncate flex items-center justify-center ${
             disabled
               ? 'bg-zinc-950/60 border-zinc-800/70 cursor-default'
-              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'
+              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-600'
           }`}
         >
           <span
@@ -67,7 +67,6 @@ export function PosCombobox({ value = '', inheritedValue = '', disabled = false,
           >
             {displayVal || 'POS'}
           </span>
-          {!disabled && <ChevronDown className="w-2.5 h-2.5 text-zinc-600 shrink-0" />}
         </button>
       ) : (
         <input
@@ -89,7 +88,7 @@ export function PosCombobox({ value = '', inheritedValue = '', disabled = false,
             }
           }}
           placeholder="POS"
-          className="w-full px-1.5 py-0.5 rounded border border-[#0A84FF] bg-zinc-900 text-left font-mono text-[11px] text-zinc-100 focus:outline-none"
+          className="w-full h-[24px] px-1 rounded border border-[#0A84FF] bg-zinc-900 text-center font-mono text-[10.5px] text-zinc-100 focus:outline-none"
         />
       )}
 
@@ -174,10 +173,10 @@ export function IntensityCombobox({
               inputRef.current?.select();
             }, 0);
           }}
-          className={`w-full px-1 py-0.5 rounded border text-left font-mono text-[11px] tabular-nums truncate flex items-center justify-between gap-0.5 ${
+          className={`w-full h-[24px] px-1 rounded border text-center font-mono text-[10.5px] tabular-nums truncate flex items-center justify-center ${
             disabled
               ? 'bg-zinc-950/60 border-zinc-800/70 cursor-default'
-              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'
+              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-600'
           }`}
         >
           <span
@@ -191,7 +190,6 @@ export function IntensityCombobox({
           >
             {effectiveDisplay || 'INT'}
           </span>
-          {!disabled && <ChevronDown className="w-2.5 h-2.5 text-zinc-600 shrink-0" />}
         </button>
       ) : (
         <input
@@ -213,7 +211,7 @@ export function IntensityCombobox({
             }
           }}
           placeholder="0-100"
-          className="w-full px-1.5 py-0.5 rounded border border-[#0A84FF] bg-zinc-900 text-left font-mono text-[11px] text-zinc-100 focus:outline-none"
+          className="w-full h-[24px] px-1 rounded border border-[#0A84FF] bg-zinc-900 text-center font-mono text-[10.5px] text-zinc-100 focus:outline-none"
         />
       )}
 
@@ -285,10 +283,10 @@ export function SizeCombobox({
               inputRef.current?.select();
             }, 0);
           }}
-          className={`w-full px-1.5 py-0.5 rounded border text-left text-[11px] truncate flex items-center justify-between gap-1 ${
+          className={`w-full h-[24px] px-1 rounded border text-left text-[10.5px] truncate flex items-center ${
             disabled
               ? 'bg-zinc-950/60 border-zinc-800/70 cursor-default'
-              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'
+              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-600'
           }`}
         >
           <span
@@ -298,7 +296,6 @@ export function SizeCombobox({
           >
             {displayLabel || 'SIZE'}
           </span>
-          {!disabled && <ChevronDown className="w-2.5 h-2.5 text-zinc-600 shrink-0" />}
         </button>
       ) : (
         <input
@@ -320,7 +317,7 @@ export function SizeCombobox({
             }
           }}
           placeholder="SIZE"
-          className="w-full px-1.5 py-0.5 rounded border border-[#0A84FF] bg-zinc-900 text-left text-[11px] text-zinc-100 focus:outline-none"
+          className="w-full h-[24px] px-1 rounded border border-[#0A84FF] bg-zinc-900 text-left text-[10.5px] text-zinc-100 focus:outline-none"
         />
       )}
 
@@ -387,28 +384,28 @@ export function ColorFrameCombobox({
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setOpen((o) => !o)}
-        className={`w-full px-1.5 py-0.5 rounded border text-left font-mono text-[11px] truncate flex items-center justify-between gap-1 ${
+        className={`w-full h-[24px] px-1 rounded border text-left font-mono text-[10.5px] truncate flex items-center ${
           disabled
             ? 'bg-zinc-950/60 border-zinc-800/70 cursor-default'
             : open
               ? 'bg-zinc-900 border-[#0A84FF]'
-              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-700'
+              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-600'
         }`}
       >
         {matchedFrame ? (
           <span
-            className={`flex items-center gap-1 min-w-0 truncate ${
+            className={`flex items-center gap-[3px] min-w-0 truncate ${
               isInherited ? 'opacity-65 italic' : ''
             }`}
           >
-            <span className="font-mono font-black text-xs text-white shrink-0 leading-none">
+            <span className="font-mono font-black text-[11px] text-white shrink-0 leading-none">
               {matchedFrame.slot}
             </span>
             <span
-              className="w-3 h-3 rounded-[2px] border border-white/30 shrink-0"
+              className="w-2.5 h-2.5 rounded-[2px] border border-white/30 shrink-0"
               style={{ backgroundColor: matchedFrame.hex }}
             />
-            <span className="font-mono font-normal text-[10.5px] text-zinc-400 truncate leading-none">
+            <span className="font-mono font-normal text-[10px] text-zinc-400 truncate leading-none">
               {matchedFrame.code}
             </span>
           </span>
@@ -419,7 +416,6 @@ export function ColorFrameCombobox({
         ) : (
           <span className="text-zinc-600 truncate">FRAME</span>
         )}
-        {!disabled && <ChevronDown className="w-2.5 h-2.5 text-zinc-600 shrink-0" />}
       </button>
 
       {open && (

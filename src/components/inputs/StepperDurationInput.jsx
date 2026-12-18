@@ -119,7 +119,7 @@ export default function StepperDurationInput({
 
   return (
     <div
-      className={`group/dur flex items-center rounded border bg-zinc-950 text-left transition-colors overflow-hidden ${
+      className={`group/dur relative h-[24px] flex items-center rounded border bg-zinc-950 transition-colors overflow-hidden ${
         disabled
           ? 'border-zinc-800/70 opacity-75'
           : focused || scrubVal !== null
@@ -142,16 +142,16 @@ export default function StepperDurationInput({
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
-        className="w-full min-w-0 bg-transparent px-1.5 py-0.5 text-left font-mono text-[11px] tabular-nums text-zinc-200 placeholder-zinc-600 focus:outline-none"
+        className="w-full h-full min-w-0 bg-transparent px-0.5 text-center font-mono text-[10.5px] tabular-nums text-zinc-200 placeholder-zinc-600 focus:outline-none"
       />
       {!disabled && (
-        <div className="flex flex-col border-l border-zinc-800/80 opacity-0 group-hover/dur:opacity-100 group-focus-within/dur:opacity-100 transition-opacity shrink-0">
+        <div className="absolute right-0 inset-y-0 flex flex-col bg-zinc-950/95 border-l border-zinc-800/90 opacity-0 pointer-events-none group-hover/dur:opacity-100 group-hover/dur:pointer-events-auto group-focus-within/dur:opacity-100 group-focus-within/dur:pointer-events-auto transition-opacity">
           <button
             type="button"
             tabIndex={-1}
             onPointerDown={(e) => startScrub(e, 1)}
             title="Click +1s (Shift +0.5s) or drag to scrub"
-            className="px-0.5 h-2.5 flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-ns-resize"
+            className="flex-1 px-0.5 flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-ns-resize"
           >
             <ChevronUp className="w-2.5 h-2.5" />
           </button>
@@ -160,7 +160,7 @@ export default function StepperDurationInput({
             tabIndex={-1}
             onPointerDown={(e) => startScrub(e, -1)}
             title="Click -1s (Shift -0.5s) or drag to scrub"
-            className="px-0.5 h-2.5 flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-ns-resize border-t border-zinc-800/80"
+            className="flex-1 px-0.5 flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-ns-resize border-t border-zinc-800/80"
           >
             <ChevronDown className="w-2.5 h-2.5" />
           </button>
