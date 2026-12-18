@@ -1,8 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { SlidersHorizontal, Check } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { SlidersHorizontal, Check, Upload, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { PROJECT_LOGO_COLORS } from '../../data/defaults.js';
 import { convertProjectIntensities } from '../../utils/intensity.js';
+import { resizeProjectLogoFile } from '../../utils/storage.js';
+import { ProjectAvatar } from '../inputs/CommandIcons.jsx';
 
 export default function ShowSettingsView({
   project,
@@ -11,11 +13,13 @@ export default function ShowSettingsView({
   onUpdateProject
 }) {
   const { t } = useLang();
+  const fileRef = useRef(null);
   const [title, setTitle] = useState(project?.title || '');
   const [venue, setVenue] = useState(project?.venue || '');
   const [folder, setFolder] = useState(project?.folder || '');
   const [logoText, setLogoText] = useState(project?.logoText || 'SC');
   const [logoColor, setLogoColor] = useState(project?.logoColor || '#0A84FF');
+  const [logoImage, setLogoImage] = useState(project?.logoImage || '');
   const [defaultTimeMode, setDefaultTimeMode] = useState(project?.defaultTimeMode || 'tc');
   const [intensityFormat, setIntensityFormat] = useState(project?.intensityFormat || 'off_full');
   const [error, setError] = useState('');
@@ -28,12 +32,26 @@ export default function ShowSettingsView({
     setFolder(project.folder || '');
     setLogoText(project.logoText || 'SC');
     setLogoColor(project.logoColor || '#0A84FF');
+    setLogoImage(project.logoImage || '');
     setDefaultTimeMode(project.defaultTimeMode || 'tc');
     setIntensityFormat(project.intensityFormat || 'off_full');
     setError('');
   }, [project]);
 
   if (!project) return null;
+
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await resizeProjectLogoFile(file, 128);
+      setLogoImage(dataUrl);
+    } catch {
+      setError('Invalid image file.');
+    } finally {
+      e.target.value = '';
+    }
+  };
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -58,8 +76,9 @@ export default function ShowSettingsView({
         title: cleanTitle,
         venue: venue.trim(),
         folder: folder.trim() || 'Season 2026',
-        logoText: (logoText.trim() || cleanTitle.slice(0, 2)).slice(0, 2).toUpperCase(),
+        logoText: (logoText.trim() || cleanTitle.slice(0, 2)).slice(0, 4).toUpperCase(),
         logoColor,
+        logoImage,
         defaultTimeMode
       };
       if (intensityFormat !== proj.intensityFormat) {
@@ -132,21 +151,56 @@ export default function ShowSettingsView({
                 {t('settings.logoTextLabel')}
               </label>
               <div className="flex items-center gap-2">
-                <span
-                  className="w-8 h-8 rounded flex items-center justify-center text-xs font-black text-white shrink-0"
-                  style={{ backgroundColor: logoColor }}
-                >
-                  {(logoText || 'SC').slice(0, 2).toUpperCase()}
-                </span>
+                <ProjectAvatar
+                  logoImage={logoImage}
+                  logoText={logoText}
+                  logoColor={logoColor}
+                  sizeClass="w-8 h-8"
+                  roundedClass="rounded-md"
+                />
                 <input
                   type="text"
-                  maxLength={2}
+                  maxLength={4}
                   disabled={isReadOnly}
                   value={logoText}
                   onChange={(e) => setLogoText(e.target.value.toUpperCase())}
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 font-mono uppercase text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
                 />
               </div>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold text-zinc-400">
+              {t('settings.productionLogoLabel')}
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={isReadOnly}
+                onClick={() => fileRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-xs font-medium text-zinc-200 disabled:opacity-40"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>{t('projects.uploadLogo')}</span>
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                onChange={handleLogoUpload}
+                className="hidden"
+              />
+              {logoImage && !isReadOnly && (
+                <button
+                  type="button"
+                  onClick={() => setLogoImage('')}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-zinc-950 hover:bg-rose-950/60 border border-zinc-800 text-xs text-rose-300"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{t('projects.removeLogo')}</span>
+                </button>
+              )}
             </div>
           </div>
 

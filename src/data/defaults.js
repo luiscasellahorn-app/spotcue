@@ -63,7 +63,7 @@ export const DEFAULT_SPOT_COLS = [
   { id: 'time', row: 2, visible: true },
   { id: 'size', row: 3, visible: true },
   { id: 'color', row: 3, visible: true },
-  { id: 'spotNotes', row: 4, visible: false }
+  { id: 'spotNotes', row: 4, visible: true }
 ];
 
 export const ALL_GEL_CATALOG = [...leeFilters, ...roscoFilters];
@@ -548,6 +548,8 @@ export function createDemoWorkspace() {
     venue: 'Royal Court Theatre',
     logoText: 'OG',
     logoColor: '#0A84FF',
+    logoImage: '',
+    spotDensity: 'compact',
     activeCast: 'Cast A',
     castGroups: ['Cast A', 'Cast B'],
     targetDisplayMode: 'character',
@@ -843,6 +845,8 @@ export function createDemoWorkspace() {
     venue: 'Barbican Stage',
     logoText: 'HM',
     logoColor: '#818CF8',
+    logoImage: '',
+    spotDensity: 'compact',
     activeCast: 'Evening Cast',
     castGroups: ['Evening Cast', 'Matinee Cast'],
     targetDisplayMode: 'character',

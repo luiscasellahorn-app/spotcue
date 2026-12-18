@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { computeIsDirty } from '../../utils/versioning.js';
+import { ProjectAvatar } from '../inputs/CommandIcons.jsx';
 
 export default function ProjectsLibraryView({
   projects,
@@ -198,12 +199,13 @@ export default function ProjectsLibraryView({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-3 min-w-0">
-                    <span
-                      className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-black text-white shrink-0"
-                      style={{ backgroundColor: project.logoColor || '#0A84FF' }}
-                    >
-                      {(project.logoText || 'SC').slice(0, 2).toUpperCase()}
-                    </span>
+                    <ProjectAvatar
+                      logoImage={project.logoImage}
+                      logoText={project.logoText}
+                      logoColor={project.logoColor}
+                      sizeClass="w-10 h-10"
+                      roundedClass="rounded-lg"
+                    />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
                         <h3 className="text-sm font-bold text-zinc-100 truncate">

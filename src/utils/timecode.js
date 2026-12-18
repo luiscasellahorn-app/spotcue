@@ -5,46 +5,53 @@ export function parseTimecodeToSeconds(raw) {
   const trimmed = String(raw).trim();
   if (!trimmed) return null;
 
-  // Colon-separated MM:SS or HH:MM:SS
+  // Colon-separated MM:SS(.ms) or HH:MM:SS(.ms)
   if (trimmed.includes(':')) {
     const parts = trimmed.split(':').map((p) => p.trim());
-    if (parts.some((p) => p === '' || !/^\d+$/.test(p))) return null;
     if (parts.length === 2) {
+      if (!/^\d+$/.test(parts[0]) || !/^\d+(\.\d+)?$/.test(parts[1])) return null;
       const m = parseInt(parts[0], 10);
-      const s = parseInt(parts[1], 10);
-      if (s >= 60) {
-        return m * 60 + s;
-      }
-      return m * 60 + s;
+      const s = parseFloat(parts[1]);
+      return Math.round((m * 60 + s) * 100) / 100;
     }
     if (parts.length === 3) {
+      if (
+        !/^\d+$/.test(parts[0]) ||
+        !/^\d+$/.test(parts[1]) ||
+        !/^\d+(\.\d+)?$/.test(parts[2])
+      ) {
+        return null;
+      }
       const h = parseInt(parts[0], 10);
       const m = parseInt(parts[1], 10);
-      const s = parseInt(parts[2], 10);
-      return h * 3600 + m * 60 + s;
+      const s = parseFloat(parts[2]);
+      return Math.round((h * 3600 + m * 60 + s) * 100) / 100;
     }
     return null;
   }
 
-  // Tolerant pure-digit entry: '45' -> 45s, '130' -> 01:30 (90s), '10230' -> 01:02:30
-  if (/^\d+$/.test(trimmed)) {
-    if (trimmed.length <= 2) {
-      return parseInt(trimmed, 10);
-    }
-    if (trimmed.length <= 4) {
-      const padded = trimmed.padStart(4, '0');
+  // Tolerant pure-digit entry: '45' -> 45s, '130' -> 01:30 (90s), '10230' -> 01:02:30, '45.5' -> 00:45.5
+  if (/^\d+(\.\d+)?$/.test(trimmed)) {
+    const [intPart, decPart] = trimmed.split('.');
+    const frac = decPart ? parseFloat(`0.${decPart}`) : 0;
+    let total = 0;
+    if (intPart.length <= 2) {
+      total = parseInt(intPart, 10);
+    } else if (intPart.length <= 4) {
+      const padded = intPart.padStart(4, '0');
       const m = parseInt(padded.slice(0, 2), 10);
       const s = parseInt(padded.slice(2, 4), 10);
-      return m * 60 + s;
-    }
-    if (trimmed.length <= 6) {
-      const padded = trimmed.padStart(6, '0');
+      total = m * 60 + s;
+    } else if (intPart.length <= 6) {
+      const padded = intPart.padStart(6, '0');
       const h = parseInt(padded.slice(0, 2), 10);
       const m = parseInt(padded.slice(2, 4), 10);
       const s = parseInt(padded.slice(4, 6), 10);
-      return h * 3600 + m * 60 + s;
+      total = h * 3600 + m * 60 + s;
+    } else {
+      total = parseInt(intPart, 10);
     }
-    return parseInt(trimmed, 10);
+    return Math.round((total + frac) * 100) / 100;
   }
 
   return null;
@@ -54,15 +61,21 @@ export function formatSecondsToTimecode(totalSeconds) {
   if (totalSeconds === null || totalSeconds === undefined || Number.isNaN(totalSeconds)) {
     return '';
   }
-  const sec = Math.max(0, Math.round(totalSeconds));
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
+  const clamped = Math.max(0, Math.round(totalSeconds * 100) / 100);
+  const whole = Math.floor(clamped);
+  const frac = Math.round((clamped - whole) * 100);
+
+  const h = Math.floor(whole / 3600);
+  const m = Math.floor((whole % 3600) / 60);
+  const s = whole % 60;
   const pad = (n) => String(n).padStart(2, '0');
-  if (h > 0) {
-    return `${pad(h)}:${pad(m)}:${pad(s)}`;
+
+  let base = h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`;
+  if (frac > 0) {
+    const fracStr = String(frac).padStart(2, '0').replace(/0+$/, '');
+    base = `${base}.${fracStr}`;
   }
-  return `${pad(m)}:${pad(s)}`;
+  return base;
 }
 
 export function normalizeTimecodeInput(raw) {

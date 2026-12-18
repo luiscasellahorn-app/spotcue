@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   GripVertical,
   Plus,
@@ -30,6 +30,7 @@ function renumberBoomerangSlots(frames) {
 export default function SpotsBoomerangTab({
   project,
   operators = [],
+  focusSpotId = null,
   isReadOnly,
   onUpdateProject,
   onJumpToCrew
@@ -37,7 +38,14 @@ export default function SpotsBoomerangTab({
   const { t, translateBeamSize } = useLang();
   const spots = project.spots || [];
 
-  const [selectedSpotId, setSelectedSpotId] = useState(() => spots[0]?.id || null);
+  const [selectedSpotId, setSelectedSpotId] = useState(() => focusSpotId || spots[0]?.id || null);
+
+  useEffect(() => {
+    if (focusSpotId) {
+      setSelectedSpotId(focusSpotId);
+    }
+  }, [focusSpotId]);
+
   const [confirmDeleteSpotId, setConfirmDeleteSpotId] = useState(null);
   const [newBeamSize, setNewBeamSize] = useState('');
   const [customFilterOpen, setCustomFilterOpen] = useState(false);

@@ -397,16 +397,20 @@ export function ColorFrameCombobox({
       >
         {matchedFrame ? (
           <span
-            className={`flex items-center gap-1.5 min-w-0 truncate ${
-              isInherited ? 'opacity-60 italic' : 'text-zinc-200'
+            className={`flex items-center gap-1 min-w-0 truncate ${
+              isInherited ? 'opacity-65 italic' : ''
             }`}
           >
-            <span className="text-zinc-400 shrink-0">{matchedFrame.slot}</span>
+            <span className="font-mono font-black text-xs text-white shrink-0 leading-none">
+              {matchedFrame.slot}
+            </span>
             <span
-              className="w-2.5 h-2.5 rounded-[2px] border border-white/25 shrink-0"
+              className="w-3 h-3 rounded-[2px] border border-white/30 shrink-0"
               style={{ backgroundColor: matchedFrame.hex }}
             />
-            <span className="font-semibold truncate">{matchedFrame.code}</span>
+            <span className="font-mono font-normal text-[10.5px] text-zinc-400 truncate leading-none">
+              {matchedFrame.code}
+            </span>
           </span>
         ) : activeCode ? (
           <span className={`truncate ${isInherited ? 'text-zinc-500 italic' : 'text-zinc-300'}`}>
@@ -437,13 +441,13 @@ export function ColorFrameCombobox({
                     isSelected ? 'bg-zinc-800/80 ring-1 ring-inset ring-[#0A84FF]/40' : ''
                   }`}
                 >
-                  <span className="flex items-center gap-1.5 font-mono text-[11px] shrink-0">
-                    <span className="text-zinc-400 w-9">{frame.slot}</span>
+                  <span className="flex items-center gap-1.5 font-mono shrink-0">
+                    <span className="font-black text-xs text-white w-9">{frame.slot}</span>
                     <span
-                      className="w-3 h-3 rounded-sm border border-white/25 shrink-0"
+                      className="w-3 h-3 rounded-[2px] border border-white/30 shrink-0"
                       style={{ backgroundColor: frame.hex }}
                     />
-                    <span className="font-bold text-zinc-100">{frame.code}</span>
+                    <span className="font-normal text-[10.5px] text-zinc-400">{frame.code}</span>
                   </span>
                   <span className="text-[11px] text-zinc-400 truncate">{frame.name}</span>
                 </button>

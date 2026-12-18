@@ -116,7 +116,7 @@ export default function CommandCombobox({
           {currentMeta ? (
             <>
               <CommandIcon cmd={value} className={`w-3.5 h-3.5 ${currentMeta.textClass}`} />
-              <span className={`font-semibold truncate ${currentMeta.textClass}`}>
+              <span className={`font-bold uppercase tracking-wider text-[10.5px] truncate ${currentMeta.textClass}`}>
                 {currentLabel}
               </span>
             </>
@@ -171,15 +171,15 @@ export default function CommandCombobox({
                     </span>
                   ) : (
                     <>
-                      <span className={`flex items-center gap-2 font-medium ${opt.meta.textClass}`}>
+                      <span className={`flex items-center gap-2 font-bold uppercase tracking-wider text-[10.5px] ${opt.meta.textClass}`}>
                         <CommandIcon cmd={opt.id} className="w-3.5 h-3.5" />
                         <span>{opt.label}</span>
                       </span>
                       {lang === 'es' && opt.enLabel !== opt.esLabel && (
-                        <span className="text-[10px] text-zinc-500 font-mono">{opt.enLabel}</span>
+                        <span className="text-[10px] text-zinc-500 font-mono uppercase">{opt.enLabel}</span>
                       )}
                       {lang === 'en' && opt.enLabel !== opt.esLabel && (
-                        <span className="text-[10px] text-zinc-500 font-mono">{opt.esLabel}</span>
+                        <span className="text-[10px] text-zinc-500 font-mono uppercase">{opt.esLabel}</span>
                       )}
                     </>
                   )}

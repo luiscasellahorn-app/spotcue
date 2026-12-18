@@ -7,6 +7,7 @@ import {
   findFrameForCode
 } from '../../utils/tracking.js';
 import { sanitizeOperatorForPublic, formatPublicOperatorLabel } from '../../utils/privacy.js';
+import { ProjectAvatar } from '../inputs/CommandIcons.jsx';
 
 export default function PrintSheetPreview({
   project,
@@ -138,12 +139,12 @@ export default function PrintSheetPreview({
       {/* Sheet Header */}
       <div className="border-b-2 border-zinc-900 pb-3 mb-4 flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3">
-          <span
-            className="w-9 h-9 rounded flex items-center justify-center text-sm font-black text-white shrink-0"
-            style={{ backgroundColor: project.logoColor || '#0A84FF' }}
-          >
-            {(project.logoText || 'SC').slice(0, 2).toUpperCase()}
-          </span>
+          <ProjectAvatar
+            logoImage={project.logoImage}
+            logoText={project.logoText}
+            logoColor={project.logoColor}
+            sizeClass="w-9 h-9"
+          />
           <div>
             <div className="text-[10px] font-mono uppercase tracking-wider text-zinc-500 font-bold">
               SpotCue · {docType === 'master' ? te('print.sheetTitleMaster') : te('print.sheetTitleIndividual')}

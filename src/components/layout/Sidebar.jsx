@@ -12,10 +12,10 @@ import {
   UserCircle2,
   PanelLeftClose,
   PanelLeftOpen,
-  Globe,
   Lock
 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
+import { ProjectAvatar } from '../inputs/CommandIcons.jsx';
 
 export default function Sidebar({
   activeProject,
@@ -28,7 +28,7 @@ export default function Sidebar({
   isSealed,
   showTooltips = true
 }) {
-  const { lang, setLang, t } = useLang();
+  const { t } = useLang();
 
   const projectNav = [
     { id: 'cuesheet', label: t('nav.cueSheet'), icon: Table2 },
@@ -62,7 +62,7 @@ export default function Sidebar({
 
   return (
     <aside
-      className={`no-print shrink-0 bg-zinc-900 border-r border-zinc-800 flex flex-col justify-between select-none transition-all duration-150 ${
+      className={`no-print shrink-0 bg-zinc-900 border-r border-zinc-800 flex flex-col select-none transition-all duration-150 ${
         collapsed ? 'w-12' : 'w-[188px]'
       }`}
     >
@@ -102,12 +102,12 @@ export default function Sidebar({
           {activeProject && !collapsed && (
             <div className="bg-zinc-950/80 border border-zinc-800 rounded-lg p-2 space-y-2">
               <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className="w-5 h-5 rounded flex items-center justify-center text-[10px] font-black text-white shrink-0"
-                  style={{ backgroundColor: activeProject.logoColor || '#0A84FF' }}
-                >
-                  {(activeProject.logoText || 'SC').slice(0, 2).toUpperCase()}
-                </span>
+                <ProjectAvatar
+                  logoImage={activeProject.logoImage}
+                  logoText={activeProject.logoText}
+                  logoColor={activeProject.logoColor}
+                  sizeClass="w-5 h-5"
+                />
                 <span className="text-xs font-semibold text-zinc-100 truncate">
                   {activeProject.title}
                 </span>
@@ -132,11 +132,15 @@ export default function Sidebar({
 
           {activeProject && collapsed && (
             <div
-              className="mx-auto w-7 h-7 rounded flex items-center justify-center text-[11px] font-black text-white"
-              style={{ backgroundColor: activeProject.logoColor || '#0A84FF' }}
+              className="mx-auto flex justify-center"
               title={`${activeProject.title} (${activeProject.activeCast})`}
             >
-              {(activeProject.logoText || 'SC').slice(0, 2).toUpperCase()}
+              <ProjectAvatar
+                logoImage={activeProject.logoImage}
+                logoText={activeProject.logoText}
+                logoColor={activeProject.logoColor}
+                sizeClass="w-7 h-7"
+              />
             </div>
           )}
         </div>
@@ -207,47 +211,6 @@ export default function Sidebar({
             );
           })}
         </div>
-      </div>
-
-      {/* Footer Language Switcher (Never marks project as Edited) */}
-      <div className="border-t border-zinc-800 p-2">
-        {collapsed ? (
-          <button
-            type="button"
-            onClick={() => setLang(lang === 'en' ? 'es' : 'en')}
-            title={`Language: ${lang.toUpperCase()} (Switch EN/ES)`}
-            className="w-8 h-8 mx-auto rounded-full bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 flex items-center justify-center text-[10px] font-mono font-bold text-zinc-100 transition-colors"
-          >
-            {lang.toUpperCase()}
-          </button>
-        ) : (
-          <div className="flex items-center justify-between gap-1.5 bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1">
-            <span className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
-              <Globe className="w-3.5 h-3.5 text-zinc-500" />
-              <span>EN/ES</span>
-            </span>
-            <div className="inline-flex rounded bg-zinc-900 border border-zinc-800 p-0.5">
-              <button
-                type="button"
-                onClick={() => setLang('en')}
-                className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition-colors ${
-                  lang === 'en' ? 'bg-[#0A84FF] text-white' : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                EN
-              </button>
-              <button
-                type="button"
-                onClick={() => setLang('es')}
-                className={`px-1.5 py-0.5 rounded text-[10px] font-bold transition-colors ${
-                  lang === 'es' ? 'bg-[#0A84FF] text-white' : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                ES
-              </button>
-            </div>
-          </div>
-        )}
       </div>
     </aside>
   );

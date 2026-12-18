@@ -10,7 +10,7 @@ export default function CueTimelineView({
   project,
   orderedCues,
   trackingByCue,
-  spotFilterId,
+  visibleSpotIds,
   selectedCueId,
   onSelectCue
 }) {
@@ -74,8 +74,8 @@ export default function CueTimelineView({
 
   // Extract continuous clips + standby blocks per Followspot
   const spotTracksData = useMemo(() => {
-    const spots = spotFilterId
-      ? (project.spots || []).filter((s) => s.id === spotFilterId)
+    const spots = Array.isArray(visibleSpotIds)
+      ? (project.spots || []).filter((s) => visibleSpotIds.includes(s.id))
       : project.spots || [];
 
     return spots.map((spot) => {
@@ -164,7 +164,7 @@ export default function CueTimelineView({
 
       return { spot, clips, standbys };
     });
-  }, [project.spots, spotFilterId, orderedCues, trackingByCue, cueXById, trackWidth, scale]);
+  }, [project.spots, visibleSpotIds, orderedCues, trackingByCue, cueXById, trackWidth, scale]);
 
   // Inverse Tracks: Characters (1 track per character/target, sub-lanes if simultaneous spots)
   const characterTracksData = useMemo(() => {

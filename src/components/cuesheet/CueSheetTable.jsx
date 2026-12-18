@@ -1,21 +1,24 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   Undo2,
   Redo2,
   Table2,
   AlignJustify,
-  Columns3,
+  SlidersHorizontal,
   Hash,
   Plus,
-  PanelRight
+  PanelRight,
+  ExternalLink
 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
+import { isBirthdayUpcoming } from '../../utils/privacy.js';
 import SectionHeader from './SectionHeader.jsx';
-import CueRow from './CueRow.jsx';
+import CueRow, { hexToRgba } from './CueRow.jsx';
 import ColumnsOrderModal from './ColumnsOrderModal.jsx';
 
 export default function CueSheetTable({
   project,
+  operators = [],
   orderedCues,
   trackingByCue,
   isReadOnly,
@@ -25,13 +28,14 @@ export default function CueSheetTable({
   onRedo,
   sheetViewMode,
   onChangeSheetViewMode,
-  spotFilterId,
-  onChangeSpotFilterId,
+  visibleSpotIds, // null = All, array = selected subset
+  onChangeVisibleSpotIds,
   inspectorOpen,
   onToggleInspector,
   selectedCueId,
   onSelectCue,
   onUpdateProject,
+  onOpenFullSpotSetup,
   onRenumberCues,
   onAddSection,
   onRenameSection,
@@ -48,22 +52,89 @@ export default function CueSheetTable({
 }) {
   const { t } = useLang();
   const [columnsModalOpen, setColumnsModalOpen] = useState(false);
+  const [quickEditSpotId, setQuickEditSpotId] = useState(null);
+  const popoverRef = useRef(null);
   const resizeRef = useRef({ active: false, startX: 0, startW: 245 });
 
+  useEffect(() => {
+    if (!quickEditSpotId) return;
+    const handleOutside = (e) => {
+      if (popoverRef.current && !popoverRef.current.contains(e.target)) {
+        setQuickEditSpotId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, [quickEditSpotId]);
+
   const spots = project.spots || [];
-  const visibleSpots = spotFilterId
-    ? spots.filter((s) => s.id === spotFilterId)
-    : spots;
+  const isAllActive = visibleSpotIds === null;
+  const visibleSpots = isAllActive
+    ? spots
+    : spots.filter((s) => visibleSpotIds.includes(s.id));
+
+  const isCompact = project.spotDensity !== 'stacked';
+  const spotColWidth = isCompact ? 344 : 276;
+  const opById = new Map(operators.map((op) => [op.id, op]));
 
   const spotCols = project.spotCols || [];
-  const row2Labels = spotCols
-    .filter((c) => c.visible && c.row === 2)
-    .map((c) => t(`cueSheet.${c.id === 'intensity' ? 'int' : c.id === 'time' ? 'timeSec' : c.id}`));
-  const row3Labels = spotCols
-    .filter((c) => c.visible && c.row === 3)
-    .map((c) =>
-      c.id === 'color' ? t('cueSheet.frameColor') : t(`cueSheet.${c.id === 'intensity' ? 'int' : c.id === 'time' ? 'timeSec' : c.id}`)
-    );
+  const fullLabelMap = {
+    pos: t('cueSheet.posFull'),
+    intensity: t('cueSheet.intFull'),
+    time: t('cueSheet.timeFull'),
+    size: t('cueSheet.sizeFull'),
+    color: t('cueSheet.colorFull')
+  };
+
+  const visibleTechCols = spotCols.filter((c) => c.visible && c.id !== 'spotNotes');
+  const row2Legend = isCompact
+    ? visibleTechCols.map((c) => fullLabelMap[c.id] || c.id)
+    : visibleTechCols.filter((c) => c.row === 2).map((c) => fullLabelMap[c.id] || c.id);
+  const row3Legend = isCompact
+    ? []
+    : visibleTechCols.filter((c) => c.row === 3).map((c) => fullLabelMap[c.id] || c.id);
+
+  // Smart Solo + Multi-select logic (zero extra toggle switches!)
+  const handleSpotPillClick = (spotId, e) => {
+    if (e.altKey) {
+      onChangeVisibleSpotIds([spotId]);
+      return;
+    }
+    if (isAllActive) {
+      // First click from All isolates that single spot (Solo)
+      onChangeVisibleSpotIds([spotId]);
+      return;
+    }
+    const exists = visibleSpotIds.includes(spotId);
+    let next;
+    if (exists) {
+      next = visibleSpotIds.filter((id) => id !== spotId);
+      if (next.length === 0) {
+        onChangeVisibleSpotIds(null);
+        return;
+      }
+    } else {
+      next = spots
+        .filter((s) => visibleSpotIds.includes(s.id) || s.id === spotId)
+        .map((s) => s.id);
+      if (next.length === spots.length) {
+        onChangeVisibleSpotIds(null);
+        return;
+      }
+    }
+    onChangeVisibleSpotIds(next);
+  };
+
+  const handleSpotPillDoubleClick = (spotId) => {
+    onChangeVisibleSpotIds([spotId]);
+  };
+
+  const handleQuickSpotUpdate = (spotId, patch) => {
+    onUpdateProject((proj) => ({
+      ...proj,
+      spots: (proj.spots || []).map((s) => (s.id === spotId ? { ...s, ...patch } : s))
+    }));
+  };
 
   const startResizeGlobal = (e) => {
     if (isReadOnly) return;
@@ -73,7 +144,10 @@ export default function CueSheetTable({
 
     const onMove = (moveEvt) => {
       if (!resizeRef.current.active) return;
-      const nextW = Math.max(190, Math.min(420, resizeRef.current.startW + (moveEvt.clientX - resizeRef.current.startX)));
+      const nextW = Math.max(
+        190,
+        Math.min(420, resizeRef.current.startW + (moveEvt.clientX - resizeRef.current.startX))
+      );
       onUpdateProject(
         (proj) => ({ ...proj, globalWidth: Math.round(nextW) }),
         { recordUndo: false }
@@ -89,6 +163,8 @@ export default function CueSheetTable({
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
   };
+
+  const sections = project.sections || [];
 
   return (
     <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
@@ -156,7 +232,7 @@ export default function CueSheetTable({
                 onClick={() => setColumnsModalOpen(true)}
                 className="inline-flex items-center gap-1 px-2 py-1 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[11px] font-medium text-zinc-300"
               >
-                <Columns3 className="w-3.5 h-3.5 text-zinc-400" />
+                <SlidersHorizontal className="w-3.5 h-3.5 text-zinc-400" />
                 <span>{t('cueSheet.columnsOrder')}</span>
               </button>
               <button
@@ -179,38 +255,53 @@ export default function CueSheetTable({
           )}
         </div>
 
-        {/* Right: Spot Filter Pills + Inspector Toggle */}
+        {/* Right: Smart Solo + Multi-select Followspot Pills + Inspector */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="inline-flex items-center bg-zinc-950 border border-zinc-800 rounded p-0.5">
+          <div
+            className="inline-flex items-center bg-zinc-950 border border-zinc-800 rounded p-0.5"
+            title="Click from All to Solo · Click others to add/remove · Alt+Click or Double-click to Solo"
+          >
             <button
               type="button"
-              onClick={() => onChangeSpotFilterId(null)}
+              onClick={() => onChangeVisibleSpotIds(null)}
               className={`px-2 py-0.5 rounded text-[11px] font-semibold transition-colors ${
-                !spotFilterId
+                isAllActive
                   ? 'bg-zinc-800 text-zinc-100'
                   : 'text-zinc-400 hover:text-zinc-200'
               }`}
             >
               {t('cueSheet.allSpots')} ({spots.length})
             </button>
-            {spots.map((s) => (
-              <button
-                key={s.id}
-                type="button"
-                onClick={() => onChangeSpotFilterId(spotFilterId === s.id ? null : s.id)}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold transition-colors ${
-                  spotFilterId === s.id
-                    ? 'bg-zinc-800 text-zinc-100 ring-1 ring-zinc-600'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                <span
-                  className="w-2 h-2 rounded-full"
-                  style={{ backgroundColor: s.accent }}
-                />
-                <span>{s.name}</span>
-              </button>
-            ))}
+            {spots.map((s) => {
+              const isSelectedSpot = !isAllActive && visibleSpotIds.includes(s.id);
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  onClick={(e) => handleSpotPillClick(s.id, e)}
+                  onDoubleClick={() => handleSpotPillDoubleClick(s.id)}
+                  style={
+                    isSelectedSpot
+                      ? {
+                          backgroundColor: hexToRgba(s.accent, 0.22),
+                          borderColor: hexToRgba(s.accent, 0.65)
+                        }
+                      : undefined
+                  }
+                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded border text-[11px] font-semibold transition-colors ${
+                    isSelectedSpot
+                      ? 'text-white'
+                      : 'border-transparent text-zinc-400 hover:text-zinc-200'
+                  }`}
+                >
+                  <span
+                    className="w-2 h-2 rounded-full"
+                    style={{ backgroundColor: s.accent }}
+                  />
+                  <span>{s.name}</span>
+                </button>
+              );
+            })}
           </div>
 
           <button
@@ -234,23 +325,28 @@ export default function CueSheetTable({
         renderTimelineSlot()
       ) : (
         <div className="flex-1 overflow-auto min-h-0 bg-zinc-950">
-          <div className="min-w-max pb-52">
+          <div className="min-w-full w-max pb-56">
             {/* Sticky Table Header */}
-            <div className="sticky top-0 z-20 flex items-stretch bg-zinc-900 border-b border-zinc-700 text-[10px] font-mono uppercase tracking-wider text-zinc-400 select-none">
-              <div className="w-16 shrink-0 border-r border-zinc-800 px-2 py-2 flex items-center justify-center font-bold text-zinc-300">
+            <div
+              className={`sticky top-0 flex items-stretch bg-zinc-900 border-b border-zinc-700 text-[10px] font-mono text-zinc-400 select-none px-1.5 ${
+                quickEditSpotId ? 'z-50' : 'z-40'
+              }`}
+            >
+              {/* Sticky Left Q# Corner */}
+              <div className="sticky left-0 z-30 w-16 shrink-0 bg-zinc-900 border-r border-zinc-800 px-2 py-2 flex items-center justify-center font-bold uppercase tracking-wider text-zinc-300">
                 {t('cueSheet.cueNumber')}
               </div>
 
-              {/* Resizable Global Column Header */}
+              {/* Sticky Left Resizable Global Column Header */}
               <div
                 style={{ width: project.globalWidth || 245 }}
-                className="relative shrink-0 border-r border-zinc-800 px-2 py-1.5 flex flex-col justify-center gap-0.5 text-left"
+                className="sticky left-16 z-30 shrink-0 bg-zinc-900 border-r border-zinc-800 px-2 py-1.5 flex flex-col justify-center gap-0.5 text-left"
               >
-                <div className="flex items-center justify-between text-zinc-300 font-semibold">
+                <div className="flex items-center justify-between uppercase tracking-wider text-zinc-300 font-semibold">
                   <span>{t('cueSheet.timeHeader')}</span>
                   <span>{t('cueSheet.lxQHeader')}</span>
                 </div>
-                <div className="text-[10px] text-zinc-500 normal-case tracking-normal">
+                <div className="text-[10px] text-zinc-500">
                   {t('cueSheet.triggerHeader')}
                 </div>
                 {!isReadOnly && (
@@ -262,50 +358,207 @@ export default function CueSheetTable({
                 )}
               </div>
 
-              {/* Followspot Column Headers (Strictly left-aligned micro-labels) */}
-              {visibleSpots.map((spot) => (
-                <div
-                  key={spot.id}
-                  className="flex-1 min-w-[248px] border-r border-zinc-800 px-2 py-1.5 text-left relative"
-                >
+              {/* Fixed-Width Followspot Column Headers with Operator Name + Quick Edit Popover */}
+              {visibleSpots.map((spot) => {
+                const op = spot.operatorId ? opById.get(spot.operatorId) : null;
+                const bdaySoon = op ? isBirthdayUpcoming(op.birthday) : false;
+                const isPopOpen = quickEditSpotId === spot.id;
+
+                return (
                   <div
-                    className="absolute top-0 inset-x-0 h-[3px]"
-                    style={{ backgroundColor: spot.accent }}
-                  />
-                  <div className="flex items-center gap-1.5 text-xs font-sans font-bold text-zinc-100 normal-case tracking-normal">
-                    <span
-                      className="w-2 h-2 rounded-full shrink-0"
+                    key={spot.id}
+                    style={{
+                      width: spotColWidth,
+                      backgroundColor: hexToRgba(spot.accent, 0.09)
+                    }}
+                    className="shrink-0 border-r border-zinc-800 px-2 py-1.5 text-left relative"
+                  >
+                    <div
+                      className="absolute top-0 inset-x-0 h-[3px]"
                       style={{ backgroundColor: spot.accent }}
                     />
-                    <span className="truncate">{spot.name}</span>
-                    {spot.location && (
-                      <span className="text-[11px] font-normal text-zinc-400 truncate">
-                        · {spot.location}
-                      </span>
+                    <div className="flex items-center justify-between gap-1.5 text-xs font-sans">
+                      <div className="flex items-center gap-1.5 min-w-0 truncate">
+                        <span
+                          className="w-2 h-2 rounded-full shrink-0"
+                          style={{ backgroundColor: spot.accent }}
+                        />
+                        <span className="font-bold text-zinc-100 shrink-0">{spot.name}</span>
+                        {spot.location && (
+                          <span className="text-[11px] text-zinc-400 truncate">
+                            · {spot.location}
+                          </span>
+                        )}
+                        {op && (
+                          <span className="text-[11px] text-zinc-200 font-medium truncate">
+                            · {op.callsign || op.name}
+                            {bdaySoon ? ' 🎂' : ''}
+                          </span>
+                        )}
+                      </div>
+
+                      {!isReadOnly && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setQuickEditSpotId(isPopOpen ? null : spot.id);
+                          }}
+                          title={t('cueSheet.quickSpotEdit')}
+                          className={`p-1 rounded transition-colors shrink-0 ${
+                            isPopOpen
+                              ? 'bg-[#0A84FF] text-white'
+                              : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/80'
+                          }`}
+                        >
+                          <SlidersHorizontal className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+
+                    {/* Full-word dynamic field legend synced with Cue Fields */}
+                    <div className="text-[10px] font-sans text-zinc-400 mt-0.5 truncate">
+                      {row2Legend.join(' · ')}
+                    </div>
+                    {row3Legend.length > 0 && (
+                      <div className="text-[10px] font-sans text-zinc-400 truncate">
+                        {row3Legend.join(' · ')}
+                      </div>
+                    )}
+
+                    {/* Quick Spot Edit Popover */}
+                    {isPopOpen && (
+                      <div
+                        ref={popoverRef}
+                        onClick={(e) => e.stopPropagation()}
+                        className="absolute right-1 top-full mt-1 w-72 z-50 rounded-xl border border-zinc-700 bg-zinc-900 shadow-2xl p-3 space-y-2.5 text-xs font-sans"
+                      >
+                        <div className="flex items-center gap-1.5 border-b border-zinc-800 pb-2">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full"
+                            style={{ backgroundColor: spot.accent }}
+                          />
+                          <span className="font-bold text-zinc-100">
+                            {t('cueSheet.quickSpotEdit')}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-semibold text-zinc-400">
+                              {t('followspots.nameId')}
+                            </label>
+                            <input
+                              type="text"
+                              value={spot.name}
+                              onChange={(e) =>
+                                handleQuickSpotUpdate(spot.id, { name: e.target.value })
+                              }
+                              className="w-full bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-semibold text-zinc-400">
+                              {t('followspots.boothPosition')}
+                            </label>
+                            <input
+                              type="text"
+                              value={spot.location || ''}
+                              onChange={(e) =>
+                                handleQuickSpotUpdate(spot.id, { location: e.target.value })
+                              }
+                              className="w-full bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-semibold text-zinc-400">
+                            {t('followspots.assignedOperator')}
+                          </label>
+                          <select
+                            value={spot.operatorId || ''}
+                            onChange={(e) =>
+                              handleQuickSpotUpdate(spot.id, { operatorId: e.target.value })
+                            }
+                            className="w-full bg-zinc-950 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
+                          >
+                            <option value="">— {t('followspots.unassignedOp')} —</option>
+                            {operators.map((opItem) => {
+                              const label = opItem.callsign
+                                ? `${opItem.name} ("${opItem.callsign}")`
+                                : opItem.name;
+                              return (
+                                <option key={opItem.id} value={opItem.id}>
+                                  {label}
+                                  {isBirthdayUpcoming(opItem.birthday) ? ' 🎂' : ''}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </div>
+
+                        {/* Compact Boomerang Overview */}
+                        <div className="space-y-1">
+                          <div className="text-[10px] font-semibold text-zinc-400">
+                            {t('followspots.boomerangTitle')}
+                          </div>
+                          <div className="flex flex-wrap gap-1">
+                            {(spot.frames || []).map((f) => (
+                              <span
+                                key={f.id}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 font-mono text-[10px]"
+                              >
+                                <span className="font-bold text-zinc-200">{f.slot}</span>
+                                <span
+                                  className="w-2 h-2 rounded-[2px] border border-white/25"
+                                  style={{ backgroundColor: f.hex }}
+                                />
+                                <span className="text-zinc-400">{f.code}</span>
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuickEditSpotId(null);
+                            if (onOpenFullSpotSetup) onOpenFullSpotSetup(spot.id);
+                          }}
+                          className="w-full pt-2 border-t border-zinc-800 inline-flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#409CFF] hover:text-white transition-colors"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          <span>{t('cueSheet.fullSpotSetup')}</span>
+                        </button>
+                      </div>
                     )}
                   </div>
-                  <div className="text-[10px] text-zinc-500 mt-0.5 truncate">
-                    {row2Labels.join(' · ')}
-                  </div>
-                  {row3Labels.length > 0 && (
-                    <div className="text-[10px] text-zinc-500 truncate">
-                      {row3Labels.join(' · ')}
-                    </div>
-                  )}
-                </div>
-              ))}
+                );
+              })}
             </div>
 
-            {/* Sections & Rows */}
-            {(project.sections || []).length === 0 ? (
-              <div className="p-10 text-center text-xs text-zinc-500">
-                {t('cueSheet.emptySheet')}
+            {/* Sections & Cue Slot Rows */}
+            {sections.length === 0 ? (
+              <div className="p-10 text-center space-y-3">
+                <p className="text-xs text-zinc-500">{t('cueSheet.emptySheet')}</p>
+                {!isReadOnly && (
+                  <button
+                    type="button"
+                    onClick={onAddSection}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-white"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t('cueSheet.newSectionBtn')}</span>
+                  </button>
+                )}
               </div>
             ) : (
-              (project.sections || []).map((section) => {
+              sections.map((section, secIdx) => {
                 const sectionCues = orderedCues.filter((c) => c.sectionId === section.id);
+                const isLastSection = secIdx === sections.length - 1;
                 return (
-                  <div key={section.id}>
+                  <div key={section.id} className="mb-1">
                     <SectionHeader
                       section={section}
                       cueCount={sectionCues.length}
@@ -318,25 +571,52 @@ export default function CueSheetTable({
                         onReorderCue(draggedId, null, secId)
                       }
                     />
-                    {!section.collapsed &&
-                      sectionCues.map((cue) => (
-                        <CueRow
-                          key={cue.id}
-                          cue={cue}
-                          project={project}
-                          visibleSpots={visibleSpots}
-                          trackingForCue={trackingByCue[cue.id]}
-                          isSelected={selectedCueId === cue.id}
-                          isReadOnly={isReadOnly}
-                          onSelectCue={onSelectCue}
-                          onUpdateCue={onUpdateCue}
-                          onUpdateSpotAction={onUpdateSpotAction}
-                          onAddCharacterToCast={onAddCharacterToCast}
-                          onDeleteCue={onDeleteCue}
-                          onDuplicateCue={onDuplicateCue}
-                          onDropCueBefore={onReorderCue}
-                        />
-                      ))}
+                    {!section.collapsed && (
+                      <>
+                        {sectionCues.map((cue) => (
+                          <CueRow
+                            key={cue.id}
+                            cue={cue}
+                            project={project}
+                            visibleSpots={visibleSpots}
+                            trackingForCue={trackingByCue[cue.id]}
+                            isSelected={selectedCueId === cue.id}
+                            isReadOnly={isReadOnly}
+                            onSelectCue={onSelectCue}
+                            onUpdateCue={onUpdateCue}
+                            onUpdateSpotAction={onUpdateSpotAction}
+                            onAddCharacterToCast={onAddCharacterToCast}
+                            onDeleteCue={onDeleteCue}
+                            onDuplicateCue={onDuplicateCue}
+                            onDropCueBefore={onReorderCue}
+                          />
+                        ))}
+
+                        {/* Bottom quick-add row for every section (+ New Section on final section) */}
+                        {!isReadOnly && (
+                          <div className="sticky left-0 flex items-center gap-2 px-3 py-2">
+                            <button
+                              type="button"
+                              onClick={() => onAddCue(section.id)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-zinc-900 hover:bg-[#0A84FF] border border-dashed border-zinc-700 hover:border-[#0A84FF] text-[11px] font-semibold text-zinc-300 hover:text-white transition-colors"
+                            >
+                              <Plus className="w-3 h-3" />
+                              <span>{t('cueSheet.addCueBtn')}</span>
+                            </button>
+                            {isLastSection && (
+                              <button
+                                type="button"
+                                onClick={onAddSection}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-dashed border-zinc-700 text-[11px] font-semibold text-zinc-300 hover:text-white transition-colors"
+                              >
+                                <Plus className="w-3 h-3 text-[#0A84FF]" />
+                                <span>{t('cueSheet.newSectionBtn')}</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </>
+                    )}
                   </div>
                 );
               })
@@ -347,6 +627,7 @@ export default function CueSheetTable({
 
       <ColumnsOrderModal
         isOpen={columnsModalOpen}
+        spotDensity={project.spotDensity || 'compact'}
         globalCols={project.globalCols || []}
         spotCols={project.spotCols || []}
         onClose={() => setColumnsModalOpen(false)}

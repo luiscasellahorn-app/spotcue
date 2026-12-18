@@ -19,6 +19,8 @@ export function extractContent(project) {
     folder: project.folder || '',
     logoText: project.logoText || '',
     logoColor: project.logoColor || '#0A84FF',
+    logoImage: project.logoImage || '',
+    spotDensity: project.spotDensity === 'stacked' ? 'stacked' : 'compact',
     activeCast: project.activeCast || '',
     castGroups: project.castGroups || [],
     targetDisplayMode: project.targetDisplayMode || 'character',
@@ -45,7 +47,10 @@ export function computeIsDirty(project) {
   if (!activeVersion || !activeVersion.snapshot) {
     return true;
   }
-  return JSON.stringify(extractContent(project)) !== JSON.stringify(activeVersion.snapshot);
+  return (
+    JSON.stringify(extractContent(project)) !==
+    JSON.stringify(extractContent(activeVersion.snapshot))
+  );
 }
 
 export function getNextVersionNumbers(versions = [], mode = 'minor') {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { GripVertical, Eye, Flag, Trash2, Copy } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { applyCommandAutoRules, promoteTrackedEdit } from '../../utils/tracking.js';
@@ -12,6 +12,18 @@ import {
   SizeCombobox,
   ColorFrameCombobox
 } from '../inputs/SpotFieldPopovers.jsx';
+
+export function hexToRgba(hex, alpha = 0.045) {
+  const clean = String(hex || '').replace('#', '');
+  if (clean.length !== 6) return `rgba(255,255,255,${alpha})`;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) {
+    return `rgba(255,255,255,${alpha})`;
+  }
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 export default function CueRow({
   cue,
@@ -33,10 +45,22 @@ export default function CueRow({
   const [numDraft, setNumDraft] = useState(cue.num);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
+  const triggerRef = useRef(null);
 
   useEffect(() => {
     setNumDraft(cue.num);
   }, [cue.num]);
+
+  // Auto-grow Trigger textarea so long cues wrap cleanly onto 2+ lines
+  useEffect(() => {
+    const el = triggerRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.max(24, el.scrollHeight)}px`;
+  }, [cue.trigger, project.globalWidth]);
+
+  const isCompact = project.spotDensity !== 'stacked';
+  const spotColWidth = isCompact ? 344 : 276;
 
   const globalColsMap = Object.fromEntries(
     (project.globalCols || []).map((c) => [c.id, c.visible])
@@ -47,9 +71,19 @@ export default function CueRow({
   const showNotes = globalColsMap.notes !== false;
 
   const spotCols = project.spotCols || [];
-  const row2Fields = spotCols.filter((c) => c.visible && c.row === 2);
-  const row3Fields = spotCols.filter((c) => c.visible && c.row === 3);
+  const visibleTechFields = spotCols.filter((c) => c.visible && c.id !== 'spotNotes');
+  const row2Fields = isCompact
+    ? visibleTechFields
+    : visibleTechFields.filter((c) => c.row === 2);
+  const row3Fields = isCompact
+    ? []
+    : visibleTechFields.filter((c) => c.row === 3);
+
+  // Uniform note row alignment across all columns in this cue row
   const showFsNotesCol = spotCols.some((c) => c.id === 'spotNotes' && c.visible);
+  const rowHasAnySpotNote =
+    showFsNotesCol ||
+    visibleSpots.some((s) => Boolean(cue.spots?.[s.id]?.spotNotes));
 
   const cycleFlag = (e) => {
     e.stopPropagation();
@@ -103,7 +137,7 @@ export default function CueRow({
     switch (fieldId) {
       case 'pos':
         return (
-          <div key="pos" className="flex-1 min-w-[54px]">
+          <div key="pos" className={isCompact ? 'w-[54px] shrink-0' : 'flex-1 min-w-[54px]'}>
             <PosCombobox
               value={action.pos || ''}
               inheritedValue={inherit ? eff.pos : ''}
@@ -114,7 +148,7 @@ export default function CueRow({
         );
       case 'intensity':
         return (
-          <div key="intensity" className="flex-1 min-w-[54px]">
+          <div key="intensity" className={isCompact ? 'w-[56px] shrink-0' : 'flex-1 min-w-[56px]'}>
             <IntensityCombobox
               value={action.intensity || ''}
               inheritedValue={inherit ? eff.intensity : ''}
@@ -126,7 +160,7 @@ export default function CueRow({
         );
       case 'time':
         return (
-          <div key="time" className="w-[54px] shrink-0">
+          <div key="time" className={isCompact ? 'w-[46px] shrink-0' : 'w-[54px] shrink-0'}>
             <StepperDurationInput
               value={action.time || ''}
               disabled={isReadOnly}
@@ -136,7 +170,7 @@ export default function CueRow({
         );
       case 'size':
         return (
-          <div key="size" className="flex-1 min-w-[78px]">
+          <div key="size" className={isCompact ? 'flex-1 min-w-[66px]' : 'flex-1 min-w-[78px]'}>
             <SizeCombobox
               value={action.size || ''}
               inheritedValue={inherit ? eff.size : ''}
@@ -148,7 +182,7 @@ export default function CueRow({
         );
       case 'color':
         return (
-          <div key="color" className="flex-[1.2] min-w-[92px]">
+          <div key="color" className={isCompact ? 'flex-[1.15] min-w-[82px]' : 'flex-[1.2] min-w-[92px]'}>
             <ColorFrameCombobox
               value={action.color || ''}
               inheritedValue={inherit ? eff.color : ''}
@@ -162,6 +196,8 @@ export default function CueRow({
         return null;
     }
   };
+
+  const globalWidth = project.globalWidth || 245;
 
   return (
     <div
@@ -181,16 +217,20 @@ export default function CueRow({
           onDropCueBefore(draggedCueId, cue.id, cue.sectionId);
         }
       }}
-      className={`group/row flex items-stretch border-b border-zinc-800/90 transition-colors ${
+      className={`group/row relative focus-within:z-30 flex items-stretch my-1 mx-1.5 w-fit rounded-md border transition-colors ${
         isDragOver ? 'border-t-2 border-t-[#0A84FF]' : ''
       } ${
         isSelected
-          ? 'bg-[#0A84FF]/[0.07]'
-          : 'bg-zinc-950 hover:bg-zinc-900/50'
+          ? 'border-[#0A84FF]/80 bg-zinc-950 shadow-[0_0_0_1px_rgba(10,132,255,0.28)]'
+          : 'border-zinc-800/95 bg-zinc-950 hover:border-zinc-700'
       }`}
     >
-      {/* Q# Column (64px) with left drag handle, 24px centered Q#, and 100% height right-edge Flag bar */}
-      <div className="relative w-16 shrink-0 border-r border-zinc-800 flex flex-col justify-between py-1.5 px-1 select-none bg-zinc-900/35">
+      {/* Sticky Left Q# Column (64px) with drag handle, 24px Q#, and 100%-height right Flag bar */}
+      <div
+        className={`sticky left-0 z-20 w-16 shrink-0 rounded-l-md border-r border-zinc-800 flex flex-col justify-between py-1.5 px-1 select-none ${
+          isSelected ? 'bg-[#0A192F]' : 'bg-zinc-900'
+        }`}
+      >
         <div className="flex items-center justify-between">
           <div
             draggable={!isReadOnly}
@@ -257,7 +297,7 @@ export default function CueRow({
                   setEditingNum(false);
                 }
               }}
-              className="w-11 bg-zinc-900 border border-[#0A84FF] rounded text-center font-mono font-black text-lg tabular-nums text-zinc-100 focus:outline-none"
+              className="w-11 bg-zinc-950 border border-[#0A84FF] rounded text-center font-mono font-black text-lg tabular-nums text-zinc-100 focus:outline-none"
             />
           ) : (
             <span className="font-mono font-black text-[24px] leading-none tabular-nums text-zinc-100 tracking-tight">
@@ -266,7 +306,7 @@ export default function CueRow({
           )}
         </div>
 
-        {/* Hover actions: duplicate / delete */}
+        {/* Hover actions */}
         {!isReadOnly ? (
           confirmDelete ? (
             <div
@@ -328,27 +368,29 @@ export default function CueRow({
         />
       </div>
 
-      {/* Global Block (Resizable width, 3 lines) */}
+      {/* Sticky Left Global Block (top-aligned, proportional Timecode, multi-line Trigger, bottom Note) */}
       <div
-        style={{ width: project.globalWidth || 245 }}
-        className="shrink-0 border-r border-zinc-800 p-1.5 flex flex-col justify-center gap-1"
+        style={{ width: globalWidth }}
+        className={`sticky left-16 z-20 shrink-0 border-r border-zinc-800 p-1.5 flex flex-col justify-start gap-1 ${
+          isSelected ? 'bg-[#081221]' : 'bg-zinc-950'
+        }`}
       >
-        {/* Line 1: Time + LX Q# */}
+        {/* Top Row: Proportional Timecode (left) + Compact LX Q# */}
         {(showTime || showLx) && (
-          <div className="flex items-center gap-1.5">
-            {showTime && (
-              <div className="flex-1 min-w-0">
-                <StepperTimeInput
-                  timeMode={cue.timeMode || project.defaultTimeMode || 'tc'}
-                  timecode={cue.timecode || ''}
-                  disabled={isReadOnly}
-                  onChangeMode={(nextMode) => onUpdateCue(cue.id, { timeMode: nextMode })}
-                  onChangeTimecode={(nextTc) => onUpdateCue(cue.id, { timecode: nextTc })}
-                />
-              </div>
+          <div className="flex items-center justify-between gap-2">
+            {showTime ? (
+              <StepperTimeInput
+                timeMode={cue.timeMode || project.defaultTimeMode || 'tc'}
+                timecode={cue.timecode || ''}
+                disabled={isReadOnly}
+                onChangeMode={(nextMode) => onUpdateCue(cue.id, { timeMode: nextMode })}
+                onChangeTimecode={(nextTc) => onUpdateCue(cue.id, { timecode: nextTc })}
+              />
+            ) : (
+              <span />
             )}
             {showLx && (
-              <div className="w-[68px] shrink-0 flex items-center bg-zinc-950 border border-zinc-800 rounded px-1.5 py-0.5 focus-within:border-[#0A84FF]">
+              <div className="w-[62px] shrink-0 flex items-center bg-zinc-900/90 border border-zinc-800 rounded px-1.5 py-0.5 focus-within:border-[#0A84FF]">
                 <span className="text-[10px] font-mono text-zinc-500 mr-1 shrink-0">LX</span>
                 <input
                   type="text"
@@ -356,16 +398,16 @@ export default function CueRow({
                   value={cue.lxQ || ''}
                   onChange={(e) => onUpdateCue(cue.id, { lxQ: e.target.value })}
                   placeholder="—"
-                  className="w-full min-w-0 bg-transparent font-mono text-xs tabular-nums text-zinc-200 placeholder-zinc-600 focus:outline-none"
+                  className="w-full min-w-0 bg-transparent font-mono text-xs font-bold tabular-nums text-zinc-200 placeholder-zinc-600 focus:outline-none"
                 />
               </div>
             )}
           </div>
         )}
 
-        {/* Line 2: Visual Toggle + Trigger */}
+        {/* Middle: Visual Toggle + Auto-expanding 2+ line bold Trigger */}
         {showTrigger && (
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-start gap-1.5">
             <button
               type="button"
               disabled={isReadOnly}
@@ -374,54 +416,68 @@ export default function CueRow({
                 if (!isReadOnly) onUpdateCue(cue.id, { isVisual: !cue.isVisual });
               }}
               title={t('cueSheet.visualCueToggle')}
-              className={`p-1 rounded border shrink-0 transition-colors ${
+              className={`p-1 mt-0.5 rounded border shrink-0 transition-colors ${
                 cue.isVisual
                   ? 'bg-sky-500/20 border-sky-400/50 text-sky-300'
-                  : 'bg-zinc-950 border-zinc-800 text-zinc-600 hover:text-zinc-300'
+                  : 'bg-zinc-900/70 border-zinc-800 text-zinc-600 hover:text-zinc-300'
               }`}
             >
               <Eye className="w-3 h-3" />
             </button>
-            <input
-              type="text"
+            <textarea
+              ref={triggerRef}
+              rows={1}
               disabled={isReadOnly}
               value={cue.trigger || ''}
               onChange={(e) => onUpdateCue(cue.id, { trigger: e.target.value })}
               placeholder={t('cueSheet.triggerPlaceholder')}
-              className="w-full min-w-0 bg-zinc-950 border border-zinc-800 rounded px-2 py-0.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+              className="w-full min-w-0 bg-zinc-900/70 border border-zinc-800 rounded px-2 py-0.5 text-xs font-semibold leading-snug text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] resize-none overflow-hidden"
             />
           </div>
         )}
 
-        {/* Line 3: General Note */}
+        {/* Bottom-pinned General Note */}
         {showNotes && (
-          <input
-            type="text"
-            disabled={isReadOnly}
-            value={cue.notes || ''}
-            onChange={(e) => onUpdateCue(cue.id, { notes: e.target.value })}
-            placeholder={t('cueSheet.generalNotePlaceholder')}
-            className="w-full min-w-0 bg-zinc-950/70 border border-zinc-800/80 rounded px-2 py-0.5 text-[11px] text-zinc-300 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-          />
+          <div className="mt-auto pt-0.5">
+            <input
+              type="text"
+              disabled={isReadOnly}
+              value={cue.notes || ''}
+              onChange={(e) => onUpdateCue(cue.id, { notes: e.target.value })}
+              placeholder={t('cueSheet.generalNotePlaceholder')}
+              className="w-full min-w-0 bg-zinc-900/40 border border-zinc-800/80 rounded px-2 py-0.5 text-[11px] text-zinc-300 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+            />
+          </div>
         )}
       </div>
 
-      {/* Followspot Columns (Strictly left-aligned 3 lines + optional line 4) */}
-      {visibleSpots.map((spot) => {
+      {/* Fixed-Width Followspot Columns with Subtle Accent Tint */}
+      {visibleSpots.map((spot, spotIdx) => {
         const cellTrack = trackingForCue?.[spot.id] || {};
         const action = cue.spots?.[spot.id] || {};
         const eff = cellTrack.effective || {};
-        const inheritTarget = !action.cmd && cellTrack.isTracked ? eff.target : action.cmd === 'adjust' ? eff.target : '';
-        const showLine4 = showFsNotesCol || Boolean(action.spotNotes);
+        const inheritTarget =
+          !action.cmd && cellTrack.isTracked
+            ? eff.target
+            : action.cmd === 'adjust'
+              ? eff.target
+              : '';
+        const isLastSpot = spotIdx === visibleSpots.length - 1;
 
         return (
           <div
             key={spot.id}
-            className="flex-1 min-w-[248px] border-r border-zinc-800 p-1.5 flex flex-col justify-center gap-1 text-left"
+            style={{
+              width: spotColWidth,
+              backgroundColor: hexToRgba(spot.accent, 0.045)
+            }}
+            className={`shrink-0 p-1.5 flex flex-col justify-start gap-1 text-left ${
+              isLastSpot ? 'rounded-r-md' : 'border-r border-zinc-800/90'
+            }`}
           >
-            {/* Line 1: Command + Target */}
+            {/* Line 1: UPPERCASE Command + Bold White Target */}
             <div className="flex items-center gap-1.5 text-left">
-              <div className="w-[108px] shrink-0">
+              <div className={isCompact ? 'w-[116px] shrink-0' : 'w-[108px] shrink-0'}>
                 <CommandCombobox
                   compact
                   value={action.cmd || ''}
@@ -445,30 +501,32 @@ export default function CueRow({
               </div>
             </div>
 
-            {/* Line 2 */}
+            {/* Line 2 (All fields in compact 2L mode, or Row 2 fields in stacked 3L mode) */}
             {row2Fields.length > 0 && (
               <div className="flex items-center gap-1 text-left">
                 {row2Fields.map((col) => renderSpotField(col.id, spot, action, cellTrack))}
               </div>
             )}
 
-            {/* Line 3 */}
+            {/* Line 3 (Only rendered in stacked 3L mode) */}
             {row3Fields.length > 0 && (
               <div className="flex items-center gap-1 text-left">
                 {row3Fields.map((col) => renderSpotField(col.id, spot, action, cellTrack))}
               </div>
             )}
 
-            {/* Optional Line 4: FS Note */}
-            {showLine4 && (
-              <input
-                type="text"
-                disabled={isReadOnly}
-                value={action.spotNotes || ''}
-                onChange={(e) => handleFieldChange(spot.id, 'spotNotes', e.target.value)}
-                placeholder={t('cueSheet.fsNotePlaceholder')}
-                className="w-full bg-zinc-950/70 border border-zinc-800/80 rounded px-1.5 py-0.5 text-left text-[11px] text-zinc-300 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-              />
+            {/* Bottom-pinned Uniform Note Row across all spots in cue */}
+            {rowHasAnySpotNote && (
+              <div className="mt-auto pt-0.5">
+                <input
+                  type="text"
+                  disabled={isReadOnly}
+                  value={action.spotNotes || ''}
+                  onChange={(e) => handleFieldChange(spot.id, 'spotNotes', e.target.value)}
+                  placeholder={t('cueSheet.fsNotePlaceholder')}
+                  className="w-full bg-zinc-950/65 border border-zinc-800/80 rounded px-1.5 py-0.5 text-left text-[11px] text-zinc-300 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                />
+              </div>
             )}
           </div>
         );

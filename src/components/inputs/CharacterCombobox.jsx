@@ -143,7 +143,7 @@ export default function CharacterCombobox({
           {formatted.display ? (
             <span
               className={`truncate ${
-                isInheritedDisplay ? 'text-zinc-500 italic' : 'text-zinc-100 font-medium'
+                isInheritedDisplay ? 'text-zinc-500 italic' : 'text-white font-bold text-xs'
               }`}
             >
               {isInheritedDisplay ? `↳ ${formatted.display}` : formatted.display}

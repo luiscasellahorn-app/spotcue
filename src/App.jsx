@@ -24,6 +24,7 @@ import { getOrderedCues, computeProjectTracking } from './utils/tracking.js';
 import { LangProvider, useLang } from './i18n/LangContext.jsx';
 import TopBar from './components/layout/TopBar.jsx';
 import Sidebar from './components/layout/Sidebar.jsx';
+import StatusBar from './components/layout/StatusBar.jsx';
 import HistoryBanner from './components/layout/HistoryBanner.jsx';
 import ProjectsLibraryView from './components/views/ProjectsLibraryView.jsx';
 import VersionsView from './components/views/VersionsView.jsx';
@@ -66,7 +67,8 @@ function SpotCueShell({ workspace, setWorkspace }) {
   const [sheetViewMode, setSheetViewMode] = useState('table'); // 'table' | 'timeline'
   const [followspotsTab, setFollowspotsTab] = useState('spots'); // 'spots' | 'crew'
   const [focusOperatorId, setFocusOperatorId] = useState(null);
-  const [spotFilterId, setSpotFilterId] = useState(null);
+  const [focusSpotId, setFocusSpotId] = useState(null);
+  const [visibleSpotIds, setVisibleSpotIds] = useState(null); // null = All, array = subset
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [selectedCueId, setSelectedCueId] = useState(null);
   const [showCueIndex, setShowCueIndex] = useState(0);
@@ -263,16 +265,17 @@ function SpotCueShell({ workspace, setWorkspace }) {
     }
   }, [realActiveProject, activeView]);
 
-  // Ensure valid spotFilterId when switching projects
+  // Ensure valid visibleSpotIds when switching projects or deleting followspots
   useEffect(() => {
-    if (
-      spotFilterId &&
-      effectiveProject &&
-      !(effectiveProject.spots || []).some((s) => s.id === spotFilterId)
-    ) {
-      setSpotFilterId(null);
+    if (!effectiveProject || !Array.isArray(visibleSpotIds)) return;
+    const validIds = new Set((effectiveProject.spots || []).map((s) => s.id));
+    const filtered = visibleSpotIds.filter((id) => validIds.has(id));
+    if (filtered.length === 0 || filtered.length === validIds.size) {
+      setVisibleSpotIds(null);
+    } else if (filtered.length !== visibleSpotIds.length) {
+      setVisibleSpotIds(filtered);
     }
-  }, [effectiveProject, spotFilterId]);
+  }, [effectiveProject, visibleSpotIds]);
 
   // Global Keyboard Shortcuts (Section 12)
   useEffect(() => {
@@ -421,7 +424,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
     setActiveView('cuesheet');
   };
 
-  const handleCreateProject = ({ title, venue, folder, logoText, logoColor, spotCount }) => {
+  const handleCreateProject = ({ title, venue, folder, logoText, logoColor, logoImage = '', spotCount }) => {
     const spots = Array.from({ length: spotCount }, (_, i) => createFollowspotTemplate(i, ''));
     const secId = generateId();
     const cueId = generateId();
@@ -434,6 +437,8 @@ function SpotCueShell({ workspace, setWorkspace }) {
       venue,
       logoText,
       logoColor,
+      logoImage,
+      spotDensity: 'compact',
       activeCast: 'Cast A',
       castGroups: ['Cast A', 'Cast B'],
       targetDisplayMode: 'character',
@@ -864,6 +869,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
         <div className="flex-1 flex min-h-0 overflow-hidden">
           <CueSheetTable
             project={effectiveProject}
+            operators={workspace.operators}
             orderedCues={orderedCues}
             trackingByCue={trackingByCue}
             isReadOnly={isReadOnly}
@@ -873,13 +879,18 @@ function SpotCueShell({ workspace, setWorkspace }) {
             onRedo={handleRedo}
             sheetViewMode={sheetViewMode}
             onChangeSheetViewMode={setSheetViewMode}
-            spotFilterId={spotFilterId}
-            onChangeSpotFilterId={setSpotFilterId}
+            visibleSpotIds={visibleSpotIds}
+            onChangeVisibleSpotIds={setVisibleSpotIds}
             inspectorOpen={inspectorOpen}
             onToggleInspector={() => setInspectorOpen((v) => !v)}
             selectedCueId={selectedCueId}
             onSelectCue={(id) => setSelectedCueId(id)}
             onUpdateProject={updateActiveProject}
+            onOpenFullSpotSetup={(spotId) => {
+              setFocusSpotId(spotId);
+              setFollowspotsTab('spots');
+              setActiveView('followspots');
+            }}
             onRenumberCues={handleRenumberCues}
             onAddSection={handleAddSection}
             onRenameSection={handleRenameSection}
@@ -897,7 +908,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
                 project={effectiveProject}
                 orderedCues={orderedCues}
                 trackingByCue={trackingByCue}
-                spotFilterId={spotFilterId}
+                visibleSpotIds={visibleSpotIds}
                 selectedCueId={selectedCueId}
                 onSelectCue={handleSelectCueFromTimeline}
               />
@@ -957,6 +968,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
                 <SpotsBoomerangTab
                   project={effectiveProject}
                   operators={workspace.operators}
+                  focusSpotId={focusSpotId}
                   isReadOnly={isReadOnly}
                   onUpdateProject={updateActiveProject}
                   onJumpToCrew={() => {
@@ -1072,14 +1084,6 @@ function SpotCueShell({ workspace, setWorkspace }) {
         isSealed={isSealed}
         isPreviewingHistory={Boolean(previewVersion)}
         mode={mode}
-        onChangeMode={(nextMode) => {
-          if (nextMode === 'show' && previewVersion) return;
-          if (nextMode === 'show' && selectedCueId) {
-            const idx = orderedCues.findIndex((c) => c.id === selectedCueId);
-            if (idx !== -1) setShowCueIndex(idx);
-          }
-          setMode(nextMode);
-        }}
         onOpenSaveModal={() => setSaveModalOpen(true)}
         onNavigateHome={() => setActiveView(effectiveProject ? 'cuesheet' : 'projects')}
       />
@@ -1111,6 +1115,20 @@ function SpotCueShell({ workspace, setWorkspace }) {
           {renderMainContent()}
         </main>
       </div>
+
+      <StatusBar
+        activeProject={effectiveProject}
+        isPreviewingHistory={Boolean(previewVersion)}
+        mode={mode}
+        onChangeMode={(nextMode) => {
+          if (nextMode === 'show' && previewVersion) return;
+          if (nextMode === 'show' && selectedCueId) {
+            const idx = orderedCues.findIndex((c) => c.id === selectedCueId);
+            if (idx !== -1) setShowCueIndex(idx);
+          }
+          setMode(nextMode);
+        }}
+      />
 
       <SaveVersionModal
         isOpen={saveModalOpen}

@@ -1,7 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { X, Plus } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, Plus, Upload, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { PROJECT_LOGO_COLORS } from '../../data/defaults.js';
+import { resizeProjectLogoFile } from '../../utils/storage.js';
+import { ProjectAvatar } from '../inputs/CommandIcons.jsx';
 
 function suggestLogoText(title) {
   const words = String(title || '')
@@ -9,7 +11,11 @@ function suggestLogoText(title) {
     .split(/\s+/)
     .filter(Boolean);
   if (words.length >= 2) {
-    return (words[0][0] + words[1][0]).toUpperCase();
+    return words
+      .slice(0, 4)
+      .map((w) => w[0])
+      .join('')
+      .toUpperCase();
   }
   if (words.length === 1) {
     return words[0].slice(0, 2).toUpperCase();
@@ -25,12 +31,14 @@ export default function NewProjectModal({
   onCreate
 }) {
   const { t } = useLang();
+  const fileRef = useRef(null);
   const [title, setTitle] = useState('');
   const [venue, setVenue] = useState(defaultVenue);
   const [folder, setFolder] = useState('Season 2026');
   const [logoText, setLogoText] = useState('SC');
   const [logoTouched, setLogoTouched] = useState(false);
   const [logoColor, setLogoColor] = useState(PROJECT_LOGO_COLORS[0]);
+  const [logoImage, setLogoImage] = useState('');
   const [spotCount, setSpotCount] = useState(4);
   const [error, setError] = useState('');
 
@@ -42,6 +50,7 @@ export default function NewProjectModal({
       setLogoText('SC');
       setLogoTouched(false);
       setLogoColor(PROJECT_LOGO_COLORS[0]);
+      setLogoImage('');
       setSpotCount(4);
       setError('');
     }
@@ -58,6 +67,19 @@ export default function NewProjectModal({
     setError('');
     if (!logoTouched) {
       setLogoText(suggestLogoText(val));
+    }
+  };
+
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await resizeProjectLogoFile(file, 128);
+      setLogoImage(dataUrl);
+    } catch {
+      setError('Invalid image file.');
+    } finally {
+      e.target.value = '';
     }
   };
 
@@ -79,8 +101,9 @@ export default function NewProjectModal({
       title: trimmed,
       venue: venue.trim(),
       folder: folder.trim() || 'Season 2026',
-      logoText: (logoText.trim() || suggestLogoText(trimmed)).slice(0, 2).toUpperCase(),
+      logoText: (logoText.trim() || suggestLogoText(trimmed)).slice(0, 4).toUpperCase(),
       logoColor,
+      logoImage,
       spotCount
     });
     onClose();
@@ -166,15 +189,16 @@ export default function NewProjectModal({
                 {t('projects.logoText')}
               </label>
               <div className="flex items-center gap-2">
-                <span
-                  className="w-7 h-7 rounded flex items-center justify-center text-xs font-black text-white shrink-0"
-                  style={{ backgroundColor: logoColor }}
-                >
-                  {(logoText || 'SC').slice(0, 2).toUpperCase()}
-                </span>
+                <ProjectAvatar
+                  logoImage={logoImage}
+                  logoText={logoText}
+                  logoColor={logoColor}
+                  sizeClass="w-8 h-8"
+                  roundedClass="rounded-md"
+                />
                 <input
                   type="text"
-                  maxLength={2}
+                  maxLength={4}
                   value={logoText}
                   onChange={(e) => {
                     setLogoTouched(true);
@@ -200,6 +224,39 @@ export default function NewProjectModal({
                   </option>
                 ))}
               </select>
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-semibold text-zinc-400">
+              {t('projects.productionLogo')}
+            </label>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-medium text-zinc-200"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>{t('projects.uploadLogo')}</span>
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                onChange={handleLogoUpload}
+                className="hidden"
+              />
+              {logoImage && (
+                <button
+                  type="button"
+                  onClick={() => setLogoImage('')}
+                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-zinc-950 hover:bg-rose-950/60 border border-zinc-800 text-[11px] text-rose-300"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>{t('projects.removeLogo')}</span>
+                </button>
+              )}
             </div>
           </div>
 

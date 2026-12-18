@@ -1,7 +1,7 @@
 import React from 'react';
-import { Lock, Save, Radio, Pencil } from 'lucide-react';
+import { Lock, Save } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
-import { SpotCueLogo } from '../inputs/CommandIcons.jsx';
+import { SpotCueLogo, ProjectAvatar } from '../inputs/CommandIcons.jsx';
 
 export default function TopBar({
   activeProject,
@@ -9,7 +9,6 @@ export default function TopBar({
   isSealed,
   isPreviewingHistory,
   mode,
-  onChangeMode,
   onOpenSaveModal,
   onNavigateHome
 }) {
@@ -44,12 +43,12 @@ export default function TopBar({
           <>
             <span className="text-zinc-700 text-xs">/</span>
             <div className="flex items-center gap-2 min-w-0">
-              <span
-                className="w-5 h-5 rounded flex items-center justify-center text-[10px] font-black text-white shrink-0 tracking-tight"
-                style={{ backgroundColor: activeProject.logoColor || '#0A84FF' }}
-              >
-                {(activeProject.logoText || 'SC').slice(0, 2).toUpperCase()}
-              </span>
+              <ProjectAvatar
+                logoImage={activeProject.logoImage}
+                logoText={activeProject.logoText}
+                logoColor={activeProject.logoColor}
+                sizeClass="w-5 h-5"
+              />
               <span className="text-xs font-semibold text-zinc-100 truncate max-w-[180px] sm:max-w-[260px]">
                 {activeProject.title}
               </span>
@@ -58,16 +57,22 @@ export default function TopBar({
                   · {activeProject.venue}
                 </span>
               )}
-              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] font-medium text-zinc-300 shrink-0">
+
+              {/* Cast pill (only boxed metadata badge) */}
+              <span className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700 text-[10px] font-medium text-zinc-200 shrink-0">
                 {activeProject.activeCast}
               </span>
-              <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 font-mono text-[11px] tabular-nums text-zinc-300 shrink-0">
-                {activeProject.currentVersion || t('app.draft')}
+
+              {/* Version as clean plain monospace text */}
+              <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-zinc-400 shrink-0">
+                <span>· {activeProject.currentVersion || t('app.draft')}</span>
                 {isSealed && <Lock className="w-2.5 h-2.5 text-emerald-400" />}
               </span>
+
+              {/* Saved / Edited status as clean unboxed indicator */}
               {!isShowMode && !isPreviewingHistory && (
                 <span
-                  className={`inline-flex items-center gap-1 text-[11px] font-medium shrink-0 ${
+                  className={`inline-flex items-center gap-1 text-[11px] font-medium shrink-0 ml-0.5 ${
                     isDirty ? 'text-amber-400' : 'text-emerald-400'
                   }`}
                 >
@@ -86,7 +91,7 @@ export default function TopBar({
         )}
       </div>
 
-      {/* Right: Save CTA + EDIT | SHOW Mode Switch */}
+      {/* Right: Save button only (EDIT | SHOW moved to bottom QLab StatusBar) */}
       <div className="flex items-center gap-2 shrink-0">
         {activeProject && !isShowMode && !isPreviewingHistory && (
           <button
@@ -102,41 +107,6 @@ export default function TopBar({
             <Save className="w-3.5 h-3.5" />
             <span>{t('app.save')}</span>
           </button>
-        )}
-
-        {activeProject && (
-          <div className="inline-flex items-center bg-zinc-900 border border-zinc-800 rounded-md p-0.5">
-            <button
-              type="button"
-              onClick={() => onChangeMode('edit')}
-              className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-bold tracking-wide transition-colors ${
-                !isShowMode
-                  ? 'bg-zinc-800 text-zinc-100'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
-            >
-              <Pencil className="w-2.5 h-2.5" />
-              <span>{t('app.editMode')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangeMode('show')}
-              disabled={isPreviewingHistory}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded text-[11px] font-bold tracking-wide transition-colors disabled:opacity-40 ${
-                isShowMode
-                  ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                  : 'text-zinc-400 hover:text-rose-300'
-              }`}
-            >
-              <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  isShowMode ? 'bg-rose-500 animate-pulse' : 'bg-zinc-600'
-                }`}
-              />
-              <Radio className="w-2.5 h-2.5" />
-              <span>{t('app.showMode')}</span>
-            </button>
-          </div>
         )}
       </div>
     </header>

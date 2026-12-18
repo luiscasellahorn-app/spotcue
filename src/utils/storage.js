@@ -128,7 +128,42 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
     ...rawProject,
     id: generateId(),
     title: candidateTitle,
+    logoImage: typeof rawProject.logoImage === 'string' ? rawProject.logoImage : '',
+    spotDensity: rawProject.spotDensity === 'stacked' ? 'stacked' : 'compact',
     spots: normalizedSpots,
     updatedAt: now
   };
+}
+
+/**
+ * Resizes an uploaded image file locally via Canvas into a compact PNG Data URL (< 20KB typical)
+ * for 100% offline storage, .spotcue portability, and print headers.
+ */
+export function resizeProjectLogoFile(file, maxSize = 128) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type || !file.type.startsWith('image/')) {
+      reject(new Error('Unsupported image file'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Failed to decode image'));
+      img.onload = () => {
+        const scale = Math.min(1, maxSize / Math.max(img.width || 1, img.height || 1));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/png'));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
 }

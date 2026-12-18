@@ -116,9 +116,11 @@ export default function StepperTimeInput({
     window.addEventListener('pointerup', onUp);
   };
 
+  const charLen = Math.max(5, String(displayed || '--:--').length);
+
   return (
     <div
-      className={`group/time flex items-center rounded border bg-zinc-950 transition-colors overflow-hidden ${
+      className={`group/time inline-flex w-auto shrink-0 items-center rounded border bg-zinc-950 transition-colors overflow-hidden ${
         disabled
           ? 'border-zinc-800/70 opacity-80'
           : focused || scrubVal !== null
@@ -139,11 +141,13 @@ export default function StepperTimeInput({
         {isTC ? 'TC' : 'REL'}
       </button>
 
-      {/* Centered time value */}
+      {/* Proportional centered time value */}
       <input
         type="text"
+        size={1}
         disabled={disabled}
         value={displayed}
+        style={{ width: `${charLen + 1.4}ch` }}
         onFocus={(e) => {
           setFocused(true);
           e.target.select();
@@ -155,7 +159,7 @@ export default function StepperTimeInput({
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder="--:--"
-        className={`w-full min-w-0 bg-transparent px-1 py-0.5 text-center font-mono text-xs tabular-nums focus:outline-none ${
+        className={`bg-transparent px-1 py-0.5 text-center font-mono text-xs tabular-nums focus:outline-none ${
           isTC ? 'text-[#4ADE80]' : 'text-zinc-100'
         } placeholder-zinc-600`}
       />

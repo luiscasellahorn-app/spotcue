@@ -1,5 +1,8 @@
 import React from 'react';
 
+/**
+ * Isolated SpotCue product brand mark so it can be swapped cleanly in the future.
+ */
 export function SpotCueLogo({ className = 'w-5 h-5' }) {
   return (
     <svg
@@ -32,29 +35,69 @@ export function SpotCueLogo({ className = 'w-5 h-5' }) {
 }
 
 /**
- * Custom SVG icons for the 9 official SpotCue followspot commands (Section 2).
+ * Reusable ProjectAvatar: displays uploaded production logoImage when available,
+ * otherwise falls back to colored badge with 1–4 auto-scaled initials.
+ */
+export function ProjectAvatar({
+  logoImage = '',
+  logoText = 'SC',
+  logoColor = '#0A84FF',
+  sizeClass = 'w-5 h-5',
+  roundedClass = 'rounded',
+  className = ''
+}) {
+  if (logoImage) {
+    return (
+      <span
+        className={`${sizeClass} ${roundedClass} inline-flex items-center justify-center overflow-hidden bg-zinc-900 border border-zinc-700/80 shrink-0 ${className}`}
+      >
+        <img src={logoImage} alt="" className="w-full h-full object-cover" />
+      </span>
+    );
+  }
+
+  const label = String(logoText || 'SC').trim().slice(0, 4).toUpperCase() || 'SC';
+  const len = label.length;
+
+  let textScale = 'text-[10px]';
+  if (sizeClass.includes('w-10') || sizeClass.includes('w-9')) {
+    textScale = len <= 2 ? 'text-sm' : len === 3 ? 'text-xs tracking-tight' : 'text-[10px] tracking-tighter';
+  } else if (sizeClass.includes('w-8') || sizeClass.includes('w-7')) {
+    textScale = len <= 2 ? 'text-xs' : len === 3 ? 'text-[10px] tracking-tight' : 'text-[8.5px] tracking-tighter';
+  } else {
+    textScale = len <= 2 ? 'text-[10px]' : len === 3 ? 'text-[8px] tracking-tight' : 'text-[6.5px] tracking-tighter';
+  }
+
+  return (
+    <span
+      className={`${sizeClass} ${roundedClass} inline-flex items-center justify-center font-black text-white shrink-0 leading-none select-none ${textScale} ${className}`}
+      style={{ backgroundColor: logoColor || '#0A84FF' }}
+    >
+      {label}
+    </span>
+  );
+}
+
+/**
+ * Custom SVG icons for the 9 official SpotCue followspot commands.
+ * Clean minimal strokes: Fade = diagonal arrow only (no baseline), Snap = step only (no arrowhead).
  */
 export function CommandIcon({ cmd, className = 'w-3.5 h-3.5 shrink-0' }) {
   switch (cmd) {
     case 'fade_in':
-      // Ascending ramp
       return (
         <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-          <path d="M2 12.5 L14 3.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M9.5 3.5 H14 V8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M2 12.5 H14" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1.2" strokeLinecap="round" />
+          <path d="M3 13 L13 3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <path d="M7.5 3 H13 V8.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case 'snap_in':
-      // Vertical step up
       return (
         <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-          <path d="M2.5 12.5 H7 V3.5 H13.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M4.8 6.8 L7 3.5 L9.2 6.8" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M2.5 12.5 H8 V3.5 H13.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case 'iris_in':
-      // Opening iris circle
       return (
         <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
           <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.6" />
@@ -63,24 +106,19 @@ export function CommandIcon({ cmd, className = 'w-3.5 h-3.5 shrink-0' }) {
         </svg>
       );
     case 'fade_out':
-      // Descending ramp
       return (
         <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-          <path d="M2 3.5 L14 12.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M9.5 12.5 H14 V8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M2 12.5 H14" stroke="currentColor" strokeOpacity="0.35" strokeWidth="1.2" strokeLinecap="round" />
+          <path d="M3 3 L13 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <path d="M7.5 13 H13 V7.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case 'snap_out':
-      // Vertical step down
       return (
         <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-          <path d="M2.5 3.5 H7 V12.5 H13.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M4.8 9.2 L7 12.5 L9.2 9.2" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M2.5 3.5 H8 V12.5 H13.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case 'iris_out':
-      // Closing iris circle
       return (
         <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
           <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeOpacity="0.45" strokeWidth="1.4" strokeDasharray="2 2" />
@@ -89,15 +127,13 @@ export function CommandIcon({ cmd, className = 'w-3.5 h-3.5 shrink-0' }) {
         </svg>
       );
     case 'slide':
-      // Horizontal transfer arrow
       return (
         <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-          <path d="M2 8 H13.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          <path d="M9.5 4 L13.8 8 L9.5 12" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M2 8 H13.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+          <path d="M9.5 4 L13.8 8 L9.5 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case 'standby':
-      // Clock / standby alert
       return (
         <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
           <circle cx="8" cy="8.5" r="5.2" stroke="currentColor" strokeWidth="1.6" />
@@ -106,7 +142,6 @@ export function CommandIcon({ cmd, className = 'w-3.5 h-3.5 shrink-0' }) {
         </svg>
       );
     case 'adjust':
-      // Fine-tune sliders
       return (
         <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
           <path d="M2.5 5 H13.5 M2.5 11 H13.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />

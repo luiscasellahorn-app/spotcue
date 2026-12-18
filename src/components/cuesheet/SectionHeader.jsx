@@ -78,6 +78,7 @@ export default function SectionHeader({
           </span>
           <input
             type="text"
+            size={1}
             disabled={isReadOnly}
             value={titleDraft}
             onChange={(e) => setTitleDraft(e.target.value)}
@@ -90,7 +91,7 @@ export default function SectionHeader({
                 e.currentTarget.blur();
               }
             }}
-            className="col-start-1 row-start-1 w-full bg-transparent px-1.5 py-0.5 rounded text-[14px] font-extrabold tracking-tight text-zinc-100 focus:outline-none focus:bg-zinc-900 focus:ring-1 focus:ring-[#0A84FF] disabled:opacity-90"
+            className="col-start-1 row-start-1 w-full focus:min-w-[140px] bg-transparent px-1 py-0.5 rounded text-[14px] font-extrabold tracking-tight text-zinc-100 focus:outline-none focus:bg-zinc-900 focus:ring-1 focus:ring-[#0A84FF] disabled:opacity-90"
           />
         </div>
 

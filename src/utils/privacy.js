@@ -79,6 +79,8 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       venue: project.venue,
       logoText: project.logoText,
       logoColor: project.logoColor,
+      logoImage: project.logoImage || '',
+      spotDensity: project.spotDensity === 'stacked' ? 'stacked' : 'compact',
       activeCast: project.activeCast,
       castGroups: [...(project.castGroups || [])],
       targetDisplayMode: project.targetDisplayMode,

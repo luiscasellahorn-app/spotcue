@@ -1,10 +1,11 @@
 import React from 'react';
-import { X, ArrowUp, ArrowDown, RotateCcw, Columns3 } from 'lucide-react';
+import { X, ArrowUp, ArrowDown, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { DEFAULT_GLOBAL_COLS, DEFAULT_SPOT_COLS } from '../../data/defaults.js';
 import { useLang } from '../../i18n/LangContext.jsx';
 
 export default function ColumnsOrderModal({
   isOpen,
+  spotDensity = 'compact',
   globalCols = [],
   spotCols = [],
   onClose,
@@ -12,6 +13,8 @@ export default function ColumnsOrderModal({
 }) {
   const { t } = useLang();
   if (!isOpen) return null;
+
+  const isCompact = spotDensity !== 'stacked';
 
   const globalLabels = {
     timecode: t('cueSheet.colTime'),
@@ -21,11 +24,11 @@ export default function ColumnsOrderModal({
   };
 
   const spotLabels = {
-    pos: t('cueSheet.pos'),
-    intensity: t('cueSheet.int'),
-    time: t('cueSheet.timeSec'),
-    size: t('cueSheet.size'),
-    color: t('cueSheet.frameColor'),
+    pos: t('cueSheet.posFull'),
+    intensity: t('cueSheet.intFull'),
+    time: t('cueSheet.timeFull'),
+    size: t('cueSheet.sizeFull'),
+    color: t('cueSheet.colorFull'),
     spotNotes: t('cueSheet.fsNote')
   };
 
@@ -55,6 +58,7 @@ export default function ColumnsOrderModal({
 
   const handleReset = () => {
     onChangeCols({
+      spotDensity: 'compact',
       globalCols: DEFAULT_GLOBAL_COLS.map((c) => ({ ...c })),
       spotCols: DEFAULT_SPOT_COLS.map((c) => ({ ...c }))
     });
@@ -70,7 +74,7 @@ export default function ColumnsOrderModal({
       <div className="w-full max-w-lg bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl overflow-hidden">
         <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Columns3 className="w-4 h-4 text-[#0A84FF]" />
+            <SlidersHorizontal className="w-4 h-4 text-[#0A84FF]" />
             <h2 className="text-sm font-bold text-zinc-100">{t('cueSheet.columnsModalTitle')}</h2>
           </div>
           <button
@@ -83,7 +87,44 @@ export default function ColumnsOrderModal({
         </div>
 
         <div className="p-4 space-y-5 text-xs max-h-[75vh] overflow-y-auto">
-          {/* Global Columns */}
+          {/* Cell Layout Density Preset */}
+          <div className="space-y-2">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+              {t('cueSheet.cellLayout')}
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => onChangeCols({ spotDensity: 'compact' })}
+                className={`rounded-lg border p-2.5 text-left transition-colors ${
+                  isCompact
+                    ? 'border-[#0A84FF] bg-[#0A84FF]/15 text-zinc-100'
+                    : 'border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-700'
+                }`}
+              >
+                <div className="font-bold text-xs">{t('cueSheet.densityCompact')}</div>
+                <div className="text-[10.5px] text-zinc-400 mt-0.5">
+                  {t('cueSheet.densityCompactHint')}
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeCols({ spotDensity: 'stacked' })}
+                className={`rounded-lg border p-2.5 text-left transition-colors ${
+                  !isCompact
+                    ? 'border-[#0A84FF] bg-[#0A84FF]/15 text-zinc-100'
+                    : 'border-zinc-800 bg-zinc-950 text-zinc-300 hover:border-zinc-700'
+                }`}
+              >
+                <div className="font-bold text-xs">{t('cueSheet.densityStacked')}</div>
+                <div className="text-[10.5px] text-zinc-400 mt-0.5">
+                  {t('cueSheet.densityStackedHint')}
+                </div>
+              </button>
+            </div>
+          </div>
+
+          {/* Global Fields */}
           <div className="space-y-2">
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
               {t('cueSheet.globalColumns')}
@@ -106,7 +147,7 @@ export default function ColumnsOrderModal({
             </div>
           </div>
 
-          {/* Followspot Fields */}
+          {/* Followspot Fields & Order */}
           <div className="space-y-2">
             <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
               {t('cueSheet.spotColumns')}
@@ -136,7 +177,7 @@ export default function ColumnsOrderModal({
                         <span className="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] text-zinc-400">
                           {t('cueSheet.row4')}
                         </span>
-                      ) : (
+                      ) : !isCompact ? (
                         <div className="inline-flex rounded bg-zinc-900 border border-zinc-800 p-0.5">
                           <button
                             type="button"
@@ -157,6 +198,10 @@ export default function ColumnsOrderModal({
                             {t('cueSheet.row3')}
                           </button>
                         </div>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] text-zinc-400">
+                          {t('cueSheet.row2')}
+                        </span>
                       )}
 
                       {!isNoteField && (
