@@ -45,6 +45,7 @@ export default function CueSheetTable({
   onUpdateCue,
   onUpdateSpotAction,
   onAddCharacterToCast,
+  onAddStagePosition,
   onDeleteCue,
   onDuplicateCue,
   onReorderCue,
@@ -57,7 +58,7 @@ export default function CueSheetTable({
   const popoverRef = useRef(null);
   const scrollContainerRef = useRef(null);
   const lastCustomSpotIdsRef = useRef(null);
-  const resizeRef = useRef({ active: false, startX: 0, startW: 184 });
+  const resizeRef = useRef({ active: false, startX: 0, startW: 192 });
   const [containerWidth, setContainerWidth] = useState(1380);
 
   useEffect(() => {
@@ -94,11 +95,12 @@ export default function CueSheetTable({
     : spots.filter((s) => visibleSpotIds.includes(s.id));
 
   const isCompact = project.spotDensity !== 'stacked';
-  const globalW = project.globalWidth || 184;
+  const globalW = project.globalWidth || 192;
+  const actionGutterW = isReadOnly ? 0 : 26;
   // Adaptive bounded width for up to 4 spots: never stretches filtered spots, compresses smoothly when sidebar opens
-  const availForSpots = Math.max(0, (containerWidth || 1380) - 14 - 50 - globalW);
-  const minSpotW = isCompact ? 238 : 216;
-  const maxSpotW = isCompact ? 304 : 260;
+  const availForSpots = Math.max(0, (containerWidth || 1380) - 14 - 50 - globalW - actionGutterW);
+  const minSpotW = isCompact ? 232 : 214;
+  const maxSpotW = isCompact ? 298 : 256;
   const spotColWidth = Math.round(
     Math.max(minSpotW, Math.min(maxSpotW, availForSpots / 4))
   );
@@ -119,7 +121,10 @@ export default function CueSheetTable({
   );
   const row2Legend = isCompact
     ? visibleLine2Cols.map((c) => fullLabelMap[c.id] || c.id)
-    : visibleLine2Cols.filter((c) => c.row === 2).map((c) => fullLabelMap[c.id] || c.id);
+    : [
+        ...visibleLine2Cols.filter((c) => c.row === 2).map((c) => fullLabelMap[c.id] || c.id),
+        ...(showSpotTime ? [fullLabelMap.time] : [])
+      ];
   const row3Legend = isCompact
     ? []
     : visibleLine2Cols.filter((c) => c.row === 3).map((c) => fullLabelMap[c.id] || c.id);
@@ -186,7 +191,7 @@ export default function CueSheetTable({
   const startResizeGlobal = (e) => {
     if (isReadOnly) return;
     e.preventDefault();
-    const startW = project.globalWidth || 184;
+    const startW = project.globalWidth || 192;
     resizeRef.current = { active: true, startX: e.clientX, startW };
 
     const onMove = (moveEvt) => {
@@ -215,8 +220,8 @@ export default function CueSheetTable({
 
   return (
     <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-      {/* Contextual Sub-toolbar (36px) */}
-      <div className="no-print h-9 shrink-0 bg-zinc-900/90 border-b border-zinc-800 px-3 flex items-center justify-between gap-2 overflow-x-auto select-none">
+      {/* Contextual Sub-toolbar (32px) */}
+      <div className="no-print h-8 shrink-0 bg-zinc-900/90 border-b border-zinc-800 px-3 flex items-center justify-between gap-2 overflow-x-auto select-none">
         <div className="flex items-center gap-1.5 shrink-0">
           {/* Undo / Redo */}
           <div className="inline-flex items-center gap-0.5 mr-1">
@@ -470,7 +475,7 @@ export default function CueSheetTable({
                     {/* Full-word dynamic field legend synced with Cue Fields */}
                     <div className="flex items-center justify-between gap-1 text-[9.5px] font-sans text-zinc-400 mt-0.5">
                       <span className="truncate">{row2Legend.join(' · ')}</span>
-                      {showSpotTime && (
+                      {isCompact && showSpotTime && (
                         <span className="text-zinc-500 font-mono shrink-0">
                           {t('cueSheet.timeFull')}
                         </span>
@@ -569,7 +574,7 @@ export default function CueSheetTable({
                                   className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 font-mono text-[10px]"
                                 >
                                   <span
-                                    className="w-2 h-2 rounded-[2px] border border-white/25"
+                                    className="w-2 h-2 rounded-full border border-white/25"
                                     style={{ backgroundColor: f.hex }}
                                   />
                                   <span className="font-bold text-zinc-100">{f.slot}</span>
@@ -598,6 +603,8 @@ export default function CueSheetTable({
                   </div>
                 );
               })}
+
+              {!isReadOnly && <div className="w-[26px] shrink-0" />}
             </div>
 
             {/* Sections & Cue Slot Rows */}
@@ -649,6 +656,7 @@ export default function CueSheetTable({
                             onUpdateCue={onUpdateCue}
                             onUpdateSpotAction={onUpdateSpotAction}
                             onAddCharacterToCast={onAddCharacterToCast}
+                            onAddStagePosition={onAddStagePosition}
                             onDeleteCue={onDeleteCue}
                             onDuplicateCue={onDuplicateCue}
                             onDropCue={onReorderCue}

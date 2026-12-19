@@ -36,7 +36,7 @@ export default function SpotsBoomerangTab({
   onUpdateProject,
   onJumpToCrew
 }) {
-  const { t, translateBeamSize } = useLang();
+  const { t, resolveBeamSize } = useLang();
   const spots = project.spots || [];
 
   const [selectedSpotId, setSelectedSpotId] = useState(() => focusSpotId || spots[0]?.id || null);
@@ -48,7 +48,8 @@ export default function SpotsBoomerangTab({
   }, [focusSpotId]);
 
   const [confirmDeleteSpotId, setConfirmDeleteSpotId] = useState(null);
-  const [newBeamSize, setNewBeamSize] = useState('');
+  const [newBeamCode, setNewBeamCode] = useState('');
+  const [newBeamLabel, setNewBeamLabel] = useState('');
   const [customFilterOpen, setCustomFilterOpen] = useState(false);
   const [customCode, setCustomCode] = useState('');
   const [customName, setCustomName] = useState('');
@@ -118,17 +119,30 @@ export default function SpotsBoomerangTab({
   // Beam size handlers
   const handleAddBeamSize = (e) => {
     e.preventDefault();
-    const clean = newBeamSize.trim();
-    if (!clean) return;
-    if ((project.beamSizes || []).some((b) => b.toLowerCase() === clean.toLowerCase())) {
-      setNewBeamSize('');
+    const code = newBeamCode.trim().toUpperCase().slice(0, 6);
+    const label = newBeamLabel.trim() || code;
+    if (!code && !label) return;
+    const finalCode = code || label.slice(0, 5).toUpperCase();
+    const finalLabel = label || finalCode;
+
+    const dup = (project.beamSizes || []).some((b) => {
+      const item = resolveBeamSize(b, project.beamSizes);
+      return (
+        item.code.toLowerCase() === finalCode.toLowerCase() ||
+        item.label.toLowerCase() === finalLabel.toLowerCase()
+      );
+    });
+    if (dup) {
+      setNewBeamCode('');
+      setNewBeamLabel('');
       return;
     }
     onUpdateProject((proj) => ({
       ...proj,
-      beamSizes: [...(proj.beamSizes || []), clean]
+      beamSizes: [...(proj.beamSizes || []), { code: finalCode, label: finalLabel }]
     }));
-    setNewBeamSize('');
+    setNewBeamCode('');
+    setNewBeamLabel('');
   };
 
   const moveBeamSize = (idx, dir) => {
@@ -354,55 +368,71 @@ export default function SpotsBoomerangTab({
             {t('followspots.beamSizesTitle')}
           </h3>
           <div className="space-y-1 max-h-60 overflow-y-auto pr-1">
-            {(project.beamSizes || []).map((sz, idx) => (
-              <div
-                key={`${sz}-${idx}`}
-                className="flex items-center justify-between gap-2 rounded bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-xs"
-              >
-                <span className="text-zinc-200 truncate">{translateBeamSize(sz)}</span>
-                {!isReadOnly && (
-                  <div className="flex items-center gap-0.5 shrink-0">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => moveBeamSize(idx, -1)}
-                      className="p-0.5 text-zinc-500 hover:text-zinc-200 disabled:opacity-30"
-                    >
-                      <ArrowUp className="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx >= (project.beamSizes?.length || 0) - 1}
-                      onClick={() => moveBeamSize(idx, 1)}
-                      className="p-0.5 text-zinc-500 hover:text-zinc-200 disabled:opacity-30"
-                    >
-                      <ArrowDown className="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => deleteBeamSize(idx)}
-                      className="p-0.5 text-zinc-500 hover:text-rose-400"
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
+            {(project.beamSizes || []).map((sz, idx) => {
+              const item = resolveBeamSize(sz, project.beamSizes);
+              return (
+                <div
+                  key={`${item.code}-${idx}`}
+                  className="flex items-center justify-between gap-2 rounded bg-zinc-950 border border-zinc-800 px-2.5 py-1.5 text-xs"
+                >
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700/80 text-zinc-100 shrink-0">
+                      {item.code}
+                    </span>
+                    <span className="text-zinc-300 truncate">{item.label}</span>
                   </div>
-                )}
-              </div>
-            ))}
+                  {!isReadOnly && (
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => moveBeamSize(idx, -1)}
+                        className="p-0.5 text-zinc-500 hover:text-zinc-200 disabled:opacity-30"
+                      >
+                        <ArrowUp className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx >= (project.beamSizes?.length || 0) - 1}
+                        onClick={() => moveBeamSize(idx, 1)}
+                        className="p-0.5 text-zinc-500 hover:text-zinc-200 disabled:opacity-30"
+                      >
+                        <ArrowDown className="w-3 h-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteBeamSize(idx)}
+                        className="p-0.5 text-zinc-500 hover:text-rose-400"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           {!isReadOnly && (
             <form onSubmit={handleAddBeamSize} className="flex items-center gap-1.5">
               <input
                 type="text"
-                value={newBeamSize}
-                onChange={(e) => setNewBeamSize(e.target.value)}
+                maxLength={6}
+                value={newBeamCode}
+                onChange={(e) => setNewBeamCode(e.target.value.toUpperCase())}
+                placeholder={t('followspots.beamCodePlaceholder')}
+                className="w-16 shrink-0 bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1 font-mono text-xs uppercase text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+              />
+              <input
+                type="text"
+                value={newBeamLabel}
+                onChange={(e) => setNewBeamLabel(e.target.value)}
                 placeholder={t('followspots.addBeamPlaceholder')}
                 className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
               />
               <button
                 type="submit"
-                className="px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
+                className="px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-xs font-semibold text-zinc-200 hover:text-white transition-colors shrink-0"
               >
                 {t('followspots.add')}
               </button>
@@ -635,11 +665,14 @@ export default function SpotsBoomerangTab({
                     className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
                   >
                     <option value="">{t('followspots.noneDefault')}</option>
-                    {(project.beamSizes || []).map((sz) => (
-                      <option key={sz} value={sz}>
-                        {translateBeamSize(sz)}
-                      </option>
-                    ))}
+                    {(project.beamSizes || []).map((sz, idx) => {
+                      const item = resolveBeamSize(sz, project.beamSizes);
+                      return (
+                        <option key={`${item.code}-${idx}`} value={item.value}>
+                          {item.code} · {item.label}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
@@ -773,7 +806,7 @@ export default function SpotsBoomerangTab({
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span
-                        className="w-4 h-4 rounded-sm border border-white/25 shrink-0"
+                        className="w-4 h-4 rounded-full border border-white/25 shrink-0"
                         style={{ backgroundColor: frame.hex }}
                       />
                       <span className="font-mono font-black text-zinc-100 w-10 shrink-0">

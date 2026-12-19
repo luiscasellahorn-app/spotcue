@@ -1,8 +1,9 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, X } from 'lucide-react';
-import { DEFAULT_POS_PRESETS } from '../../data/defaults.js';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
+import { ChevronDown, X, Plus } from 'lucide-react';
+import { DEFAULT_STAGE_POSITIONS } from '../../data/defaults.js';
 import {
   formatIntensityValue,
+  parseIntensityNumeric,
   getIntensityThermalClass
 } from '../../utils/intensity.js';
 import { findFrameForCode } from '../../utils/tracking.js';
@@ -45,8 +46,15 @@ function ClearFooterButton({ label, onClear }) {
   );
 }
 
-export function PosCombobox({ value = '', inheritedValue = '', disabled = false, onChange }) {
-  const { t } = useLang();
+export function PosCombobox({
+  value = '',
+  inheritedValue = '',
+  stagePositions = DEFAULT_STAGE_POSITIONS,
+  disabled = false,
+  onChange,
+  onAddStagePosition
+}) {
+  const { t, resolveStagePosition } = useLang();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
   const ref = useRef(null);
@@ -60,6 +68,25 @@ export function PosCombobox({ value = '', inheritedValue = '', disabled = false,
     if (draft.trim() !== value) onChange(draft.trim());
     setOpen(false);
   });
+
+  const resolvedList = useMemo(
+    () => (stagePositions || []).map((p) => resolveStagePosition(p, stagePositions)),
+    [stagePositions, resolveStagePosition]
+  );
+
+  const filteredList = useMemo(() => {
+    const q = draft.trim().toLowerCase();
+    if (!q || q === value.trim().toLowerCase()) return resolvedList;
+    return resolvedList.filter(
+      (p) => p.code.toLowerCase().includes(q) || p.label.toLowerCase().includes(q)
+    );
+  }, [resolvedList, draft, value]);
+
+  const exactMatch = useMemo(() => {
+    const q = draft.trim().toLowerCase();
+    if (!q) return true;
+    return resolvedList.some((p) => p.code.toLowerCase() === q);
+  }, [resolvedList, draft]);
 
   const isInherited = !value && Boolean(inheritedValue);
   const displayText = value || (isInherited ? inheritedValue : '');
@@ -79,10 +106,10 @@ export function PosCombobox({ value = '', inheritedValue = '', disabled = false,
               inputRef.current?.select();
             }, 0);
           }}
-          className={`w-full h-[24px] px-1 rounded border text-center font-mono text-[10.5px] truncate flex items-center justify-between gap-0.5 ${
+          className={`w-full h-[24px] px-1 rounded border text-center font-mono text-[10.5px] truncate flex items-center justify-between gap-0.5 transition-colors ${
             disabled
-              ? 'bg-zinc-950/60 border-zinc-800/70 cursor-default'
-              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-600'
+              ? 'bg-zinc-950/55 border-transparent cursor-default'
+              : 'bg-zinc-950/85 border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
           }`}
         >
           <span
@@ -124,22 +151,44 @@ export function PosCombobox({ value = '', inheritedValue = '', disabled = false,
       )}
 
       {open && (
-        <div className="absolute left-0 top-full mt-1 w-32 z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
-          <div className="max-h-48 overflow-y-auto py-1">
-            {DEFAULT_POS_PRESETS.map((pos) => (
+        <div className="absolute left-0 top-full mt-1 w-56 z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
+          <div className="max-h-52 overflow-y-auto py-1">
+            {filteredList.map((posObj) => (
               <button
-                key={pos}
+                key={posObj.code}
                 type="button"
                 onMouseDown={(e) => {
                   e.preventDefault();
-                  onChange(pos);
+                  onChange(posObj.code);
                   setOpen(false);
                 }}
-                className="w-full px-2.5 py-1 text-left font-mono text-[11px] text-zinc-200 hover:bg-zinc-800"
+                className="w-full px-2.5 py-1.5 text-left flex items-center justify-between gap-2 hover:bg-zinc-800"
               >
-                {pos}
+                <span className="font-mono font-bold text-xs text-white min-w-[40px] shrink-0">
+                  {posObj.code}
+                </span>
+                <span className="text-[11px] text-zinc-400 truncate">{posObj.label}</span>
               </button>
             ))}
+
+            {!exactMatch && draft.trim() && onAddStagePosition && (
+              <button
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  const clean = draft.trim().toUpperCase();
+                  onAddStagePosition(clean);
+                  onChange(clean);
+                  setOpen(false);
+                }}
+                className="w-full px-2.5 py-1.5 text-left text-xs flex items-center gap-1.5 border-t border-zinc-800 text-[#409CFF] hover:bg-[#0A84FF]/10"
+              >
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate font-medium">
+                  {t('cueSheet.addPosToShow', { code: draft.trim().toUpperCase() })}
+                </span>
+              </button>
+            )}
           </div>
           {value && (
             <ClearFooterButton
@@ -187,7 +236,11 @@ export function IntensityCombobox({
   const displayText = value || (isInherited ? inheritedValue : '');
   const thermalClass = getIntensityThermalClass(value || inheritedValue);
   // Clean 25% step scale (no 85%): 100/FULL -> 75% -> 50% -> 25% -> 0/OFF
-  const presets = [100, 75, 50, 25, 0].map((n) => formatIntensityValue(n, intensityFormat));
+  const presets = [100, 75, 50, 25, 0].map((n) => ({
+    label: formatIntensityValue(n, intensityFormat),
+    pct: `${n}%`,
+    num: n
+  }));
 
   return (
     <div ref={ref} className="relative w-full text-left">
@@ -204,10 +257,10 @@ export function IntensityCombobox({
               inputRef.current?.select();
             }, 0);
           }}
-          className={`w-full h-[24px] px-1 rounded border text-center font-mono text-[10.5px] tabular-nums truncate flex items-center justify-between gap-0.5 ${
+          className={`w-full h-[24px] px-1 rounded border text-center font-mono text-[10.5px] tabular-nums truncate flex items-center justify-between gap-0.5 transition-colors ${
             disabled
-              ? 'bg-zinc-950/60 border-zinc-800/70 cursor-default'
-              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-600'
+              ? 'bg-zinc-950/55 border-transparent cursor-default'
+              : 'bg-zinc-950/85 border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
           }`}
         >
           <span
@@ -249,24 +302,30 @@ export function IntensityCombobox({
       )}
 
       {open && (
-        <div className="absolute left-0 top-full mt-1 w-28 z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
+        <div className="absolute left-0 top-full mt-1 w-36 z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
           <div className="py-1">
-            {presets.map((p) => (
-              <button
-                key={p}
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  onChange(p);
-                  setOpen(false);
-                }}
-                className={`w-full px-2.5 py-1 text-left font-mono text-[11px] font-bold hover:bg-zinc-800 ${getIntensityThermalClass(
-                  p
-                )}`}
-              >
-                {p}
-              </button>
-            ))}
+            {presets.map((p) => {
+              const isSelected = parseIntensityNumeric(value) === p.num && Boolean(value);
+              return (
+                <button
+                  key={p.label}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onChange(p.label);
+                    setOpen(false);
+                  }}
+                  className={`w-full px-2.5 py-1.5 text-left flex items-center justify-between gap-2 hover:bg-zinc-800 ${
+                    isSelected ? 'bg-zinc-800/80 ring-1 ring-inset ring-[#0A84FF]/40' : ''
+                  }`}
+                >
+                  <span className={`font-mono text-xs font-bold ${getIntensityThermalClass(p.label)}`}>
+                    {p.label}
+                  </span>
+                  <span className="font-mono text-[10.5px] text-zinc-500">{p.pct}</span>
+                </button>
+              );
+            })}
           </div>
           {value && (
             <ClearFooterButton
@@ -290,7 +349,7 @@ export function SizeCombobox({
   disabled = false,
   onChange
 }) {
-  const { t, translateBeamSize } = useLang();
+  const { t, resolveBeamSize } = useLang();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
   const ref = useRef(null);
@@ -306,11 +365,7 @@ export function SizeCombobox({
   });
 
   const isInherited = !value && Boolean(inheritedValue);
-  const displayLabel = value
-    ? translateBeamSize(value)
-    : isInherited
-      ? translateBeamSize(inheritedValue)
-      : '';
+  const activeResolved = resolveBeamSize(value || inheritedValue, beamSizes);
 
   return (
     <div ref={ref} className="relative w-full text-left">
@@ -318,6 +373,7 @@ export function SizeCombobox({
         <button
           type="button"
           disabled={disabled}
+          title={activeResolved.label || 'SIZE'}
           onClick={() => {
             if (disabled) return;
             setDraft(value);
@@ -327,19 +383,23 @@ export function SizeCombobox({
               inputRef.current?.select();
             }, 0);
           }}
-          className={`w-full h-[24px] px-1 rounded border text-left text-[10.5px] truncate flex items-center justify-between gap-0.5 ${
+          className={`w-full h-[24px] px-1 rounded border text-center font-mono text-[10.5px] truncate flex items-center justify-between gap-0.5 transition-colors ${
             disabled
-              ? 'bg-zinc-950/60 border-zinc-800/70 cursor-default'
-              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-600'
+              ? 'bg-zinc-950/55 border-transparent cursor-default'
+              : 'bg-zinc-950/85 border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
           }`}
         >
           <span
-            className={`flex items-center min-w-0 truncate ${
-              isInherited ? 'text-zinc-400 italic' : value ? 'text-zinc-200' : 'text-zinc-600'
+            className={`flex-1 flex items-center justify-center min-w-0 truncate ${
+              isInherited
+                ? 'text-zinc-400 italic'
+                : value
+                  ? 'text-zinc-200 font-semibold'
+                  : 'text-zinc-600 font-normal'
             }`}
           >
             {isInherited && <TrackPrefix />}
-            <span className="truncate">{displayLabel || 'SIZE'}</span>
+            <span className="truncate">{activeResolved.code || 'SIZE'}</span>
           </span>
           {!disabled && <ChevronDown className="w-2.5 h-2.5 text-zinc-500 shrink-0" />}
         </button>
@@ -363,27 +423,39 @@ export function SizeCombobox({
             }
           }}
           placeholder="SIZE"
-          className="w-full h-[24px] px-1 rounded border border-[#0A84FF] bg-zinc-900 text-left text-[10.5px] text-zinc-100 focus:outline-none"
+          className="w-full h-[24px] px-1 rounded border border-[#0A84FF] bg-zinc-900 text-center font-mono text-[10.5px] text-zinc-100 focus:outline-none"
         />
       )}
 
       {open && (
-        <div className="absolute left-0 top-full mt-1 w-44 z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
-          <div className="max-h-52 overflow-y-auto py-1">
-            {beamSizes.map((sz) => (
-              <button
-                key={sz}
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  onChange(sz);
-                  setOpen(false);
-                }}
-                className="w-full px-2.5 py-1 text-left text-xs text-zinc-200 hover:bg-zinc-800 truncate"
-              >
-                {translateBeamSize(sz)}
-              </button>
-            ))}
+        <div className="absolute left-0 top-full mt-1 w-56 z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
+          <div className="max-h-56 overflow-y-auto py-1">
+            {beamSizes.map((sz, idx) => {
+              const item = resolveBeamSize(sz, beamSizes);
+              const isSelected =
+                value &&
+                (value.trim().toLowerCase() === item.value.toLowerCase() ||
+                  value.trim().toLowerCase() === item.code.toLowerCase());
+              return (
+                <button
+                  key={`${item.code}-${idx}`}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    onChange(item.value);
+                    setOpen(false);
+                  }}
+                  className={`w-full px-2.5 py-1.5 text-left flex items-center justify-between gap-2 hover:bg-zinc-800 ${
+                    isSelected ? 'bg-zinc-800/80 ring-1 ring-inset ring-[#0A84FF]/40' : ''
+                  }`}
+                >
+                  <span className="font-mono font-bold text-xs text-white min-w-[44px] shrink-0">
+                    {item.code}
+                  </span>
+                  <span className="text-[11px] text-zinc-400 truncate">{item.label}</span>
+                </button>
+              );
+            })}
           </div>
           {value && (
             <ClearFooterButton
@@ -402,7 +474,7 @@ export function SizeCombobox({
 
 /**
  * FRAME / COLOR selector fed strictly by spot.frames.
- * Visual hierarchy: [ ■ Swatch ] [ F# (bold white) ] [ Code (muted zinc-400) ]
+ * Visual hierarchy: [ ● Swatch ] [ F# (bold white) ] [ Code (muted zinc-400) ]
  */
 export function ColorFrameCombobox({
   value = '',
@@ -432,12 +504,12 @@ export function ColorFrameCombobox({
         type="button"
         disabled={disabled}
         onClick={() => !disabled && setOpen((o) => !o)}
-        className={`w-full h-[24px] px-1 rounded border text-left font-mono text-[10.5px] truncate flex items-center justify-between gap-0.5 ${
+        className={`w-full h-[24px] px-1 rounded border text-left font-mono text-[10.5px] truncate flex items-center justify-between gap-0.5 transition-colors ${
           disabled
-            ? 'bg-zinc-950/60 border-zinc-800/70 cursor-default'
+            ? 'bg-zinc-950/55 border-transparent cursor-default'
             : open
               ? 'bg-zinc-900 border-[#0A84FF]'
-              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-600'
+              : 'bg-zinc-950/85 border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
         }`}
       >
         {matchedFrame ? (
@@ -448,7 +520,7 @@ export function ColorFrameCombobox({
           >
             {isInherited && <TrackPrefix />}
             <span
-              className="w-2.5 h-2.5 rounded-[2px] border border-white/30 shrink-0"
+              className="w-2.5 h-2.5 rounded-full border border-white/30 shrink-0"
               style={{ backgroundColor: matchedFrame.hex }}
             />
             <span className="font-mono font-black text-[11px] text-white shrink-0 leading-none">
@@ -500,7 +572,7 @@ export function ColorFrameCombobox({
                   >
                     <span className="flex items-center gap-1.5 font-mono shrink-0">
                       <span
-                        className="w-3 h-3 rounded-[2px] border border-white/30 shrink-0"
+                        className="w-3 h-3 rounded-full border border-white/30 shrink-0"
                         style={{ backgroundColor: frame.hex }}
                       />
                       <span className="font-black text-xs text-white min-w-[26px]">

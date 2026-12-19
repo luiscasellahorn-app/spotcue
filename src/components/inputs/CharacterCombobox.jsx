@@ -136,8 +136,8 @@ export default function CharacterCombobox({
           title={formatted.display || t('cueSheet.targetPlaceholder')}
           className={`w-full h-[26px] px-1.5 rounded border text-left text-xs truncate transition-colors flex items-center justify-between gap-0.5 ${
             disabled
-              ? 'bg-zinc-950/60 border-zinc-800/70 cursor-default'
-              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-600'
+              ? 'bg-zinc-950/55 border-transparent cursor-default'
+              : 'bg-zinc-950/85 border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
           }`}
         >
           <span className="flex items-center min-w-0 truncate">
@@ -190,9 +190,6 @@ export default function CharacterCombobox({
           <div className="max-h-56 overflow-y-auto py-1">
             {filteredChars.map((ch, idx) => {
               const actor = ch.casts?.[activeCast];
-              const otherActors = castGroups
-                .filter((g) => g !== activeCast && ch.casts?.[g])
-                .map((g) => `${g}: ${ch.casts[g]}`);
 
               return (
                 <button
@@ -207,23 +204,17 @@ export default function CharacterCombobox({
                     idx === activeIdx ? 'bg-zinc-800' : 'hover:bg-zinc-800/60'
                   }`}
                 >
-                  <div className="min-w-0">
-                    <div className="font-semibold text-zinc-100 truncate">{ch.name}</div>
-                    {otherActors.length > 0 && (
-                      <div className="text-[10px] text-zinc-500 truncate">
-                        {otherActors.join(' · ')}
-                      </div>
-                    )}
-                  </div>
-                  <span
-                    className={`text-[10px] shrink-0 px-1.5 py-0.5 rounded ${
-                      actor
-                        ? 'bg-zinc-800 text-zinc-300'
-                        : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
-                    }`}
-                  >
-                    {actor || t('cast.unassignedActor')}
-                  </span>
+                  <span className="font-bold text-zinc-100 truncate">{ch.name}</span>
+                  {actor ? (
+                    <span className="text-[11px] text-zinc-400 truncate max-w-[115px] shrink-0">
+                      {actor}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-[10.5px] text-amber-400/85 shrink-0">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                      <span>{t('cast.unassignedActor')}</span>
+                    </span>
+                  )}
                 </button>
               );
             })}

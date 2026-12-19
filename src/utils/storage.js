@@ -27,20 +27,64 @@ function isValidWorkspaceShape(data) {
   );
 }
 
+const BEAM_CODE_FALLBACK = {
+  pinspot: 'PIN',
+  head: 'HEAD',
+  'head & shoulders': 'H&S',
+  bust: 'BUST',
+  'half body': 'HB',
+  waist: 'WST',
+  'three-quarter': '3/4',
+  'full body': 'FB',
+  'full stage': 'STAGE'
+};
+
+const DEFAULT_POS_FALLBACK = [
+  { code: 'DSC', label: 'Downstage Center' },
+  { code: 'CS', label: 'Center Stage' },
+  { code: 'USC', label: 'Upstage Center' },
+  { code: 'DSL', label: 'Downstage Left' },
+  { code: 'DSR', label: 'Downstage Right' },
+  { code: 'SL', label: 'Stage Left' },
+  { code: 'SR', label: 'Stage Right' },
+  { code: 'USL', label: 'Upstage Left' },
+  { code: 'USR', label: 'Upstage Right' },
+  { code: 'POD', label: 'Podium' },
+  { code: 'APR', label: 'Apron / Forestage' }
+];
+
+function normalizeBeamSizesList(rawList) {
+  if (!Array.isArray(rawList)) return rawList;
+  const list = [...rawList];
+  const hasHalfBody = list.some((b) => {
+    const lbl = typeof b === 'object' ? b.label || b.code : b;
+    return String(lbl).trim().toLowerCase() === 'half body';
+  });
+  if (!hasHalfBody) {
+    const bustIdx = list.findIndex((b) => {
+      const lbl = typeof b === 'object' ? b.label || b.code : b;
+      return String(lbl).trim().toLowerCase() === 'bust';
+    });
+    if (bustIdx !== -1) list.splice(bustIdx + 1, 0, { code: 'HB', label: 'Half Body' });
+    else list.push({ code: 'HB', label: 'Half Body' });
+  }
+  return list.map((b) => {
+    if (b && typeof b === 'object') {
+      return { code: String(b.code || '').trim(), label: String(b.label || b.code || '').trim() };
+    }
+    const label = String(b || '').trim();
+    const code = BEAM_CODE_FALLBACK[label.toLowerCase()] || label.slice(0, 5).toUpperCase();
+    return { code, label };
+  });
+}
+
 function migrateSingleProjectState(p, upgradeCols = false) {
   if (!p || typeof p !== 'object') return p;
-  let nextBeamSizes = Array.isArray(p.beamSizes) ? [...p.beamSizes] : p.beamSizes;
-  if (
-    Array.isArray(nextBeamSizes) &&
-    !nextBeamSizes.some((b) => String(b).trim().toLowerCase() === 'half body')
-  ) {
-    const bustIdx = nextBeamSizes.findIndex((b) => String(b).trim().toLowerCase() === 'bust');
-    if (bustIdx !== -1) {
-      nextBeamSizes.splice(bustIdx + 1, 0, 'Half Body');
-    } else {
-      nextBeamSizes.push('Half Body');
-    }
-  }
+  const nextBeamSizes = normalizeBeamSizesList(p.beamSizes);
+  const nextStagePositions =
+    Array.isArray(p.stagePositions) && p.stagePositions.length > 0
+      ? p.stagePositions
+      : DEFAULT_POS_FALLBACK.map((pos) => ({ ...pos }));
 
   const nextSpots = Array.isArray(p.spots)
     ? p.spots.map((s) => ({
@@ -62,8 +106,9 @@ function migrateSingleProjectState(p, upgradeCols = false) {
 
   return {
     ...p,
-    globalWidth: p.globalWidth === 245 ? 184 : p.globalWidth,
+    globalWidth: p.globalWidth === 245 || p.globalWidth === 184 ? 192 : p.globalWidth,
     beamSizes: nextBeamSizes,
+    stagePositions: nextStagePositions,
     spots: nextSpots,
     spotCols: nextSpotCols
   };
@@ -71,7 +116,7 @@ function migrateSingleProjectState(p, upgradeCols = false) {
 
 function migrateWorkspaceLayout(ws) {
   if (!ws || !Array.isArray(ws.projects)) return ws;
-  if (ws.layoutRev === 3) return ws;
+  if (ws.layoutRev === 4) return ws;
 
   const projects = ws.projects.map((p) => {
     const upgraded = migrateSingleProjectState(p, true);
@@ -87,7 +132,7 @@ function migrateWorkspaceLayout(ws) {
 
   return {
     ...ws,
-    layoutRev: 3,
+    layoutRev: 4,
     appPreferences: {
       ...ws.appPreferences,
       sidebarCollapsed: true
@@ -112,7 +157,7 @@ export function loadWorkspace(createFallbackFn) {
   } catch (err) {
     console.warn('SpotCue storage read fallback triggered:', err);
   }
-  const initial = { ...createFallbackFn(), layoutRev: 3 };
+  const initial = { ...createFallbackFn(), layoutRev: 4 };
   saveWorkspace(initial);
   return initial;
 }
@@ -206,6 +251,11 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
     title: candidateTitle,
     logoImage: typeof rawProject.logoImage === 'string' ? rawProject.logoImage : '',
     spotDensity: rawProject.spotDensity === 'stacked' ? 'stacked' : 'compact',
+    beamSizes: normalizeBeamSizesList(rawProject.beamSizes),
+    stagePositions:
+      Array.isArray(rawProject.stagePositions) && rawProject.stagePositions.length > 0
+        ? rawProject.stagePositions
+        : DEFAULT_POS_FALLBACK.map((pos) => ({ ...pos })),
     spots: normalizedSpots,
     updatedAt: now
   };

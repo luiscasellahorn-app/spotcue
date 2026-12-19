@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { SlidersHorizontal, Check, Upload, Trash2 } from 'lucide-react';
+import { SlidersHorizontal, Check, Upload, Trash2, Plus } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
-import { PROJECT_LOGO_COLORS } from '../../data/defaults.js';
+import { PROJECT_LOGO_COLORS, DEFAULT_STAGE_POSITIONS } from '../../data/defaults.js';
 import { convertProjectIntensities } from '../../utils/intensity.js';
 import { resizeProjectLogoFile } from '../../utils/storage.js';
 import { ProjectAvatar } from '../inputs/CommandIcons.jsx';
@@ -12,7 +12,7 @@ export default function ShowSettingsView({
   isReadOnly,
   onUpdateProject
 }) {
-  const { t } = useLang();
+  const { t, resolveStagePosition } = useLang();
   const fileRef = useRef(null);
   const [title, setTitle] = useState(project?.title || '');
   const [venue, setVenue] = useState(project?.venue || '');
@@ -22,6 +22,11 @@ export default function ShowSettingsView({
   const [logoImage, setLogoImage] = useState(project?.logoImage || '');
   const [defaultTimeMode, setDefaultTimeMode] = useState(project?.defaultTimeMode || 'tc');
   const [intensityFormat, setIntensityFormat] = useState(project?.intensityFormat || 'off_full');
+  const [stagePositions, setStagePositions] = useState(
+    () => project?.stagePositions || DEFAULT_STAGE_POSITIONS
+  );
+  const [newPosCode, setNewPosCode] = useState('');
+  const [newPosLabel, setNewPosLabel] = useState('');
   const [error, setError] = useState('');
   const [savedNotice, setSavedNotice] = useState(false);
 
@@ -35,6 +40,7 @@ export default function ShowSettingsView({
     setLogoImage(project.logoImage || '');
     setDefaultTimeMode(project.defaultTimeMode || 'tc');
     setIntensityFormat(project.intensityFormat || 'off_full');
+    setStagePositions(project.stagePositions || DEFAULT_STAGE_POSITIONS);
     setError('');
   }, [project]);
 
@@ -79,7 +85,8 @@ export default function ShowSettingsView({
         logoText: (logoText.trim() || cleanTitle.slice(0, 2)).slice(0, 4).toUpperCase(),
         logoColor,
         logoImage,
-        defaultTimeMode
+        defaultTimeMode,
+        stagePositions
       };
       if (intensityFormat !== proj.intensityFormat) {
         next = convertProjectIntensities(next, intensityFormat);
@@ -287,6 +294,95 @@ export default function ShowSettingsView({
                 </button>
               </div>
             </div>
+          </div>
+
+          {/* Stage Positions Taxonomy */}
+          <div className="pt-3 border-t border-zinc-800 space-y-2.5">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-300">
+              {t('settings.positionsTitle')}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-56 overflow-y-auto pr-1">
+              {stagePositions.map((pos, idx) => {
+                const resolved = resolveStagePosition(pos, stagePositions);
+                return (
+                  <div
+                    key={`${resolved.code}-${idx}`}
+                    className="flex items-center gap-1.5 rounded bg-zinc-950 border border-zinc-800 px-2 py-1"
+                  >
+                    <span className="font-mono font-bold text-[11px] px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-100 shrink-0">
+                      {resolved.code}
+                    </span>
+                    <input
+                      type="text"
+                      disabled={isReadOnly}
+                      value={typeof pos === 'object' ? pos.label : resolved.label}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setStagePositions((prev) =>
+                          prev.map((item, i) =>
+                            i === idx ? { code: resolved.code, label: val } : item
+                          )
+                        );
+                      }}
+                      placeholder={resolved.label}
+                      className="flex-1 min-w-0 bg-transparent text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none"
+                    />
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setStagePositions((prev) => prev.filter((_, i) => i !== idx))
+                        }
+                        className="p-0.5 text-zinc-500 hover:text-rose-400 shrink-0"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {!isReadOnly && (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  maxLength={8}
+                  value={newPosCode}
+                  onChange={(e) => setNewPosCode(e.target.value.toUpperCase())}
+                  placeholder={t('settings.posCodePlaceholder')}
+                  className="w-24 shrink-0 bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1 font-mono text-xs uppercase text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                />
+                <input
+                  type="text"
+                  value={newPosLabel}
+                  onChange={(e) => setNewPosLabel(e.target.value)}
+                  placeholder={t('settings.posLabelPlaceholder')}
+                  className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const code = newPosCode.trim().toUpperCase().slice(0, 8);
+                    const label = newPosLabel.trim() || code;
+                    if (!code) return;
+                    if (stagePositions.some((p) => (p.code || '').toUpperCase() === code)) {
+                      setNewPosCode('');
+                      setNewPosLabel('');
+                      return;
+                    }
+                    setStagePositions((prev) => [...prev, { code, label }]);
+                    setNewPosCode('');
+                    setNewPosLabel('');
+                  }}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-xs font-semibold text-zinc-200 hover:text-white transition-colors shrink-0"
+                >
+                  <Plus className="w-3 h-3" />
+                  <span>{t('followspots.add')}</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {error && <p className="text-rose-400 text-xs">{error}</p>}

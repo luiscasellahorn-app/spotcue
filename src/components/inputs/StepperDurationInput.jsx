@@ -120,12 +120,12 @@ export default function StepperDurationInput({
 
   return (
     <div
-      className={`group/dur ${heightClass} flex items-center rounded border bg-zinc-950 transition-colors overflow-hidden ${
+      className={`group/dur ${heightClass} flex items-center rounded border bg-zinc-950/85 transition-colors overflow-hidden ${
         disabled
-          ? 'border-zinc-800/70 opacity-75'
+          ? 'border-transparent opacity-75'
           : focused || scrubVal !== null
-            ? 'border-[#0A84FF]'
-            : 'border-zinc-800 hover:border-zinc-600'
+            ? 'border-[#0A84FF] bg-zinc-950'
+            : 'border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
       }`}
     >
       <input

@@ -106,7 +106,7 @@ export default function PrintSheetPreview({
             <span className="inline-flex items-center gap-0.5">
               {frameObj && (
                 <span
-                  className="inline-block w-2 h-2 border border-zinc-400"
+                  className="inline-block w-2 h-2 rounded-full border border-zinc-400"
                   style={{ backgroundColor: frameObj.hex }}
                 />
               )}
@@ -398,7 +398,7 @@ export default function PrintSheetPreview({
                           <span className="inline-flex items-center gap-1">
                             {frameObj && (
                               <span
-                                className="inline-block w-2.5 h-2.5 border border-zinc-400"
+                                className="inline-block w-2.5 h-2.5 rounded-full border border-zinc-400"
                                 style={{ backgroundColor: frameObj.hex }}
                               />
                             )}

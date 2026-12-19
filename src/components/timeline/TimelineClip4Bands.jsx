@@ -1,14 +1,15 @@
 import React from 'react';
 import { COMMANDS_META, formatFrameLabel, formatTargetDisplay } from '../../utils/tracking.js';
 import { getIntensityPillClasses } from '../../utils/intensity.js';
+import { parseDurationSeconds } from '../../utils/timecode.js';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { CommandIcon } from '../inputs/CommandIcons.jsx';
 
 /**
  * 4-Band Timeline Clip (92px height, strict zero-overlap horizontal bands + external exit pill)
  * Band 1 (22px): Command badge + formatted target + thermal INT pill
- * Band 2 (20px): POS, SIZE, F# ■ Code chips
- * Band 3 (42px): Pure SVG 0-100% intensity envelope with 50% dashed guide & blue Slide dividers (ZERO text)
+ * Band 2 (20px): POS, SIZE, F# ● Code chips
+ * Band 3 (42px): Pure SVG 0-100% intensity envelope with 100%/50% guides, exit ramps, and circular HTML keyframe nodes (ZERO text)
  * Band 4 (6px): Solid hex strip from active LEE/Rosco gel(s)
  */
 export default function TimelineClip4Bands({
@@ -18,10 +19,11 @@ export default function TimelineClip4Bands({
   cueXById,
   selectedCueId,
   accentHex,
+  pxPerSec = 5.2,
   showSpotBadge = false,
   onSelectCue
 }) {
-  const { t, translateBeamSize } = useLang();
+  const { t, resolveBeamSize } = useLang();
 
   const startX = cueXById[clip.startCueId] ?? 0;
   const width = Math.max(96, clip.endX - startX);
@@ -40,8 +42,15 @@ export default function TimelineClip4Bands({
   const isSelected = clip.segments.some((s) => s.cueId === selectedCueId) ||
     clip.exitCue?.cueId === selectedCueId;
 
-  const beamLabel = firstSeg.size ? translateBeamSize(firstSeg.size) : '';
+  const beamResolved = firstSeg.size
+    ? resolveBeamSize(firstSeg.size, project.beamSizes || [])
+    : null;
+  const beamShort = beamResolved?.code || '';
   const frameLabel = firstSeg.color ? formatFrameLabel(spot, firstSeg.color) : '';
+  const intLabel =
+    firstSeg.intensity && lastSeg.intensity && firstSeg.intensity !== lastSeg.intensity
+      ? `${firstSeg.intensity} → ${lastSeg.intensity}`
+      : lastSeg.intensity || firstSeg.intensity;
 
   // Build pure SVG points (0..1000 x, 0..42 y)
   const SVG_W = 1000;
@@ -57,14 +66,18 @@ export default function TimelineClip4Bands({
 
   const isSnapStart = firstSeg.cmd === 'snap_in';
   const startY = yFromInt(firstSeg.intensityNum);
-  const rampOffset = isSnapStart ? 8 : Math.min(110, Math.max(45, (SVG_W * 0.14)));
+  const inDur = parseDurationSeconds(firstSeg.time);
+  const rampInSvg =
+    isSnapStart || inDur === 0
+      ? 6
+      : Math.round(Math.min(220, Math.max(42, (((inDur ?? 2.5) * pxPerSec) / width) * SVG_W)));
 
-  if (isSnapStart) {
+  if (isSnapStart || inDur === 0) {
     points.push(`0,${SVG_H - 3}`, `4,${startY}`);
     nodeCircles.push({ x: 8, y: startY });
   } else {
-    points.push(`0,${SVG_H - 3}`, `${rampOffset},${startY}`);
-    nodeCircles.push({ x: rampOffset, y: startY });
+    points.push(`0,${SVG_H - 3}`, `${rampInSvg},${startY}`);
+    nodeCircles.push({ x: rampInSvg, y: startY });
   }
 
   for (let i = 1; i < clip.segments.length; i += 1) {
@@ -86,9 +99,29 @@ export default function TimelineClip4Bands({
   }
 
   const endY = yFromInt(lastSeg.intensityNum);
-  points.push(`${SVG_W},${endY}`);
   if (clip.exitCue) {
-    nodeCircles.push({ x: SVG_W - 8, y: endY });
+    const isSnapExit = clip.exitCue.cmd === 'snap_out';
+    const outDur = parseDurationSeconds(clip.exitCue.time);
+    if (!isSnapExit && (outDur === null || outDur > 0)) {
+      const rampOutSvg = Math.round(
+        Math.min(
+          240,
+          Math.max(
+            46,
+            Math.min(SVG_W - rampInSvg - 20, (((outDur ?? 3) * pxPerSec) / width) * SVG_W)
+          )
+        )
+      );
+      const exitStartSvg = Math.max(rampInSvg + 12, SVG_W - rampOutSvg);
+      points.push(`${exitStartSvg},${endY}`, `${SVG_W},${SVG_H - 3}`);
+      nodeCircles.push({ x: exitStartSvg, y: endY });
+      nodeCircles.push({ x: SVG_W - 4, y: SVG_H - 3 });
+    } else {
+      points.push(`${SVG_W - 6},${endY}`, `${SVG_W},${SVG_H - 3}`);
+      nodeCircles.push({ x: SVG_W - 6, y: endY });
+    }
+  } else {
+    points.push(`${SVG_W},${endY}`);
   }
 
   const areaPoints = `0,${SVG_H} ${points.join(' ')} ${SVG_W},${SVG_H}`;
@@ -159,34 +192,37 @@ export default function TimelineClip4Bands({
             </span>
           </div>
 
-          {lastSeg.intensity && (
+          {intLabel && (
             <span
               className={`px-1 py-0.2 rounded border font-mono text-[9px] font-bold tabular-nums shrink-0 ${getIntensityPillClasses(
-                lastSeg.intensity
+                lastSeg.intensity || firstSeg.intensity
               )}`}
             >
-              {lastSeg.intensity}
+              {intLabel}
             </span>
           )}
         </div>
 
-        {/* BAND 2 (20px): POS, SIZE, F# ■ Code chips */}
+        {/* BAND 2 (20px): POS, SIZE, F# ● Code chips */}
         <div className="h-[20px] shrink-0 px-1.5 flex items-center gap-1 border-b border-zinc-800/80 overflow-hidden bg-zinc-900/80">
           {firstSeg.pos && (
             <span className="px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-700 font-mono text-[9px] font-semibold text-zinc-200 shrink-0">
               {firstSeg.pos}
             </span>
           )}
-          {beamLabel && (
-            <span className="px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-700 text-[9px] font-semibold text-zinc-200 truncate max-w-[92px]">
-              {beamLabel}
+          {beamShort && (
+            <span
+              title={beamResolved?.label || beamShort}
+              className="px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-700 font-mono text-[9px] font-semibold text-zinc-200 shrink-0"
+            >
+              {beamShort}
             </span>
           )}
           {frameLabel && (
             <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-700 font-mono text-[9px] font-semibold text-zinc-200 shrink-0">
               {firstSeg.hex && (
                 <span
-                  className="w-2 h-2 rounded-[2px] border border-white/25"
+                  className="w-2 h-2 rounded-full border border-white/25"
                   style={{ backgroundColor: firstSeg.hex }}
                 />
               )}
@@ -202,12 +238,22 @@ export default function TimelineClip4Bands({
             preserveAspectRatio="none"
             className="w-full h-full block"
           >
+            {/* 100% ceiling reference guide */}
+            <line
+              x1="0"
+              y1={yFromInt(100)}
+              x2={SVG_W}
+              y2={yFromInt(100)}
+              stroke="#27272A"
+              strokeWidth="1"
+              strokeDasharray="3 5"
+            />
             {/* 50% dashed reference guide */}
             <line
               x1="0"
-              y1={SVG_H / 2}
+              y1={yFromInt(50)}
               x2={SVG_W}
-              y2={SVG_H / 2}
+              y2={yFromInt(50)}
               stroke="#3F3F46"
               strokeWidth="1"
               strokeDasharray="6 6"
@@ -238,19 +284,20 @@ export default function TimelineClip4Bands({
               strokeWidth="2.5"
               strokeLinejoin="round"
             />
-            {/* Keyframe nodes */}
-            {nodeCircles.map((pt, idx) => (
-              <circle
-                key={`pt-${idx}`}
-                cx={pt.x}
-                cy={pt.y}
-                r="4.2"
-                fill="#F4F4F5"
-                stroke={accentHex || spot?.accent || '#09090B'}
-                strokeWidth="1.8"
-              />
-            ))}
           </svg>
+
+          {/* Circular HTML keyframe nodes (avoids SVG preserveAspectRatio="none" oval stretching) */}
+          {nodeCircles.map((pt, idx) => (
+            <span
+              key={`pt-${idx}`}
+              style={{
+                left: `${(pt.x / SVG_W) * 100}%`,
+                top: `${(pt.y / SVG_H) * 100}%`,
+                borderColor: accentHex || spot?.accent || '#09090B'
+              }}
+              className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-zinc-100 border-[1.5px]"
+            />
+          ))}
 
           {/* Clickable internal milestone dots along top of Band 3 to inspect Slide/Adjust cues */}
           {clip.segments.slice(1).map((seg) => {

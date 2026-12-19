@@ -71,7 +71,7 @@ export default function GelCatalogGrid3Col({ onAddGel, disabled = false }) {
           >
             <div className="flex items-center gap-2 min-w-0">
               <span
-                className="w-7 h-7 rounded border border-white/20 shrink-0 shadow-inner"
+                className="w-7 h-7 rounded-full border border-white/25 shrink-0 shadow-inner"
                 style={{ backgroundColor: gel.hex }}
               />
               <div className="min-w-0 leading-tight">

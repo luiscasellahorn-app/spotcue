@@ -3,6 +3,7 @@ import {
   createDemoWorkspace,
   createFollowspotTemplate,
   DEFAULT_BEAM_SIZES,
+  DEFAULT_STAGE_POSITIONS,
   DEFAULT_GLOBAL_COLS,
   DEFAULT_SPOT_COLS
 } from './data/defaults.js';
@@ -24,7 +25,7 @@ import { getOrderedCues, computeProjectTracking } from './utils/tracking.js';
 import {
   getNextDuplicateCueNum,
   findDuplicateInsertIndex,
-  getNextAddedCueNum,
+  computeAddedCueList,
   getNextInsertedSectionTitle
 } from './utils/cueNumbers.js';
 import { LangProvider, useLang } from './i18n/LangContext.jsx';
@@ -450,8 +451,9 @@ function SpotCueShell({ workspace, setWorkspace }) {
       targetDisplayMode: 'character',
       defaultTimeMode: 'tc',
       intensityFormat: 'off_full',
-      beamSizes: [...DEFAULT_BEAM_SIZES],
-      globalWidth: 184,
+      beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
+      stagePositions: DEFAULT_STAGE_POSITIONS.map((p) => ({ ...p })),
+      globalWidth: 192,
       globalCols: DEFAULT_GLOBAL_COLS.map((c) => ({ ...c })),
       spotCols: DEFAULT_SPOT_COLS.map((c) => ({ ...c })),
       spots,
@@ -651,11 +653,10 @@ function SpotCueShell({ workspace, setWorkspace }) {
     const newId = generateId();
     updateActiveProject((proj) => {
       const ordered = getOrderedCues(proj);
-      const nextNum = getNextAddedCueNum(ordered, sectionId, proj.sections || []);
-      const newCue = {
+      const template = {
         id: newId,
         sectionId,
-        num: nextNum,
+        num: '1',
         flag: 'none',
         timeMode: proj.defaultTimeMode || 'tc',
         timecode: '',
@@ -665,16 +666,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
         notes: '',
         spots: {}
       };
-      // Insert after last cue of target section
-      const cues = [...ordered];
-      let insertIdx = cues.length;
-      for (let i = cues.length - 1; i >= 0; i -= 1) {
-        if (cues[i].sectionId === sectionId) {
-          insertIdx = i + 1;
-          break;
-        }
-      }
-      cues.splice(insertIdx, 0, newCue);
+      const { cues } = computeAddedCueList(ordered, sectionId, proj.sections || [], template);
       return { ...proj, cues };
     });
     setSelectedCueId(newId);
@@ -823,6 +815,21 @@ function SpotCueShell({ workspace, setWorkspace }) {
     });
   };
 
+  const handleAddStagePosition = (codeInput) => {
+    const raw = String(codeInput || '').trim().toUpperCase().slice(0, 8);
+    if (!raw) return;
+    updateActiveProject((proj) => {
+      const existing = Array.isArray(proj.stagePositions)
+        ? proj.stagePositions
+        : DEFAULT_STAGE_POSITIONS;
+      if (existing.some((p) => (p.code || '').toUpperCase() === raw)) return proj;
+      return {
+        ...proj,
+        stagePositions: [...existing, { code: raw, label: raw }]
+      };
+    });
+  };
+
   const handleSelectCueFromTimeline = (cueId) => {
     setSelectedCueId(cueId);
     setInspectorOpen(true);
@@ -934,12 +941,14 @@ function SpotCueShell({ workspace, setWorkspace }) {
             onUpdateCue={handleUpdateCue}
             onUpdateSpotAction={handleUpdateSpotAction}
             onAddCharacterToCast={handleAddCharacterToCast}
+            onAddStagePosition={handleAddStagePosition}
             onDeleteCue={handleDeleteCue}
             onDuplicateCue={handleDuplicateCue}
             onReorderCue={handleReorderCue}
             renderTimelineSlot={() => (
               <CueTimelineView
                 project={effectiveProject}
+                operators={workspace.operators}
                 orderedCues={orderedCues}
                 trackingByCue={trackingByCue}
                 visibleSpotIds={visibleSpotIds}
@@ -952,6 +961,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
           <CueInspector
             isOpen={inspectorOpen}
             project={effectiveProject}
+            operators={workspace.operators}
             orderedCues={orderedCues}
             selectedCueId={selectedCueId}
             trackingByCue={trackingByCue}
@@ -961,6 +971,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
             onUpdateCue={handleUpdateCue}
             onUpdateSpotAction={handleUpdateSpotAction}
             onAddCharacterToCast={handleAddCharacterToCast}
+            onAddStagePosition={handleAddStagePosition}
           />
         </div>
       );

@@ -230,7 +230,7 @@ export default function ShowModeView({
                           <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold shrink-0">
                             {frameObj && (
                               <span
-                                className="w-2.5 h-2.5 rounded-sm border border-white/25"
+                                className="w-2.5 h-2.5 rounded-full border border-white/25"
                                 style={{ backgroundColor: frameObj.hex }}
                               />
                             )}

@@ -116,46 +116,69 @@ export function findDuplicateInsertIndex(cues, sourceIdx, nextNum) {
 }
 
 /**
- * Generates the cue number when adding a new cue to a section.
- * - If no cues follow the insertion point (last section / end of show): next whole integer (max + 1).
- * - If cues exist in later sections (inserting in the middle of the show): point number after
- *   the immediately preceding cue (e.g. "2.1", "2.2") so cue order stays monotonic until Renumber.
+ * Inserts a new cue at the end of `targetSectionId` and ALWAYS assigns a whole integer cue number.
+ * If inserting in an earlier section would collide with later cues, shifts subsequent integer bases +1
+ * (e.g. inserting after 2 before 3..6 assigns "3" and shifts 3..6 -> 4..7, 3.1 -> 4.1).
  */
-export function getNextAddedCueNum(orderedCues = [], targetSectionId, sections = []) {
+export function computeAddedCueList(orderedCues = [], targetSectionId, sections = [], newCueTemplate) {
   const secOrder = new Map((sections || []).map((s, idx) => [s.id, idx]));
   const targetSecIdx = secOrder.get(targetSectionId) ?? (sections?.length || 0);
 
-  const hasLaterCues = orderedCues.some(
-    (c) => (secOrder.get(c.sectionId) ?? -1) > targetSecIdx
-  );
-
-  if (!hasLaterCues) {
-    const maxInt = orderedCues.reduce((acc, c) => {
-      const m = /^(\d+)/.exec(String(c.num ?? '').trim());
-      if (!m) return acc;
-      const n = parseInt(m[1], 10);
-      return Number.isFinite(n) ? Math.max(acc, n) : acc;
-    }, 0);
-    return String(maxInt + 1);
-  }
-
-  let prevCue = null;
-  for (let i = 0; i < orderedCues.length; i += 1) {
-    const c = orderedCues[i];
-    const cSecIdx = secOrder.get(c.sectionId) ?? -1;
-    if (cSecIdx <= targetSecIdx) {
-      prevCue = c;
+  let insertIdx = orderedCues.length;
+  let lastInTargetIdx = -1;
+  for (let i = orderedCues.length - 1; i >= 0; i -= 1) {
+    if (orderedCues[i].sectionId === targetSectionId) {
+      lastInTargetIdx = i;
+      break;
     }
   }
 
-  if (prevCue) {
-    return getNextDuplicateCueNum(prevCue.num, orderedCues);
+  if (lastInTargetIdx !== -1) {
+    insertIdx = lastInTargetIdx + 1;
+  } else {
+    insertIdx = orderedCues.findIndex((c) => (secOrder.get(c.sectionId) ?? 9999) > targetSecIdx);
+    if (insertIdx === -1) insertIdx = orderedCues.length;
   }
 
-  const existingSet = new Set(orderedCues.map((c) => String(c.num ?? '').trim()));
-  let dec = 1;
-  while (existingSet.has(`0.${dec}`)) dec += 1;
-  return `0.${dec}`;
+  const prevMaxInt = orderedCues.slice(0, insertIdx).reduce((acc, c) => {
+    const segs = parsePointSegments(c.num);
+    if (!segs) return acc;
+    return Math.max(acc, segs[0]);
+  }, 0);
+
+  const assignedInt = prevMaxInt + 1;
+  const hasCollision = orderedCues.slice(insertIdx).some((c) => {
+    const segs = parsePointSegments(c.num);
+    return segs && segs[0] >= assignedInt;
+  });
+
+  const newCue = {
+    ...newCueTemplate,
+    sectionId: targetSectionId,
+    num: String(assignedInt)
+  };
+
+  const result = [];
+  for (let i = 0; i < orderedCues.length; i += 1) {
+    if (i === insertIdx) {
+      result.push(newCue);
+    }
+    const c = orderedCues[i];
+    if (hasCollision && i >= insertIdx) {
+      const segs = parsePointSegments(c.num);
+      if (segs && segs[0] >= assignedInt) {
+        const shifted = [segs[0] + 1, ...segs.slice(1)].join('.');
+        result.push({ ...c, num: shifted });
+        continue;
+      }
+    }
+    result.push(c);
+  }
+  if (insertIdx === orderedCues.length) {
+    result.push(newCue);
+  }
+
+  return { cues: result, newCue };
 }
 
 /**

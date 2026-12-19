@@ -26,30 +26,32 @@ export const PROJECT_LOGO_COLORS = [
 ];
 
 export const DEFAULT_BEAM_SIZES = [
-  'Pinspot',
-  'Head',
-  'Head & Shoulders',
-  'Bust',
-  'Half Body',
-  'Waist',
-  'Three-Quarter',
-  'Full Body',
-  'Full Stage'
+  { code: 'PIN', label: 'Pinspot' },
+  { code: 'HEAD', label: 'Head' },
+  { code: 'H&S', label: 'Head & Shoulders' },
+  { code: 'BUST', label: 'Bust' },
+  { code: 'HB', label: 'Half Body' },
+  { code: 'WST', label: 'Waist' },
+  { code: '3/4', label: 'Three-Quarter' },
+  { code: 'FB', label: 'Full Body' },
+  { code: 'STAGE', label: 'Full Stage' }
 ];
 
-export const DEFAULT_POS_PRESETS = [
-  'DSC',
-  'CS',
-  'USC',
-  'DSL',
-  'DSR',
-  'SL',
-  'SR',
-  'USL',
-  'USR',
-  'Podium',
-  'Apron'
+export const DEFAULT_STAGE_POSITIONS = [
+  { code: 'DSC', label: 'Downstage Center' },
+  { code: 'CS', label: 'Center Stage' },
+  { code: 'USC', label: 'Upstage Center' },
+  { code: 'DSL', label: 'Downstage Left' },
+  { code: 'DSR', label: 'Downstage Right' },
+  { code: 'SL', label: 'Stage Left' },
+  { code: 'SR', label: 'Stage Right' },
+  { code: 'USL', label: 'Upstage Left' },
+  { code: 'USR', label: 'Upstage Right' },
+  { code: 'POD', label: 'Podium' },
+  { code: 'APR', label: 'Apron / Forestage' }
 ];
+
+export const DEFAULT_POS_PRESETS = DEFAULT_STAGE_POSITIONS.map((p) => p.code);
 
 export const DEFAULT_GLOBAL_COLS = [
   { id: 'timecode', visible: true },
@@ -571,8 +573,9 @@ export function createDemoWorkspace() {
     targetDisplayMode: 'character',
     defaultTimeMode: 'tc',
     intensityFormat: 'off_full',
-    beamSizes: [...DEFAULT_BEAM_SIZES],
-    globalWidth: 184,
+    beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
+    stagePositions: DEFAULT_STAGE_POSITIONS.map((p) => ({ ...p })),
+    globalWidth: 192,
     globalCols: DEFAULT_GLOBAL_COLS.map((c) => ({ ...c })),
     spotCols: DEFAULT_SPOT_COLS.map((c) => ({ ...c })),
     spots: [ogSpot1, ogSpot2, ogSpot3, ogSpot4],
@@ -877,8 +880,9 @@ export function createDemoWorkspace() {
     targetDisplayMode: 'character',
     defaultTimeMode: 'rel',
     intensityFormat: 'off_full',
-    beamSizes: [...DEFAULT_BEAM_SIZES],
-    globalWidth: 184,
+    beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
+    stagePositions: DEFAULT_STAGE_POSITIONS.map((p) => ({ ...p })),
+    globalWidth: 192,
     globalCols: DEFAULT_GLOBAL_COLS.map((c) => ({ ...c })),
     spotCols: DEFAULT_SPOT_COLS.map((c) => ({ ...c })),
     spots: [hmSpot1, hmSpot2, hmSpot3],

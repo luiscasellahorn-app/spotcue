@@ -90,6 +90,7 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       defaultTimeMode: project.defaultTimeMode,
       intensityFormat: project.intensityFormat,
       beamSizes: [...(project.beamSizes || [])],
+      stagePositions: [...(project.stagePositions || [])],
       globalWidth: project.globalWidth,
       globalCols: project.globalCols || [],
       spotCols: project.spotCols || [],

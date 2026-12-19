@@ -43,6 +43,8 @@ export function SectionHeaderRuler({
   orderedCues,
   cueXById,
   selectedCueId,
+  playheadX = null,
+  playheadLabel = '',
   onSelectCue
 }) {
   return (
@@ -64,36 +66,67 @@ export function SectionHeaderRuler({
         ))}
       </div>
 
-      {/* Bottom row: Clickable Cue Markers */}
+      {/* Bottom row: Clickable Cue Markers anchored so Q# aligns directly with clip startX */}
       <div className="relative h-7 bg-zinc-950/80">
         {orderedCues.map((cue) => {
           const x = cueXById[cue.id] ?? 0;
           const isSelected = cue.id === selectedCueId;
           const isTC = (cue.timeMode || 'tc') === 'tc';
           return (
-            <button
-              key={cue.id}
-              type="button"
-              onClick={() => onSelectCue(cue.id)}
-              style={{ left: x }}
-              className={`absolute top-1 -translate-x-1/2 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-mono tabular-nums whitespace-nowrap transition-colors ${
-                isSelected
-                  ? 'bg-[#0A84FF] border-[#409CFF] text-white font-bold z-10'
-                  : 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:border-zinc-500'
-              }`}
-            >
-              {cue.flag === 'critical' && <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />}
-              {cue.flag === 'attention' && <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />}
-              <span className="font-bold">Q{cue.num}</span>
-              {cue.timecode && (
-                <span className={isSelected ? 'text-white/90' : isTC ? 'text-[#4ADE80]' : 'text-zinc-300'}>
-                  {cue.timecode}
+            <React.Fragment key={cue.id}>
+              <span
+                aria-hidden="true"
+                style={{ left: x }}
+                className="absolute bottom-0 w-px h-1.5 bg-zinc-600 pointer-events-none"
+              />
+              <button
+                type="button"
+                onClick={() => onSelectCue(cue.id)}
+                style={{ left: x }}
+                className={`absolute top-1 -translate-x-3 inline-flex items-center gap-1 pr-1.5 pl-0.5 py-0.5 rounded border text-[10px] font-mono tabular-nums whitespace-nowrap transition-colors ${
+                  isSelected
+                    ? 'bg-[#0A84FF]/25 border-[#409CFF] text-white z-10 shadow-sm'
+                    : 'bg-zinc-950/90 border-zinc-800/90 text-zinc-300 hover:border-zinc-500'
+                }`}
+              >
+                {cue.flag === 'critical' && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 -ml-1.5 mr-0.5 shrink-0" />
+                )}
+                {cue.flag === 'attention' && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 -ml-1.5 mr-0.5 shrink-0" />
+                )}
+                <span
+                  className={`px-1.5 py-[1px] rounded font-bold leading-none ${
+                    isSelected
+                      ? 'bg-[#0A84FF] text-white'
+                      : 'bg-zinc-800 border border-zinc-700 text-zinc-100'
+                  }`}
+                >
+                  Q{cue.num}
                 </span>
-              )}
-              {cue.isVisual && <Eye className="w-2.5 h-2.5 text-sky-300" />}
-            </button>
+                {cue.timecode && (
+                  <span
+                    className={`text-[9.5px] ${
+                      isSelected ? 'text-white/95' : isTC ? 'text-[#4ADE80]' : 'text-zinc-400'
+                    }`}
+                  >
+                    {cue.timecode}
+                  </span>
+                )}
+                {cue.isVisual && <Eye className="w-2.5 h-2.5 text-sky-300 shrink-0" />}
+              </button>
+            </React.Fragment>
           );
         })}
+
+        {playheadX !== null && (
+          <div
+            style={{ left: playheadX }}
+            className="absolute top-0.5 -translate-x-1/2 z-30 pointer-events-none px-1.5 py-0.5 rounded bg-cyan-400 text-zinc-950 font-mono text-[9.5px] font-black shadow-md whitespace-nowrap"
+          >
+            {playheadLabel || 'TC'}
+          </div>
+        )}
       </div>
     </div>
   );

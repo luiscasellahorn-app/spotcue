@@ -104,17 +104,17 @@ export default function CommandCombobox({
           compact ? 'h-[26px] px-1 text-[10.5px]' : 'px-2 py-1 text-xs'
         } ${
           disabled
-            ? 'bg-zinc-950/60 border-zinc-800/70 opacity-75 cursor-default'
+            ? 'bg-zinc-950/55 border-transparent opacity-75 cursor-default'
             : open
               ? 'bg-zinc-900 border-[#0A84FF]'
-              : 'bg-zinc-950 border-zinc-800 hover:border-zinc-600'
+              : 'bg-zinc-950/85 border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
         }`}
       >
-        <span className="flex items-center gap-1 min-w-0 truncate">
+        <span className="flex items-center gap-0.5 min-w-0 truncate">
           {currentMeta ? (
             <>
               <CommandIcon cmd={value} className={`w-3.5 h-3.5 shrink-0 ${currentMeta.textClass}`} />
-              <span className={`font-bold uppercase tracking-wide text-[9.5px] truncate ${currentMeta.textClass}`}>
+              <span className={`font-bold uppercase tracking-normal text-[9.5px] truncate ${currentMeta.textClass}`}>
                 {currentLabel}
               </span>
             </>
