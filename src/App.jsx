@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import {
   createDemoWorkspace,
   createFollowspotTemplate,
@@ -11,8 +11,10 @@ import {
   loadWorkspace,
   saveWorkspace,
   generateId,
-  importSpotcueProject
+  importSpotcueProject,
+  hydrateWorkspaceFromIndexedDB
 } from './utils/storage.js';
+import { sanitizeProjectForSpotcueExport } from './utils/privacy.js';
 import {
   extractContent,
   computeIsDirty,
@@ -55,6 +57,7 @@ import AccountView from './components/views/AccountView.jsx';
 import SaveVersionModal from './components/modals/SaveVersionModal.jsx';
 import ExportSealModal from './components/modals/ExportSealModal.jsx';
 import NewProjectModal from './components/modals/NewProjectModal.jsx';
+import ImportAssistantModal from './components/modals/ImportAssistantModal.jsx';
 
 const MAX_UNDO_STEPS = 30;
 
@@ -69,7 +72,7 @@ function isTypingElement(target) {
   );
 }
 
-function SpotCueShell({ workspace, setWorkspace }) {
+function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
   const { t } = useLang();
 
   const [activeView, setActiveView] = useState(() =>
@@ -88,6 +91,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
   const [previewVersionId, setPreviewVersionId] = useState(null);
   const [saveModalOpen, setSaveModalOpen] = useState(false);
   const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
+  const [importModalOpen, setImportModalOpen] = useState(false);
   const [sealModalState, setSealModalState] = useState({
     open: false,
     exportLabel: '',
@@ -161,13 +165,14 @@ function SpotCueShell({ workspace, setWorkspace }) {
   // Persist helper
   const commitWorkspace = useCallback(
     (updaterFn) => {
+      onMarkUserEdited?.();
       setWorkspace((prev) => {
         const next = typeof updaterFn === 'function' ? updaterFn(prev) : updaterFn;
         saveWorkspace(next);
         return next;
       });
     },
-    [setWorkspace]
+    [setWorkspace, onMarkUserEdited]
   );
 
   // Mutates active project with optional Undo recording
@@ -313,6 +318,10 @@ function SpotCueShell({ workspace, setWorkspace }) {
         }
         if (newProjectModalOpen) {
           setNewProjectModalOpen(false);
+          return;
+        }
+        if (importModalOpen) {
+          setImportModalOpen(false);
           return;
         }
         if (sealModalState.open) {
@@ -577,6 +586,247 @@ function SpotCueShell({ workspace, setWorkspace }) {
     },
     [commitWorkspace]
   );
+
+  const handleCreateFolder = (folderPath) => {
+    const clean = String(folderPath || '').trim();
+    if (!clean) return;
+    commitWorkspace((prev) => {
+      const existing = Array.isArray(prev.folders) ? prev.folders : [];
+      if (existing.includes(clean)) return prev;
+      return { ...prev, folders: [...existing, clean] };
+    });
+  };
+
+  const handleRenameFolder = (oldPath, newPath) => {
+    if (!oldPath || !newPath || oldPath === newPath) return;
+    commitWorkspace((prev) => {
+      const remap = (val) => {
+        if (val === oldPath) return newPath;
+        if (val && val.startsWith(`${oldPath}/`)) {
+          return `${newPath}${val.slice(oldPath.length)}`;
+        }
+        return val;
+      };
+      const nextFolders = Array.from(
+        new Set((prev.folders || []).map(remap))
+      );
+      const nextProjects = (prev.projects || []).map((p) => ({
+        ...p,
+        folder: remap(p.folder)
+      }));
+      return { ...prev, folders: nextFolders, projects: nextProjects };
+    });
+  };
+
+  const handleDeleteFolder = (folderPath) => {
+    if (!folderPath) return;
+    commitWorkspace((prev) => {
+      const isMatch = (val) =>
+        val === folderPath || (val && val.startsWith(`${folderPath}/`));
+      const nextFolders = (prev.folders || []).filter((f) => !isMatch(f));
+      const nextProjects = (prev.projects || []).map((p) =>
+        isMatch(p.folder) ? { ...p, folder: '' } : p
+      );
+      return { ...prev, folders: nextFolders, projects: nextProjects };
+    });
+  };
+
+  const handleUpdateProjectMeta = (projectId, patch) => {
+    const onlyPinned =
+      Object.keys(patch).length === 1 && Object.prototype.hasOwnProperty.call(patch, 'pinned');
+    commitWorkspace((prev) => {
+      let nextFolders = Array.isArray(prev.folders) ? prev.folders : [];
+      if (patch.folder && !nextFolders.includes(patch.folder)) {
+        nextFolders = [...nextFolders, patch.folder];
+      }
+      return {
+        ...prev,
+        folders: nextFolders,
+        projects: (prev.projects || []).map((p) =>
+          p.id === projectId
+            ? {
+                ...p,
+                ...patch,
+                updatedAt: onlyPinned ? p.updatedAt : new Date().toISOString()
+              }
+            : p
+        )
+      };
+    });
+  };
+
+  const handleDuplicateProject = (projectId) => {
+    const source = (workspace.projects || []).find((p) => p.id === projectId);
+    if (!source) return;
+    const now = new Date().toISOString();
+    const cloned = deepClone(source);
+    const spotIdMap = new Map();
+    const newSpots = (cloned.spots || []).map((s) => {
+      const nextId = generateId();
+      spotIdMap.set(s.id, nextId);
+      return { ...s, id: nextId };
+    });
+    const secIdMap = new Map();
+    const newSections = (cloned.sections || []).map((sec) => {
+      const nextId = generateId();
+      secIdMap.set(sec.id, nextId);
+      return { ...sec, id: nextId };
+    });
+    const newCues = (cloned.cues || []).map((cue) => {
+      const remappedSpots = {};
+      Object.entries(cue.spots || {}).forEach(([oldSpotId, val]) => {
+        const mappedId = spotIdMap.get(oldSpotId);
+        if (mappedId) remappedSpots[mappedId] = val;
+      });
+      return {
+        ...cue,
+        id: generateId(),
+        sectionId: secIdMap.get(cue.sectionId) || newSections[0]?.id || cue.sectionId,
+        spots: remappedSpots
+      };
+    });
+    const baseCopy = {
+      ...cloned,
+      id: generateId(),
+      title: `${cloned.title} (Copy)`,
+      pinned: false,
+      spots: newSpots,
+      sections: newSections,
+      cues: newCues,
+      versions: [],
+      currentVersion: 'v1.0',
+      currentVersionId: null,
+      updatedAt: now
+    };
+    const savedCopy = applySaveVersion(baseCopy, {
+      mode: 'minor',
+      tag: 'Duplicated Template',
+      notes: `Duplicated from ${source.title}.`
+    });
+    commitWorkspace((prev) => ({
+      ...prev,
+      projects: [savedCopy, ...prev.projects]
+    }));
+  };
+
+  const handleExportProjectSpotcue = (projectId) => {
+    const proj = (workspace.projects || []).find((p) => p.id === projectId);
+    if (!proj) return;
+    const payload = sanitizeProjectForSpotcueExport(proj, workspace.operators);
+    const slug = (proj.title || 'spotcue')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '');
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json'
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slug || 'spotcue'}_${proj.currentVersion || 'v1.0'}.spotcue`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleApplyAiImport = ({ parsed, mergeMode }) => {
+    if (!parsed || !parsed.ok) return;
+    if (parsed.isFullSpotcue && parsed.rawText) {
+      handleImportSpotcue(parsed.rawText);
+      setPreviewVersionId(null);
+      setActiveView('cuesheet');
+      return;
+    }
+
+    if (mergeMode === 'new' || !realActiveProject) {
+      const placeholderSpots = parsed.generatedSpots || [];
+      const createdSpots = Array.from(
+        { length: Math.max(1, placeholderSpots.length || 4) },
+        (_, i) => createFollowspotTemplate(i, '')
+      );
+      const spotMap = new Map();
+      placeholderSpots.forEach((ps, idx) => {
+        if (createdSpots[idx]) spotMap.set(ps.id, createdSpots[idx].id);
+      });
+      const remappedCues = (parsed.cues || []).map((c) => {
+        const nextSpots = {};
+        Object.entries(c.spots || {}).forEach(([oldId, val]) => {
+          const mappedId = spotMap.get(oldId) || oldId;
+          nextSpots[mappedId] = val;
+        });
+        return { ...c, spots: nextSpots };
+      });
+      const now = new Date().toISOString();
+      const baseProj = {
+        id: generateId(),
+        folder: 'Season 2026',
+        tags: ['Imported'],
+        pinned: false,
+        title: parsed.title || 'Imported Show',
+        venue: parsed.venue || workspace.appPreferences?.defaultVenue || '',
+        logoText: (parsed.title || 'IM').slice(0, 2).toUpperCase(),
+        logoColor: '#0A84FF',
+        logoImage: '',
+        creativeTeam: [],
+        intercomInfo: '',
+        houseNotes: '',
+        spotDensity: 'compact',
+        activeCast: 'Cast A',
+        castGroups: ['Cast A', 'Cast B'],
+        targetDisplayMode: 'character',
+        defaultTimeMode: 'tc',
+        intensityFormat: 'off_full',
+        beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
+        stagePositions: DEFAULT_STAGE_POSITIONS.map((p) => ({ ...p })),
+        globalWidth: 192,
+        globalCols: DEFAULT_GLOBAL_COLS.map((c) => ({ ...c })),
+        spotCols: DEFAULT_SPOT_COLS.map((c) => ({ ...c })),
+        spots: createdSpots,
+        characters: parsed.characters || [],
+        sections: parsed.sections || [],
+        cues: remappedCues,
+        versions: [],
+        currentVersion: 'v1.0',
+        currentVersionId: null,
+        updatedAt: now
+      };
+      const savedProj = applySaveVersion(baseProj, {
+        mode: 'minor',
+        tag: 'AI Import',
+        notes: `Imported ${remappedCues.length} cues.`
+      });
+      commitWorkspace((prev) => ({
+        ...prev,
+        projects: [savedProj, ...prev.projects],
+        activeProjectId: savedProj.id
+      }));
+      setPreviewVersionId(null);
+      setSelectedCueId(remappedCues[0]?.id || null);
+      setSelectedCueIds(remappedCues[0]?.id ? [remappedCues[0].id] : []);
+      setActiveView('cuesheet');
+      return;
+    }
+
+    updateActiveProject((proj) => {
+      const mergedChars = [...(proj.characters || []), ...(parsed.characters || [])];
+      if (mergeMode === 'replace') {
+        return {
+          ...proj,
+          sections: parsed.sections,
+          cues: parsed.cues,
+          characters: mergedChars
+        };
+      }
+      return {
+        ...proj,
+        sections: [...(proj.sections || []), ...parsed.sections],
+        cues: [...(proj.cues || []), ...parsed.cues],
+        characters: mergedChars
+      };
+    });
+    setActiveView('cuesheet');
+  };
 
   // PWA OS File Handler for .spotcue files (when installed as standalone desktop/iPad app)
   useEffect(() => {
@@ -1052,6 +1302,8 @@ function SpotCueShell({ workspace, setWorkspace }) {
       callsign: '',
       preferredBooth: '',
       role: 'Principal',
+      phone: '',
+      email: '',
       birthday: '',
       teamSport: '',
       drink: '',
@@ -1104,12 +1356,20 @@ function SpotCueShell({ workspace, setWorkspace }) {
       return (
         <ProjectsLibraryView
           projects={workspace.projects}
+          folders={workspace.folders || []}
           activeProjectId={workspace.activeProjectId}
           onOpenProject={handleOpenProject}
           onOpenNewModal={() => setNewProjectModalOpen(true)}
           onDeleteProject={handleDeleteProject}
           onImportSpotcue={handleImportSpotcue}
+          onOpenImportAiModal={() => setImportModalOpen(true)}
           onBackToActive={() => setActiveView('cuesheet')}
+          onCreateFolder={handleCreateFolder}
+          onRenameFolder={handleRenameFolder}
+          onDeleteFolder={handleDeleteFolder}
+          onUpdateProjectMeta={handleUpdateProjectMeta}
+          onDuplicateProject={handleDuplicateProject}
+          onExportProjectSpotcue={handleExportProjectSpotcue}
         />
       );
     }
@@ -1293,6 +1553,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
           isReadOnly={isReadOnly}
           onUpdateProject={updateActiveProject}
           onRequestSeal={requestSealAndExport}
+          onOpenImportModal={() => setImportModalOpen(true)}
         />
       );
     }
@@ -1418,14 +1679,38 @@ function SpotCueShell({ workspace, setWorkspace }) {
         onClose={() => setNewProjectModalOpen(false)}
         onCreate={handleCreateProject}
       />
+
+      <ImportAssistantModal
+        isOpen={importModalOpen}
+        onClose={() => setImportModalOpen(false)}
+        activeProject={realActiveProject}
+        onApplyImport={handleApplyAiImport}
+      />
     </div>
   );
 }
 
 export default function App() {
   const [workspace, setWorkspace] = useState(() => loadWorkspace(createDemoWorkspace));
+  const hydratedRef = useRef(false);
+  const userEditedRef = useRef(false);
+
+  useEffect(() => {
+    if (hydratedRef.current) return;
+    hydratedRef.current = true;
+    hydrateWorkspaceFromIndexedDB(workspace).then((idbWs) => {
+      if (idbWs && !userEditedRef.current) {
+        setWorkspace(idbWs);
+      }
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const handleMarkUserEdited = useCallback(() => {
+    userEditedRef.current = true;
+  }, []);
 
   const handleChangeLang = useCallback((nextLang) => {
+    userEditedRef.current = true;
     setWorkspace((prev) => {
       const next = {
         ...prev,
@@ -1444,7 +1729,11 @@ export default function App() {
       lang={workspace.appPreferences?.lang || 'en'}
       onChangeLang={handleChangeLang}
     >
-      <SpotCueShell workspace={workspace} setWorkspace={setWorkspace} />
+      <SpotCueShell
+        workspace={workspace}
+        setWorkspace={setWorkspace}
+        onMarkUserEdited={handleMarkUserEdited}
+      />
     </LangProvider>
   );
 }

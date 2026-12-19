@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Printer, FileSpreadsheet, FileJson, ShieldCheck } from 'lucide-react';
+import { Printer, FileSpreadsheet, FileJson, ShieldCheck, Sparkles, Lock } from 'lucide-react';
 import { useLang, translateWithDict, translateBeamSize } from '../../i18n/LangContext.jsx';
 import {
   formatFrameLabel,
@@ -50,17 +50,38 @@ export default function PrintExportView({
   designerName = '',
   isReadOnly = false,
   onUpdateProject,
-  onRequestSeal
+  onRequestSeal,
+  onOpenImportModal
 }) {
   const { lang, t } = useLang();
 
   const [docType, setDocType] = useState('master'); // 'master' | 'individual'
   const [selectedSpotId, setSelectedSpotId] = useState(() => project?.spots?.[0]?.id || '');
+  const [selectedMasterSpotIds, setSelectedMasterSpotIds] = useState(() =>
+    (project?.spots || []).map((s) => s.id)
+  );
   const [individualMode, setIndividualMode] = useState('compact'); // 'compact' | 'aligned'
   const [paperSize, setPaperSize] = useState('a4'); // 'a4' | 'letter'
   const [orientation, setOrientation] = useState('landscape'); // 'landscape' | 'portrait'
   const [fontScale, setFontScale] = useState('normal'); // 'compact' | 'normal' | 'large'
   const [exportLang, setExportLang] = useState(lang);
+
+  // Print Pro options
+  const [includeCoverPage, setIncludeCoverPage] = useState(false);
+  const [includeTechSheet, setIncludeTechSheet] = useState(false);
+  const [breakPerSection, setBreakPerSection] = useState(false);
+  const [includeInternalContacts, setIncludeInternalContacts] = useState(false);
+  const [visiblePrintCols, setVisiblePrintCols] = useState({
+    time: true,
+    lx: true,
+    trigger: true,
+    notes: true,
+    pos: true,
+    int: true,
+    size: true,
+    color: true,
+    fsNote: true
+  });
 
   useEffect(() => {
     if (
@@ -70,6 +91,14 @@ export default function PrintExportView({
       setSelectedSpotId(project.spots[0].id);
     }
   }, [project?.spots, selectedSpotId]);
+
+  useEffect(() => {
+    const validIds = new Set((project?.spots || []).map((s) => s.id));
+    setSelectedMasterSpotIds((prev) => {
+      const kept = prev.filter((id) => validIds.has(id));
+      return kept.length > 0 ? kept : Array.from(validIds);
+    });
+  }, [project?.spots]);
 
   // Dynamic @page size/orientation injection for window.print()
   useEffect(() => {
@@ -96,6 +125,40 @@ export default function PrintExportView({
         s.id === spotId ? { ...s, operatorId: nextOpId } : s
       )
     }));
+  };
+
+  const handleToggleSectionPageBreak = (sectionId) => {
+    if (isReadOnly) return;
+    onUpdateProject((proj) => ({
+      ...proj,
+      sections: (proj.sections || []).map((sec) =>
+        sec.id === sectionId ? { ...sec, pageBreakBefore: !sec.pageBreakBefore } : sec
+      )
+    }));
+  };
+
+  const handleToggleCuePageBreak = (cueId) => {
+    if (isReadOnly) return;
+    onUpdateProject((proj) => ({
+      ...proj,
+      cues: (proj.cues || []).map((c) =>
+        c.id === cueId ? { ...c, pageBreakBefore: !c.pageBreakBefore } : c
+      )
+    }));
+  };
+
+  const toggleMasterSpot = (spotId) => {
+    setSelectedMasterSpotIds((prev) => {
+      if (prev.includes(spotId)) {
+        if (prev.length <= 1) return prev;
+        return prev.filter((id) => id !== spotId);
+      }
+      return [...prev, spotId];
+    });
+  };
+
+  const togglePrintCol = (colKey) => {
+    setVisiblePrintCols((prev) => ({ ...prev, [colKey]: !prev[colKey] }));
   };
 
   const slugTitle = (project.title || 'spotcue')
@@ -244,6 +307,16 @@ export default function PrintExportView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {onOpenImportModal && (
+                <button
+                  type="button"
+                  onClick={onOpenImportModal}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-violet-950/60 hover:bg-violet-900/70 border border-violet-500/40 text-xs font-semibold text-violet-200"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+                  <span>{t('projects.importAiBtn')}</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={handleExportCsv}
@@ -400,6 +473,131 @@ export default function PrintExportView({
             </div>
           </div>
 
+          {/* Print Pro Options: Cover, Tech Sheet, Breaks, Contacts, Spots & Columns */}
+          <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-3.5 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIncludeCoverPage((v) => !v)}
+                className={`px-2.5 py-1 rounded-md border font-semibold transition-colors ${
+                  includeCoverPage
+                    ? 'bg-[#0A84FF]/20 border-[#0A84FF] text-[#60A5FA]'
+                    : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {includeCoverPage ? '✓ ' : '+ '}
+                {t('print.includeCoverPage')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIncludeTechSheet((v) => !v)}
+                className={`px-2.5 py-1 rounded-md border font-semibold transition-colors ${
+                  includeTechSheet
+                    ? 'bg-[#0A84FF]/20 border-[#0A84FF] text-[#60A5FA]'
+                    : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {includeTechSheet ? '✓ ' : '+ '}
+                {t('print.includeTechSheet')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setBreakPerSection((v) => !v)}
+                className={`px-2.5 py-1 rounded-md border font-semibold transition-colors ${
+                  breakPerSection
+                    ? 'bg-[#0A84FF]/20 border-[#0A84FF] text-[#60A5FA]'
+                    : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {breakPerSection ? '✓ ' : ''}
+                {t('print.breakPerSection')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIncludeInternalContacts((v) => !v)}
+                title={t('print.internalContactsHint')}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border font-semibold transition-colors ${
+                  includeInternalContacts
+                    ? 'bg-amber-500/15 border-amber-500/50 text-amber-300'
+                    : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                <Lock className="w-3 h-3" />
+                <span>{t('print.includeInternalContacts')}</span>
+              </button>
+            </div>
+
+            {docType === 'master' && (project.spots || []).length > 0 && (
+              <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-zinc-800/80">
+                <span className="text-[10px] font-bold uppercase text-zinc-400 mr-1">
+                  {t('print.spotsToPrint')}:
+                </span>
+                {(project.spots || []).map((spot) => {
+                  const active = selectedMasterSpotIds.includes(spot.id);
+                  return (
+                    <button
+                      key={spot.id}
+                      type="button"
+                      onClick={() => toggleMasterSpot(spot.id)}
+                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[11px] font-semibold transition-colors ${
+                        active
+                          ? 'bg-zinc-800 border-zinc-600 text-zinc-100'
+                          : 'bg-zinc-950 border-zinc-800/80 text-zinc-500 hover:text-zinc-300'
+                      }`}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full"
+                        style={{ backgroundColor: spot.accent || spot.color }}
+                      />
+                      <span>{spot.name}</span>
+                    </button>
+                  );
+                })}
+                {orientation === 'portrait' && selectedMasterSpotIds.length > 2 && (
+                  <span className="text-[11px] text-amber-400 ml-1">
+                    {t('print.portraitTwoSpotTip')}
+                  </span>
+                )}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-zinc-800/80">
+              <span className="text-[10px] font-bold uppercase text-zinc-400 mr-1">
+                {t('print.columnsToInclude')}:
+              </span>
+              {[
+                ['time', t('print.colTime')],
+                ['lx', t('print.colLx')],
+                ['trigger', t('print.colTrigger')],
+                ['notes', t('print.colNotes')],
+                ['pos', t('print.colPos')],
+                ['int', t('print.colInt')],
+                ['size', t('print.colSize')],
+                ['color', t('print.colColor')],
+                ['fsNote', t('print.colFsNote')]
+              ].map(([key, label]) => {
+                const active = visiblePrintCols[key];
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => togglePrintCol(key)}
+                    className={`px-2 py-0.5 rounded border text-[11px] font-medium transition-colors ${
+                      active
+                        ? 'bg-zinc-800 border-zinc-600 text-zinc-100'
+                        : 'bg-zinc-950 border-zinc-800 text-zinc-500 line-through'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Quick Daily Operator Assignment Bar */}
           <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-3.5 space-y-2">
             <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
@@ -445,12 +643,21 @@ export default function PrintExportView({
           trackingByCue={trackingByCue}
           docType={docType}
           selectedSpotId={selectedSpotId}
+          selectedMasterSpotIds={selectedMasterSpotIds}
           individualMode={individualMode}
           paperSize={paperSize}
           orientation={orientation}
           fontScale={fontScale}
           exportLang={exportLang}
           designerName={designerName}
+          includeCoverPage={includeCoverPage}
+          includeTechSheet={includeTechSheet}
+          breakPerSection={breakPerSection}
+          includeInternalContacts={includeInternalContacts}
+          visiblePrintCols={visiblePrintCols}
+          onToggleSectionPageBreak={handleToggleSectionPageBreak}
+          onToggleCuePageBreak={handleToggleCuePageBreak}
+          isReadOnly={isReadOnly}
         />
       </div>
     </div>

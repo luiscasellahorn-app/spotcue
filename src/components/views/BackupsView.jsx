@@ -1,7 +1,12 @@
 import React, { useState, useRef } from 'react';
-import { HardDriveDownload, Download, Upload, RotateCcw } from 'lucide-react';
+import { HardDriveDownload, Download, Upload, RotateCcw, Database } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
-import { exportBackup, importBackup } from '../../utils/storage.js';
+import {
+  exportBackup,
+  importBackup,
+  estimateSizeKB,
+  isIndexedDBAvailable
+} from '../../utils/storage.js';
 
 export default function BackupsView({
   workspace,
@@ -68,10 +73,21 @@ export default function BackupsView({
 
         {/* Workspace Summary */}
         <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-            {t('settings.workspaceStats')}
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+              {t('settings.workspaceStats')}
+            </div>
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-zinc-950 border border-zinc-800 text-[10px] font-medium text-emerald-300">
+              <Database className="w-3 h-3 text-emerald-400" />
+              <span>
+                {t('settings.storageEngineLabel')}:{' '}
+                {isIndexedDBAvailable()
+                  ? t('settings.storageEngineIndexedDB')
+                  : t('settings.storageEngineLocal')}
+              </span>
+            </div>
           </div>
-          <div className="grid grid-cols-3 gap-3 text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
             <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-3">
               <div className="text-xl font-mono font-black text-zinc-100">
                 {workspace.projects.length}
@@ -83,6 +99,12 @@ export default function BackupsView({
                 {workspace.operators.length}
               </div>
               <div className="text-[11px] text-zinc-400">{t('settings.totalOperators')}</div>
+            </div>
+            <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-3">
+              <div className="text-xl font-mono font-black text-sky-400">
+                ~{estimateSizeKB(workspace)} KB
+              </div>
+              <div className="text-[11px] text-zinc-400">{t('settings.workspaceSize')}</div>
             </div>
             <div className="rounded-lg bg-zinc-950 border border-zinc-800 p-3">
               <div className="text-xl font-mono font-black text-emerald-400">

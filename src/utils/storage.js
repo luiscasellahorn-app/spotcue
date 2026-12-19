@@ -91,7 +91,11 @@ function migrateSingleProjectState(p, upgradeCols = false) {
         ...s,
         defaultIntensity: s.defaultIntensity !== undefined ? s.defaultIntensity : '100',
         defaultSize: s.defaultSize !== undefined ? s.defaultSize : 'Half Body',
-        defaultColor: s.defaultColor !== undefined ? s.defaultColor : 'Open'
+        defaultColor: s.defaultColor !== undefined ? s.defaultColor : 'Open',
+        throwDistance: s.throwDistance !== undefined ? s.throwDistance : '',
+        beamAngle: s.beamAngle !== undefined ? s.beamAngle : '',
+        trimHeight: s.trimHeight !== undefined ? s.trimHeight : '',
+        intercomChannel: s.intercomChannel !== undefined ? s.intercomChannel : ''
       }))
     : p.spots;
 
@@ -110,13 +114,18 @@ function migrateSingleProjectState(p, upgradeCols = false) {
     beamSizes: nextBeamSizes,
     stagePositions: nextStagePositions,
     spots: nextSpots,
-    spotCols: nextSpotCols
+    spotCols: nextSpotCols,
+    tags: Array.isArray(p.tags) ? p.tags : [],
+    pinned: Boolean(p.pinned),
+    creativeTeam: Array.isArray(p.creativeTeam) ? p.creativeTeam : [],
+    intercomInfo: typeof p.intercomInfo === 'string' ? p.intercomInfo : '',
+    houseNotes: typeof p.houseNotes === 'string' ? p.houseNotes : ''
   };
 }
 
 function migrateWorkspaceLayout(ws) {
   if (!ws || !Array.isArray(ws.projects)) return ws;
-  if (ws.layoutRev === 4) return ws;
+  if (ws.layoutRev === 5) return ws;
 
   const projects = ws.projects.map((p) => {
     const upgraded = migrateSingleProjectState(p, true);
@@ -130,15 +139,100 @@ function migrateWorkspaceLayout(ws) {
     return { ...upgraded, versions };
   });
 
+  const existingFolders = Array.isArray(ws.folders) ? ws.folders : [];
+  const projectFolders = projects
+    .map((p) => String(p.folder || '').trim())
+    .filter(Boolean);
+  const folders = Array.from(new Set([...existingFolders, ...projectFolders]));
+
   return {
     ...ws,
-    layoutRev: 4,
+    layoutRev: 5,
+    folders,
     appPreferences: {
       ...ws.appPreferences,
       sidebarCollapsed: true
     },
     projects
   };
+}
+
+const IDB_NAME = 'spotcue_db_v1';
+const IDB_STORE = 'workspace';
+const IDB_KEY = 'primary';
+
+export function isIndexedDBAvailable() {
+  return typeof window !== 'undefined' && Boolean(window.indexedDB);
+}
+
+export function estimateSizeKB(obj) {
+  try {
+    const str = JSON.stringify(obj || {});
+    const bytes = typeof Blob !== 'undefined' ? new Blob([str]).size : str.length;
+    return Math.max(1, Math.round(bytes / 1024));
+  } catch {
+    return 1;
+  }
+}
+
+function openSpotcueDB() {
+  return new Promise((resolve, reject) => {
+    if (!isIndexedDBAvailable()) {
+      reject(new Error('IndexedDB unavailable'));
+      return;
+    }
+    const req = window.indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(IDB_STORE)) {
+        db.createObjectStore(IDB_STORE);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('IndexedDB open error'));
+  });
+}
+
+async function readIndexedDBWorkspace() {
+  const db = await openSpotcueDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readonly');
+    const store = tx.objectStore(IDB_STORE);
+    const req = store.get(IDB_KEY);
+    req.onsuccess = () => resolve(req.result || null);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function writeIndexedDBWorkspace(workspace) {
+  const db = await openSpotcueDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(IDB_STORE, 'readwrite');
+    const store = tx.objectStore(IDB_STORE);
+    const req = store.put(workspace, IDB_KEY);
+    req.onsuccess = () => resolve(true);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+export async function hydrateWorkspaceFromIndexedDB(currentWorkspace) {
+  if (!isIndexedDBAvailable()) return null;
+  try {
+    const stored = await readIndexedDBWorkspace();
+    if (stored && isValidWorkspaceShape(stored)) {
+      const migrated = migrateWorkspaceLayout(stored);
+      if (migrated !== stored) {
+        await writeIndexedDBWorkspace(migrated);
+      }
+      return migrated;
+    }
+    if (currentWorkspace && isValidWorkspaceShape(currentWorkspace)) {
+      await writeIndexedDBWorkspace(currentWorkspace);
+    }
+  } catch (err) {
+    console.warn('SpotCue IndexedDB hydration skipped:', err);
+  }
+  return null;
 }
 
 export function loadWorkspace(createFallbackFn) {
@@ -157,18 +251,27 @@ export function loadWorkspace(createFallbackFn) {
   } catch (err) {
     console.warn('SpotCue storage read fallback triggered:', err);
   }
-  const initial = { ...createFallbackFn(), layoutRev: 4 };
+  const initial = migrateWorkspaceLayout({ ...createFallbackFn(), layoutRev: 0 });
   saveWorkspace(initial);
   return initial;
 }
 
 export function saveWorkspace(workspace) {
+  if (isIndexedDBAvailable()) {
+    writeIndexedDBWorkspace(workspace).catch((err) => {
+      console.warn('SpotCue IndexedDB write failed:', err);
+    });
+  }
   try {
     window.localStorage.setItem(SPOTCUE_STORAGE_KEY, JSON.stringify(workspace));
     return true;
   } catch (err) {
-    console.error('SpotCue storage write failed:', err);
-    return false;
+    // QuotaExceededError on localStorage is safe when IndexedDB is active
+    if (!isIndexedDBAvailable()) {
+      console.error('SpotCue storage write failed:', err);
+      return false;
+    }
+    return true;
   }
 }
 

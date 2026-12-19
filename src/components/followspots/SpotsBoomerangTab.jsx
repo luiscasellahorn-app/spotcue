@@ -511,6 +511,61 @@ export default function SpotsBoomerangTab({
                 />
               </div>
 
+              <div className="sm:col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    {t('followspots.throwDistance')}
+                  </label>
+                  <input
+                    type="text"
+                    disabled={isReadOnly}
+                    value={selectedSpot.throwDistance || ''}
+                    onChange={(e) => updateSpot(selectedSpot.id, { throwDistance: e.target.value })}
+                    placeholder="e.g. 32 m"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    {t('followspots.trimHeight')}
+                  </label>
+                  <input
+                    type="text"
+                    disabled={isReadOnly}
+                    value={selectedSpot.trimHeight || ''}
+                    onChange={(e) => updateSpot(selectedSpot.id, { trimHeight: e.target.value })}
+                    placeholder="e.g. 12.5 m"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    {t('followspots.beamAngle')}
+                  </label>
+                  <input
+                    type="text"
+                    disabled={isReadOnly}
+                    value={selectedSpot.beamAngle || ''}
+                    onChange={(e) => updateSpot(selectedSpot.id, { beamAngle: e.target.value })}
+                    placeholder="e.g. 24°"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    {t('followspots.intercomChannel')}
+                  </label>
+                  <input
+                    type="text"
+                    disabled={isReadOnly}
+                    value={selectedSpot.intercomChannel || ''}
+                    onChange={(e) => updateSpot(selectedSpot.id, { intercomChannel: e.target.value })}
+                    placeholder="e.g. Ch A"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                  />
+                </div>
+              </div>
+
               <div className="space-y-1">
                 <label className="block text-[11px] font-semibold text-zinc-400">
                   {t('followspots.assignedOperator')}

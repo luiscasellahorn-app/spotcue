@@ -239,6 +239,33 @@ export default function OperatorsCrewTab({
                 </span>
               </div>
 
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pb-2 border-b border-zinc-800/80">
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    📞 {t('followspots.phoneLabel')}
+                  </label>
+                  <input
+                    type="tel"
+                    value={selected.phone || ''}
+                    onChange={(e) => onUpdateOperator(selected.id, { phone: e.target.value })}
+                    placeholder="+44 7700 900000"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 font-mono text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    ✉️ {t('followspots.emailLabel')}
+                  </label>
+                  <input
+                    type="email"
+                    value={selected.email || ''}
+                    onChange={(e) => onUpdateOperator(selected.id, { email: e.target.value })}
+                    placeholder="operator@crew.example"
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-amber-400"
+                  />
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <div className="space-y-1">
                   <label className="block text-[11px] font-semibold text-zinc-400">

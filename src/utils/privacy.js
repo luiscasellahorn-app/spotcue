@@ -5,7 +5,9 @@ export const PRIVATE_OPERATOR_FIELDS = Object.freeze([
   'birthday',
   'teamSport',
   'drink',
-  'vibesNotes'
+  'vibesNotes',
+  'phone',
+  'email'
 ]);
 
 /**
@@ -20,6 +22,34 @@ export function sanitizeOperatorForPublic(operator) {
     preferredBooth: String(operator.preferredBooth || ''),
     role: String(operator.role || 'Principal')
   };
+}
+
+/**
+ * Explicit opt-in sanitizer for internal-only Print Cover / Tech Sheet.
+ * Never exposes birthday, teamSport, drink, or vibesNotes under any circumstance.
+ */
+export function sanitizeOperatorForInternalPrint(operator, includeContacts = false) {
+  const pub = sanitizeOperatorForPublic(operator);
+  if (!pub) return null;
+  return {
+    ...pub,
+    phone: includeContacts ? String(operator.phone || '') : '',
+    email: includeContacts ? String(operator.email || '') : ''
+  };
+}
+
+/**
+ * Creative team sanitizer: strips private phone/email unless internal print opt-in is enabled.
+ */
+export function sanitizeCreativeTeamForExport(team = [], includeContacts = false) {
+  if (!Array.isArray(team)) return [];
+  return team.map((member) => ({
+    id: String(member?.id || ''),
+    role: String(member?.role || ''),
+    name: String(member?.name || ''),
+    phone: includeContacts ? String(member?.phone || '') : '',
+    email: includeContacts ? String(member?.email || '') : ''
+  }));
 }
 
 /**
@@ -41,7 +71,8 @@ export function formatPublicOperatorLabel(operator, unassignedLabel = 'Unassigne
 }
 
 /**
- * Sanitizes an entire project for .spotcue file export, stripping all operator private fields.
+ * Sanitizes an entire project for .spotcue file export, stripping all operator private fields
+ * and creative team private contact details.
  */
 export function sanitizeProjectForSpotcueExport(project, operators = []) {
   const opById = new Map((operators || []).map((op) => [op.id, op]));
@@ -55,6 +86,10 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       accent: spot.accent,
       fixtureModel: spot.fixtureModel || '',
       lensSetup: spot.lensSetup || '',
+      throwDistance: spot.throwDistance || '',
+      beamAngle: spot.beamAngle || '',
+      trimHeight: spot.trimHeight || '',
+      intercomChannel: spot.intercomChannel || '',
       boothNotes: spot.boothNotes || '',
       defaultIntensity: spot.defaultIntensity ?? '100',
       defaultSize: spot.defaultSize ?? 'Half Body',
@@ -78,11 +113,15 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
     project: {
       id: project.id,
       folder: project.folder,
+      tags: Array.isArray(project.tags) ? project.tags : [],
       title: project.title,
       venue: project.venue,
       logoText: project.logoText,
       logoColor: project.logoColor,
       logoImage: project.logoImage || '',
+      creativeTeam: sanitizeCreativeTeamForExport(project.creativeTeam, false),
+      intercomInfo: project.intercomInfo || '',
+      houseNotes: project.houseNotes || '',
       spotDensity: project.spotDensity === 'stacked' ? 'stacked' : 'compact',
       activeCast: project.activeCast,
       castGroups: [...(project.castGroups || [])],
@@ -96,8 +135,14 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       spotCols: project.spotCols || [],
       spots: cleanSpots,
       characters: project.characters || [],
-      sections: project.sections || [],
-      cues: project.cues || [],
+      sections: (project.sections || []).map((sec) => ({
+        ...sec,
+        pageBreakBefore: Boolean(sec.pageBreakBefore)
+      })),
+      cues: (project.cues || []).map((cue) => ({
+        ...cue,
+        pageBreakBefore: Boolean(cue.pageBreakBefore)
+      })),
       currentVersion: project.currentVersion,
       currentVersionId: project.currentVersionId,
       versions: (project.versions || []).map((v) => ({
@@ -105,6 +150,7 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
         snapshot: v.snapshot
           ? {
               ...v.snapshot,
+              creativeTeam: sanitizeCreativeTeamForExport(v.snapshot.creativeTeam, false),
               spots: (v.snapshot.spots || []).map((s) => ({
                 ...s,
                 operatorId: ''
