@@ -162,7 +162,17 @@ export const es = {
     moveDown: 'Bajar',
     quickSpotEdit: 'Edición rápida del seguidor',
     fullSpotSetup: 'Config. completa y filtros →',
-    statusBarTag: 'SpotCue · Estación Offline'
+    statusBarTag: 'SpotCue · Estación Offline',
+    cuesSelectedBadge: '{{count}} cues',
+    cuesSelectedCount: '{{count}} cues seleccionados',
+    batchEditBtn: 'Editar lote',
+    clearSelection: 'Selección simple',
+    batchCueSettings: 'AJUSTES EN LOTE DEL CUE',
+    batchModeHint: 'Los cambios se aplican a todos los cues seleccionados. Los campos Mixtos sin tocar se conservan.',
+    mixedValues: 'Mixto',
+    mixedNotesPlaceholder: 'Notas mixtas — escribí para aplicar a todos...',
+    visualStandardShort: 'Estándar',
+    visualCueShort: 'Visual'
   },
   timeline: {
     axis: 'Eje',
@@ -176,7 +186,7 @@ export const es = {
     fitView: 'Ajustar',
     goToTimePlaceholder: 'Ir a TC (02:15)...',
     clearPlayhead: 'Quitar marcador',
-    hint: 'Clic en cualquier bloque, salida o Q# para editar en Inspector',
+    hint: 'Clic para seleccionar · ⌘/⇧+Clic selección múltiple · ⌘/Ctrl+Scroll zoom',
     sectionsHeader: 'SECCIONES / TIEMPO',
     standbyPrefix: 'PREV',
     noClips: 'Sin bloques de seguidores activos aún. Agregá Fade In / Snap In / Iris In en la vista Tabla.',

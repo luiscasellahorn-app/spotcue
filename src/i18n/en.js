@@ -162,7 +162,17 @@ export const en = {
     moveDown: 'Move down',
     quickSpotEdit: 'Quick edit spot',
     fullSpotSetup: 'Full Spot & Gel Setup →',
-    statusBarTag: 'SpotCue · Offline Workstation'
+    statusBarTag: 'SpotCue · Offline Workstation',
+    cuesSelectedBadge: '{{count}} cues',
+    cuesSelectedCount: '{{count}} cues selected',
+    batchEditBtn: 'Batch Edit',
+    clearSelection: 'Single cue',
+    batchCueSettings: 'BATCH CUE SETTINGS',
+    batchModeHint: 'Edits apply to all selected cues. Untouched Mixed fields stay intact.',
+    mixedValues: 'Mixed',
+    mixedNotesPlaceholder: 'Mixed notes — type to overwrite all...',
+    visualStandardShort: 'Standard',
+    visualCueShort: 'Visual'
   },
   timeline: {
     axis: 'Axis',
@@ -176,7 +186,7 @@ export const en = {
     fitView: 'Fit',
     goToTimePlaceholder: 'Go to TC (02:15)...',
     clearPlayhead: 'Clear playhead',
-    hint: 'Click any block, exit or Q# to edit in Inspector',
+    hint: 'Click to select · ⌘/⇧+Click multi-select · ⌘/Ctrl+Scroll zoom',
     sectionsHeader: 'SECTIONS / TIME',
     standbyPrefix: 'STDBY',
     noClips: 'No active followspot clips yet. Add Fade In / Snap In / Iris In commands in Table view.',

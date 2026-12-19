@@ -43,10 +43,15 @@ export function SectionHeaderRuler({
   orderedCues,
   cueXById,
   selectedCueId,
+  selectedCueIds = [],
   playheadX = null,
   playheadLabel = '',
   onSelectCue
 }) {
+  const selectedSet = new Set(
+    selectedCueIds.length > 0 ? selectedCueIds : selectedCueId ? [selectedCueId] : []
+  );
+
   return (
     <div className="relative h-14 border-b border-zinc-700 bg-zinc-900 select-none">
       {/* Top row: Section headers */}
@@ -70,7 +75,7 @@ export function SectionHeaderRuler({
       <div className="relative h-7 bg-zinc-950/80">
         {orderedCues.map((cue) => {
           const x = cueXById[cue.id] ?? 0;
-          const isSelected = cue.id === selectedCueId;
+          const isSelected = selectedSet.has(cue.id);
           const isTC = (cue.timeMode || 'tc') === 'tc';
           const qCellW = Math.max(28, Math.round((String(cue.num || '').length + 1) * 7.2 + 10));
           const tickColor = isSelected
@@ -90,7 +95,7 @@ export function SectionHeaderRuler({
               />
               <button
                 type="button"
-                onClick={() => onSelectCue(cue.id)}
+                onClick={(e) => onSelectCue(cue.id, e)}
                 style={{ left: x - Math.round(qCellW / 2) }}
                 className={`absolute top-[3px] h-[20px] inline-flex items-center rounded-[5px] border font-mono text-[10px] tabular-nums whitespace-nowrap transition-colors ${
                   isSelected
@@ -154,8 +159,13 @@ export default function SectionBands({
   spans,
   orderedCues = [],
   cueXById = {},
-  selectedCueId = null
+  selectedCueId = null,
+  selectedCueIds = []
 }) {
+  const selectedSet = new Set(
+    selectedCueIds.length > 0 ? selectedCueIds : selectedCueId ? [selectedCueId] : []
+  );
+
   return (
     <div className="absolute inset-0 pointer-events-none z-0">
       {spans.map((sp) => (
@@ -170,7 +180,7 @@ export default function SectionBands({
 
       {orderedCues.map((cue) => {
         const x = cueXById[cue.id] ?? 0;
-        const isSelected = cue.id === selectedCueId;
+        const isSelected = selectedSet.has(cue.id);
         const lineColor = isSelected
           ? 'border-[#0A84FF]/70'
           : cue.flag === 'critical'

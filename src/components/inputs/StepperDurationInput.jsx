@@ -6,14 +6,17 @@ import {
   parseDurationSeconds,
   formatDurationSeconds
 } from '../../utils/timecode.js';
+import { useLang } from '../../i18n/LangContext.jsx';
 
 export default function StepperDurationInput({
   value = '',
+  isMixed = false,
   disabled = false,
   placeholder = '2s',
   heightClass = 'h-[26px]',
   onChange
 }) {
+  const { t } = useLang();
   const [focused, setFocused] = useState(false);
   const [draft, setDraft] = useState(value);
   const [scrubVal, setScrubVal] = useState(null);
@@ -25,9 +28,13 @@ export default function StepperDurationInput({
     }
   }, [value, focused, scrubVal]);
 
-  const displayed = scrubVal !== null ? scrubVal : focused ? draft : value;
+  const displayed = scrubVal !== null ? scrubVal : focused ? draft : isMixed ? '' : value;
 
   const commitText = (raw) => {
+    if (isMixed && !String(raw || '').trim()) {
+      setDraft('');
+      return;
+    }
     const normalized = normalizeDurationInput(raw);
     setDraft(normalized);
     if (normalized !== value) {
@@ -142,14 +149,17 @@ export default function StepperDurationInput({
         }}
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder={placeholder}
-        className="flex-1 h-full min-w-0 bg-transparent px-1.5 text-left font-mono text-[10.5px] font-semibold tabular-nums text-zinc-200 placeholder-zinc-600 focus:outline-none"
+        placeholder={isMixed ? t('cueSheet.mixedValues') : placeholder}
+        className={`flex-1 h-full min-w-0 bg-transparent px-1.5 text-left font-mono text-[10.5px] font-semibold tabular-nums text-zinc-200 focus:outline-none ${
+          isMixed && !focused ? 'placeholder-amber-300/85 italic font-sans' : 'placeholder-zinc-600'
+        }`}
       />
       {!disabled && (
         <div className="h-full flex flex-col overflow-hidden transition-all duration-100 w-0 opacity-0 border-l-0 group-hover/dur:w-[13px] group-hover/dur:opacity-100 group-hover/dur:border-l group-focus-within/dur:w-[13px] group-focus-within/dur:opacity-100 group-focus-within/dur:border-l border-zinc-800 bg-zinc-900/95 shrink-0">
           <button
             type="button"
             tabIndex={-1}
+            data-allow-shift-step="true"
             onPointerDown={(e) => startScrub(e, 1)}
             title="Click +1s (Shift +0.5s) or drag to scrub"
             className="flex-1 flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
@@ -159,6 +169,7 @@ export default function StepperDurationInput({
           <button
             type="button"
             tabIndex={-1}
+            data-allow-shift-step="true"
             onPointerDown={(e) => startScrub(e, -1)}
             title="Click -1s (Shift -0.5s) or drag to scrub"
             className="flex-1 flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer border-t border-zinc-800/80"

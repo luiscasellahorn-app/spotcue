@@ -8,7 +8,8 @@ import {
   Hash,
   Plus,
   PanelRight,
-  ExternalLink
+  ExternalLink,
+  X
 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { isBirthdayUpcoming } from '../../utils/privacy.js';
@@ -33,7 +34,9 @@ export default function CueSheetTable({
   inspectorOpen,
   onToggleInspector,
   selectedCueId,
+  selectedCueIds = [],
   onSelectCue,
+  onCollapseSelection,
   onUpdateProject,
   onOpenFullSpotSetup,
   onRenumberCues,
@@ -356,6 +359,31 @@ export default function CueSheetTable({
             })}
           </div>
 
+          {selectedCueIds.length > 1 && (
+            <div className="inline-flex items-center rounded border border-[#0A84FF]/45 bg-[#0A84FF]/15 text-[11px] font-semibold text-[#64B5FF] overflow-hidden shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (!inspectorOpen) onToggleInspector();
+                }}
+                title={t('cueSheet.batchEditBtn')}
+                className="px-2 py-1 hover:bg-[#0A84FF]/20 transition-colors"
+              >
+                {t('cueSheet.cuesSelectedCount', { count: selectedCueIds.length })}
+              </button>
+              {onCollapseSelection && (
+                <button
+                  type="button"
+                  onClick={onCollapseSelection}
+                  title={t('cueSheet.clearSelection')}
+                  className="px-1.5 py-1 border-l border-[#0A84FF]/35 hover:bg-[#0A84FF]/25 text-[#64B5FF] hover:text-white transition-colors"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              )}
+            </div>
+          )}
+
           <button
             type="button"
             onClick={onToggleInspector}
@@ -650,7 +678,11 @@ export default function CueSheetTable({
                             visibleSpots={visibleSpots}
                             spotColWidth={spotColWidth}
                             trackingForCue={trackingByCue[cue.id]}
-                            isSelected={selectedCueId === cue.id}
+                            isSelected={
+                              selectedCueIds.length > 0
+                                ? selectedCueIds.includes(cue.id)
+                                : selectedCueId === cue.id
+                            }
                             isReadOnly={isReadOnly}
                             onSelectCue={onSelectCue}
                             onUpdateCue={onUpdateCue}

@@ -22,6 +22,7 @@ export default function CueTimelineView({
   trackingByCue,
   visibleSpotIds,
   selectedCueId,
+  selectedCueIds = [],
   onSelectCue
 }) {
   const { t } = useLang();
@@ -274,7 +275,7 @@ export default function CueTimelineView({
             target: cell.action.target || eff.target || '',
             pos: cell.action.pos || eff.pos || '',
             x,
-            width: Math.max(48, Math.min(Math.max(82, 136 * scale), nextX - x - 4))
+            width: Math.max(48, Math.min(Math.max(82, 136 * scale), nextX - x - 14))
           });
           return;
         }
@@ -420,9 +421,9 @@ export default function CueTimelineView({
           let lane = laneEndXs.findIndex((ex) => ex <= sx - 6);
           if (lane === -1) {
             lane = laneEndXs.length;
-            laneEndXs.push(c.endX + 46);
+            laneEndXs.push(c.endX + 96);
           } else {
-            laneEndXs[lane] = c.endX + 46;
+            laneEndXs[lane] = c.endX + 96;
           }
           return { ...c, lane };
         });
@@ -616,6 +617,7 @@ export default function CueTimelineView({
                   orderedCues={orderedCues}
                   cueXById={cueXById}
                   selectedCueId={selectedCueId}
+                  selectedCueIds={selectedCueIds}
                   playheadX={playheadX}
                   playheadLabel={playheadSec !== null ? formatSecondsToTimecode(playheadSec) : ''}
                   onSelectCue={onSelectCue}
@@ -634,6 +636,7 @@ export default function CueTimelineView({
                   orderedCues={orderedCues}
                   cueXById={cueXById}
                   selectedCueId={selectedCueId}
+                  selectedCueIds={selectedCueIds}
                 />
               </div>
 
@@ -641,9 +644,13 @@ export default function CueTimelineView({
                 ? spotTracksData.map(({ spot, clips, standbys }) => {
                     const op = spot.operatorId ? opById.get(spot.operatorId) : null;
                     const bdaySoon = op ? isBirthdayUpcoming(op.birthday) : false;
-                    const gelDots = (spot.frames || [])
-                      .filter((f) => f.brand !== 'Open')
-                      .slice(0, 5);
+                    const selectedSet = new Set(
+                      selectedCueIds.length > 0
+                        ? selectedCueIds
+                        : selectedCueId
+                          ? [selectedCueId]
+                          : []
+                    );
 
                     return (
                       <div
@@ -676,30 +683,15 @@ export default function CueTimelineView({
                               )}
                             </div>
 
-                            {/* Band 2 (20px): Location + Mini Boomerang dots */}
-                            <div className="h-[20px] px-2.5 flex items-center justify-between gap-1.5 min-w-0">
+                            {/* Band 2 (20px): Location only */}
+                            <div className="h-[20px] px-2.5 flex items-center min-w-0">
                               <span className="text-[10.5px] text-zinc-400 truncate pl-3.5">
                                 {spot.location || '—'}
                               </span>
-                              {gelDots.length > 0 && (
-                                <div className="flex items-center gap-0.5 shrink-0">
-                                  {gelDots.map((f) => (
-                                    <span
-                                      key={f.id}
-                                      title={`${f.slot} · ${f.code}`}
-                                      className="w-2 h-2 rounded-full border border-white/25"
-                                      style={{ backgroundColor: f.hex }}
-                                    />
-                                  ))}
-                                </div>
-                              )}
                             </div>
 
-                            {/* Band 3 (42px): Fixture info + 100/50/0 intensity reference scale */}
+                            {/* Band 3 (42px): Clean 100/50/0 intensity reference scale */}
                             <div className="h-[42px] relative border-t border-zinc-800/75 px-2.5 flex items-center">
-                              <span className="text-[9.5px] text-zinc-500 truncate pr-9">
-                                {spot.fixtureModel || `${clips.length} clips`}
-                              </span>
                               <div className="absolute right-0 inset-y-0 w-9 flex flex-col justify-between py-[2px] pr-1 text-right font-mono text-[8.5px] leading-none select-none pointer-events-none">
                                 <span className="text-emerald-400/75">100 ─</span>
                                 <span className="text-zinc-500">50 ─</span>
@@ -719,10 +711,10 @@ export default function CueTimelineView({
                             <button
                               key={`sb-${spot.id}-${sb.cueId}`}
                               type="button"
-                              onClick={() => onSelectCue(sb.cueId)}
+                              onClick={(e) => onSelectCue(sb.cueId, e)}
                               style={{ left: sb.x, width: sb.width }}
                               className={`absolute top-2 h-[92px] rounded-md border px-2 py-1.5 text-left flex flex-col justify-between standby-stripes z-10 transition-colors ${
-                                selectedCueId === sb.cueId
+                                selectedSet.has(sb.cueId)
                                   ? 'border-amber-300 ring-2 ring-amber-400/50'
                                   : 'border-amber-500/50 hover:border-amber-400'
                               }`}
@@ -753,6 +745,7 @@ export default function CueTimelineView({
                               project={project}
                               cueXById={cueXById}
                               selectedCueId={selectedCueId}
+                              selectedCueIds={selectedCueIds}
                               accentHex={spot.accent}
                               axisMode={axisMode}
                               scale={scale}
@@ -795,6 +788,7 @@ export default function CueTimelineView({
                                 project={project}
                                 cueXById={cueXById}
                                 selectedCueId={selectedCueId}
+                                selectedCueIds={selectedCueIds}
                                 accentHex={clip.spot.accent}
                                 axisMode={axisMode}
                                 scale={scale}

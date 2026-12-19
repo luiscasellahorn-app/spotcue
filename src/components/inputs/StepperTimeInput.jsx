@@ -169,6 +169,7 @@ export default function StepperTimeInput({
           <button
             type="button"
             tabIndex={-1}
+            data-allow-shift-step="true"
             onPointerDown={(e) => startScrub(e, 1)}
             title="Click +1s or drag vertically to scrub"
             className="flex-1 flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer"
@@ -178,6 +179,7 @@ export default function StepperTimeInput({
           <button
             type="button"
             tabIndex={-1}
+            data-allow-shift-step="true"
             onPointerDown={(e) => startScrub(e, -1)}
             title="Click -1s or drag vertically to scrub"
             className="flex-1 flex items-center justify-center text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800 cursor-pointer border-t border-zinc-800/80"

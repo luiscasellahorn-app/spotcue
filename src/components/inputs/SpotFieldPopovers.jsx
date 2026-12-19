@@ -48,6 +48,7 @@ function ClearFooterButton({ label, onClear }) {
 
 export function PosCombobox({
   value = '',
+  isMixed = false,
   inheritedValue = '',
   stagePositions = DEFAULT_STAGE_POSITIONS,
   disabled = false,
@@ -66,7 +67,7 @@ export function PosCombobox({
   }, [value, open]);
 
   useOutsideClose(ref, open, () => {
-    if (draft.trim() !== value) onChange(draft.trim());
+    if (!(isMixed && !draft.trim()) && draft.trim() !== value) onChange(draft.trim());
     setOpen(false);
   });
 
@@ -100,7 +101,7 @@ export function PosCombobox({
           disabled={disabled}
           onClick={() => {
             if (disabled) return;
-            setDraft(value);
+            setDraft(isMixed ? '' : value);
             setActiveIdx(0);
             setOpen(true);
             setTimeout(() => {
@@ -116,15 +117,19 @@ export function PosCombobox({
         >
           <span
             className={`flex-1 flex items-center justify-start min-w-0 truncate ${
-              isInherited
-                ? 'text-zinc-400 italic'
-                : value
-                  ? 'text-zinc-200 font-semibold'
-                  : 'text-zinc-600'
+              isMixed
+                ? 'text-amber-300/90 italic font-sans font-medium'
+                : isInherited
+                  ? 'text-zinc-400 italic'
+                  : value
+                    ? 'text-zinc-200 font-semibold'
+                    : 'text-zinc-600'
             }`}
           >
-            {isInherited && <TrackPrefix />}
-            <span className="truncate">{displayText || 'POS'}</span>
+            {!isMixed && isInherited && <TrackPrefix />}
+            <span className="truncate">
+              {isMixed ? t('cueSheet.mixedValues') : displayText || 'POS'}
+            </span>
           </span>
           {!disabled && <ChevronDown className="w-2.5 h-2.5 text-zinc-500 shrink-0" />}
         </button>
@@ -150,7 +155,7 @@ export function PosCombobox({
               const q = draft.trim();
               if (filteredList[activeIdx] && (!q || filteredList.length === 1 || filteredList[activeIdx].code.toLowerCase() === q.toLowerCase() || activeIdx > 0)) {
                 onChange(filteredList[activeIdx].code);
-              } else {
+              } else if (!(isMixed && !q)) {
                 onChange(q);
               }
               setOpen(false);
@@ -158,11 +163,11 @@ export function PosCombobox({
               setDraft(value);
               setOpen(false);
             } else if (e.key === 'Tab') {
-              if (draft.trim() !== value) onChange(draft.trim());
+              if (!(isMixed && !draft.trim()) && draft.trim() !== value) onChange(draft.trim());
               setOpen(false);
             }
           }}
-          placeholder="POS"
+          placeholder={isMixed ? t('cueSheet.mixedValues') : 'POS'}
           className="w-full h-[24px] px-1.5 rounded border border-[#0A84FF] bg-zinc-900 text-left font-mono text-[10.5px] text-zinc-100 focus:outline-none"
         />
       )}
@@ -210,7 +215,7 @@ export function PosCombobox({
               </button>
             )}
           </div>
-          {value && (
+          {(value || isMixed) && (
             <ClearFooterButton
               label={t('cueSheet.clearField')}
               onClear={() => {
@@ -227,6 +232,7 @@ export function PosCombobox({
 
 export function IntensityCombobox({
   value = '',
+  isMixed = false,
   inheritedValue = '',
   intensityFormat = 'off_full',
   disabled = false,
@@ -243,6 +249,7 @@ export function IntensityCombobox({
   }, [value, open]);
 
   const commit = (raw) => {
+    if (isMixed && !String(raw || '').trim()) return;
     const formatted = formatIntensityValue(raw, intensityFormat);
     if (formatted !== value) onChange(formatted);
   };
@@ -269,7 +276,7 @@ export function IntensityCombobox({
           disabled={disabled}
           onClick={() => {
             if (disabled) return;
-            setDraft(value);
+            setDraft(isMixed ? '' : value);
             setOpen(true);
             setTimeout(() => {
               inputRef.current?.focus();
@@ -284,15 +291,19 @@ export function IntensityCombobox({
         >
           <span
             className={`flex-1 flex items-center justify-start min-w-0 truncate font-bold ${
-              isInherited
-                ? 'opacity-70 italic ' + thermalClass
-                : value
-                  ? thermalClass
-                  : 'text-zinc-600 font-normal'
+              isMixed
+                ? 'text-amber-300/90 italic font-sans font-medium'
+                : isInherited
+                  ? 'opacity-70 italic ' + thermalClass
+                  : value
+                    ? thermalClass
+                    : 'text-zinc-600 font-normal'
             }`}
           >
-            {isInherited && <TrackPrefix />}
-            <span className="truncate">{displayText || 'INT'}</span>
+            {!isMixed && isInherited && <TrackPrefix />}
+            <span className="truncate">
+              {isMixed ? t('cueSheet.mixedValues') : displayText || 'INT'}
+            </span>
           </span>
           {!disabled && <ChevronDown className="w-2.5 h-2.5 text-zinc-500 shrink-0" />}
         </button>
@@ -315,7 +326,7 @@ export function IntensityCombobox({
               setOpen(false);
             }
           }}
-          placeholder="0-100"
+          placeholder={isMixed ? t('cueSheet.mixedValues') : '0-100'}
           className="w-full h-[24px] px-1.5 rounded border border-[#0A84FF] bg-zinc-900 text-left font-mono text-[10.5px] text-zinc-100 focus:outline-none"
         />
       )}
@@ -324,7 +335,7 @@ export function IntensityCombobox({
         <div className="absolute left-0 top-full mt-1 w-max min-w-[92px] z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
           <div className="py-1">
             {presets.map((p) => {
-              const isSelected = parseIntensityNumeric(value) === p.num && Boolean(value);
+              const isSelected = !isMixed && parseIntensityNumeric(value) === p.num && Boolean(value);
               return (
                 <button
                   key={p.label}
@@ -345,7 +356,7 @@ export function IntensityCombobox({
               );
             })}
           </div>
-          {value && (
+          {(value || isMixed) && (
             <ClearFooterButton
               label={t('cueSheet.clearField')}
               onClear={() => {
@@ -362,6 +373,7 @@ export function IntensityCombobox({
 
 export function SizeCombobox({
   value = '',
+  isMixed = false,
   inheritedValue = '',
   beamSizes = [],
   allowFullLabel = false,
@@ -435,10 +447,10 @@ export function SizeCombobox({
         <button
           type="button"
           disabled={disabled}
-          title={activeResolved.label || 'SIZE'}
+          title={isMixed ? t('cueSheet.mixedValues') : activeResolved.label || 'SIZE'}
           onClick={openEditor}
           className={`w-full h-[24px] px-1.5 rounded border text-left truncate flex items-center justify-between gap-0.5 transition-colors ${
-            useFull ? 'font-sans text-[11px]' : 'font-mono text-[10.5px]'
+            useFull || isMixed ? 'font-sans text-[11px]' : 'font-mono text-[10.5px]'
           } ${
             disabled
               ? 'bg-zinc-950/55 border-transparent cursor-default'
@@ -447,15 +459,17 @@ export function SizeCombobox({
         >
           <span
             className={`flex-1 flex items-center justify-start min-w-0 truncate ${
-              isInherited
-                ? 'text-zinc-400 italic'
-                : value
-                  ? 'text-zinc-200 font-semibold'
-                  : 'text-zinc-600 font-normal'
+              isMixed
+                ? 'text-amber-300/90 italic font-sans text-[10.5px] font-medium'
+                : isInherited
+                  ? 'text-zinc-400 italic'
+                  : value
+                    ? 'text-zinc-200 font-semibold'
+                    : 'text-zinc-600 font-normal'
             }`}
           >
-            {isInherited && <TrackPrefix />}
-            <span className="truncate">{closedText}</span>
+            {!isMixed && isInherited && <TrackPrefix />}
+            <span className="truncate">{isMixed ? t('cueSheet.mixedValues') : closedText}</span>
           </span>
           {!disabled && <ChevronDown className="w-2.5 h-2.5 text-zinc-500 shrink-0" />}
         </button>
@@ -499,7 +513,7 @@ export function SizeCombobox({
               setOpen(false);
             }
           }}
-          placeholder={activeResolved.code || 'SIZE'}
+          placeholder={isMixed ? t('cueSheet.mixedValues') : activeResolved.code || 'SIZE'}
           className="w-full h-[24px] px-1.5 rounded border border-[#0A84FF] bg-zinc-900 text-left font-mono text-[10.5px] text-zinc-100 placeholder-zinc-500 focus:outline-none"
         />
       )}
@@ -509,6 +523,7 @@ export function SizeCombobox({
           <div className="max-h-56 overflow-y-auto py-1">
             {filteredSizes.map((item, idx) => {
               const isSelected =
+                !isMixed &&
                 value &&
                 (value.trim().toLowerCase() === item.value.toLowerCase() ||
                   value.trim().toLowerCase() === item.code.toLowerCase());
@@ -535,7 +550,7 @@ export function SizeCombobox({
               );
             })}
           </div>
-          {value && (
+          {(value || isMixed) && (
             <ClearFooterButton
               label={t('cueSheet.clearField')}
               onClear={() => {
@@ -557,6 +572,7 @@ export function SizeCombobox({
  */
 export function ColorFrameCombobox({
   value = '',
+  isMixed = false,
   inheritedValue = '',
   spot,
   disabled = false,
@@ -650,7 +666,11 @@ export function ColorFrameCombobox({
               : 'bg-zinc-950/85 border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
           }`}
         >
-          {matchedFrame ? (
+          {isMixed ? (
+            <span className="text-amber-300/90 italic font-sans text-[10.5px] font-medium truncate">
+              {t('cueSheet.mixedValues')}
+            </span>
+          ) : matchedFrame ? (
             <span
               className={`flex items-center gap-1.5 min-w-0 truncate ${
                 isInherited ? 'opacity-70 italic' : ''
@@ -725,7 +745,7 @@ export function ColorFrameCombobox({
               setOpen(false);
             }
           }}
-          placeholder={matchedFrame ? matchedFrame.slot : '0 / F1 / 201'}
+          placeholder={isMixed ? t('cueSheet.mixedValues') : matchedFrame ? matchedFrame.slot : '0 / F1 / 201'}
           className="w-full h-[24px] px-1.5 rounded border border-[#0A84FF] bg-zinc-900 text-left font-mono text-[10.5px] text-zinc-100 placeholder-zinc-500 focus:outline-none"
         />
       )}
@@ -739,7 +759,7 @@ export function ColorFrameCombobox({
               <div className="px-3 py-2 text-xs text-zinc-500">—</div>
             ) : (
               filteredFrames.map((frame, idx) => {
-                const isSelected = frame.code === value;
+                const isSelected = !isMixed && frame.code === value;
                 const showItemCode =
                   frame.code.trim().toLowerCase() !== frame.slot.trim().toLowerCase();
                 return (
@@ -775,7 +795,7 @@ export function ColorFrameCombobox({
               })
             )}
           </div>
-          {value && (
+          {(value || isMixed) && (
             <ClearFooterButton
               label={t('cueSheet.clearField')}
               onClear={() => {

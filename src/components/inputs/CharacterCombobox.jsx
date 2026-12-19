@@ -5,6 +5,7 @@ import { useLang } from '../../i18n/LangContext.jsx';
 
 export default function CharacterCombobox({
   value = '',
+  isMixed = false,
   inheritedValue = '',
   characters = [],
   castGroups = [],
@@ -64,6 +65,10 @@ export default function CharacterCombobox({
     if (!open) return;
     const handleClickOutside = (e) => {
       if (containerRef.current && !containerRef.current.contains(e.target)) {
+        if (isMixed && !draft.trim()) {
+          setOpen(false);
+          return;
+        }
         if (draft !== value) {
           onChange(draft.trim());
         }
@@ -72,11 +77,11 @@ export default function CharacterCombobox({
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [open, draft, value, onChange]);
+  }, [open, draft, value, isMixed, onChange]);
 
   const openEditor = () => {
     if (disabled) return;
-    setDraft(value);
+    setDraft(isMixed ? '' : value);
     setActiveIdx(0);
     setOpen(true);
     setTimeout(() => {
@@ -122,7 +127,7 @@ export default function CharacterCombobox({
         selectName(draft.trim());
       }
     } else if (e.key === 'Tab') {
-      if (draft !== value) onChange(draft.trim());
+      if (!(isMixed && !draft.trim()) && draft !== value) onChange(draft.trim());
       setOpen(false);
     }
   };
@@ -134,7 +139,7 @@ export default function CharacterCombobox({
           type="button"
           disabled={disabled}
           onClick={openEditor}
-          title={formatted.display || t('cueSheet.targetPlaceholder')}
+          title={isMixed ? t('cueSheet.mixedValues') : formatted.display || t('cueSheet.targetPlaceholder')}
           className={`w-full h-[26px] px-1.5 rounded border text-left text-xs truncate transition-colors flex items-center justify-between gap-0.5 ${
             disabled
               ? 'bg-zinc-950/55 border-transparent cursor-default'
@@ -142,7 +147,11 @@ export default function CharacterCombobox({
           }`}
         >
           <span className="flex items-center min-w-0 truncate">
-            {formatted.display ? (
+            {isMixed ? (
+              <span className="text-amber-300/90 italic text-[10.5px] font-medium truncate">
+                {t('cueSheet.mixedValues')}
+              </span>
+            ) : formatted.display ? (
               isInheritedDisplay ? (
                 <span className="flex items-center min-w-0 text-zinc-400 italic text-[11px]">
                   <span className="not-italic font-sans text-[9.5px] leading-none opacity-70 mr-[1.5px] shrink-0">
@@ -162,7 +171,7 @@ export default function CharacterCombobox({
             )}
           </span>
           <span className="flex items-center gap-1 shrink-0">
-            {formatted.isUnassignedInActiveCast && !isInheritedDisplay && (
+            {!isMixed && formatted.isUnassignedInActiveCast && !isInheritedDisplay && (
               <span
                 className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
                 title={t('cast.unassignedActiveTag', { cast: activeCast })}
@@ -181,7 +190,7 @@ export default function CharacterCombobox({
             setActiveIdx(0);
           }}
           onKeyDown={handleKeyDown}
-          placeholder={t('cueSheet.targetPlaceholder')}
+          placeholder={isMixed ? t('cueSheet.mixedValues') : t('cueSheet.targetPlaceholder')}
           className="w-full h-[26px] px-1.5 rounded border border-[#0A84FF] bg-zinc-900 text-left text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
         />
       )}
@@ -242,7 +251,7 @@ export default function CharacterCombobox({
               </button>
             )}
           </div>
-          {value && (
+          {(value || isMixed) && (
             <button
               type="button"
               onMouseDown={(e) => {

@@ -6,6 +6,7 @@ import { CommandIcon } from './CommandIcons.jsx';
 
 export default function CommandCombobox({
   value,
+  isMixed = false,
   isTracked = false,
   disabled = false,
   onSelect,
@@ -123,7 +124,11 @@ export default function CommandCombobox({
           }`}
         >
           <span className="flex items-center gap-1 min-w-0 truncate">
-            {currentMeta ? (
+            {isMixed ? (
+              <span className="text-amber-300/90 italic font-sans text-[10.5px] font-medium truncate">
+                {t('cueSheet.mixedValues')}
+              </span>
+            ) : currentMeta ? (
               <>
                 <CommandIcon cmd={value} className={`w-3 h-3 shrink-0 ${currentMeta.textClass}`} />
                 <span className={`font-bold uppercase tracking-normal text-[9.5px] whitespace-nowrap truncate ${currentMeta.textClass}`}>
@@ -153,7 +158,7 @@ export default function CommandCombobox({
             setActiveIdx(0);
           }}
           onKeyDown={handleKeyDown}
-          placeholder={currentLabel || 'CMD'}
+          placeholder={isMixed ? t('cueSheet.mixedValues') : currentLabel || 'CMD'}
           className="w-full h-[26px] px-1.5 rounded border border-[#0A84FF] bg-zinc-900 text-left text-[10px] font-bold uppercase text-zinc-100 placeholder-zinc-500 focus:outline-none"
         />
       )}
@@ -166,7 +171,7 @@ export default function CommandCombobox({
           <div className="max-h-60 overflow-y-auto py-1">
             {options.map((opt, idx) => {
               const isHighlighted = idx === activeIdx;
-              const isSelected = opt.id === (value || '');
+              const isSelected = !isMixed && opt.id === (value || '');
               return (
                 <button
                   key={opt.id}
@@ -188,7 +193,7 @@ export default function CommandCombobox({
               );
             })}
           </div>
-          {value && (
+          {(value || isMixed) && (
             <button
               type="button"
               onMouseDown={(e) => {

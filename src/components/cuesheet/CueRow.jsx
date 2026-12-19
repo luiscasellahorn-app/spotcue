@@ -224,7 +224,25 @@ export default function CueRow({
 
   return (
     <div
-      onClick={() => onSelectCue(cue.id)}
+      onMouseDownCapture={(e) => {
+        if (
+          (e.metaKey || e.ctrlKey || e.shiftKey) &&
+          !e.target.closest('[data-allow-shift-step="true"]')
+        ) {
+          e.preventDefault();
+        }
+      }}
+      onClickCapture={(e) => {
+        if (
+          (e.metaKey || e.ctrlKey || e.shiftKey) &&
+          !e.target.closest('[data-allow-shift-step="true"]')
+        ) {
+          e.preventDefault();
+          e.stopPropagation();
+          onSelectCue(cue.id, e);
+        }
+      }}
+      onClick={(e) => onSelectCue(cue.id, e)}
       onDragOver={(e) => {
         if (isReadOnly) return;
         e.preventDefault();

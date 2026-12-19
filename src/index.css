@@ -48,6 +48,18 @@
   );
 }
 
+/* Diagonal rose-red hatch for Timeline post-cue fade-out wake ("estela") */
+.exit-wake-stripes {
+  background-color: rgba(244, 63, 94, 0.08);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(244, 63, 94, 0.2),
+    rgba(244, 63, 94, 0.2) 4px,
+    rgba(24, 24, 27, 0.25) 4px,
+    rgba(24, 24, 27, 0.25) 8px
+  );
+}
+
 /* Print Styles */
 @media print {
   @page {

@@ -21,7 +21,12 @@ import {
   restoreVersionSnapshot,
   deepClone
 } from './utils/versioning.js';
-import { getOrderedCues, computeProjectTracking } from './utils/tracking.js';
+import {
+  getOrderedCues,
+  computeProjectTracking,
+  applyCommandAutoRules,
+  promoteTrackedEdit
+} from './utils/tracking.js';
 import {
   getNextDuplicateCueNum,
   findDuplicateInsertIndex,
@@ -78,6 +83,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
   const [visibleSpotIds, setVisibleSpotIds] = useState(null); // null = All, array = subset
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [selectedCueId, setSelectedCueId] = useState(null);
+  const [selectedCueIds, setSelectedCueIds] = useState([]);
   const [showCueIndex, setShowCueIndex] = useState(0);
   const [previewVersionId, setPreviewVersionId] = useState(null);
   const [saveModalOpen, setSaveModalOpen] = useState(false);
@@ -135,6 +141,17 @@ function SpotCueShell({ workspace, setWorkspace }) {
     () => (effectiveProject ? getOrderedCues(effectiveProject) : []),
     [effectiveProject]
   );
+
+  const effectiveSelectedCueIds = useMemo(() => {
+    if (!orderedCues.length) return [];
+    const set = new Set(selectedCueIds);
+    const valid = orderedCues.filter((c) => set.has(c.id)).map((c) => c.id);
+    if (valid.length > 0) return valid;
+    if (selectedCueId && orderedCues.some((c) => c.id === selectedCueId)) {
+      return [selectedCueId];
+    }
+    return [];
+  }, [orderedCues, selectedCueIds, selectedCueId]);
 
   const trackingByCue = useMemo(
     () => (effectiveProject ? computeProjectTracking(effectiveProject) : {}),
@@ -302,6 +319,14 @@ function SpotCueShell({ workspace, setWorkspace }) {
           setSealModalState({ open: false, exportLabel: '', onConfirmed: null });
           return;
         }
+        if (
+          mode === 'edit' &&
+          !isTypingElement(e.target) &&
+          effectiveSelectedCueIds.length > 1
+        ) {
+          setSelectedCueIds(selectedCueId ? [selectedCueId] : []);
+          return;
+        }
       }
 
       if (mode === 'show') {
@@ -312,6 +337,15 @@ function SpotCueShell({ workspace, setWorkspace }) {
         } else if (e.key === 'ArrowUp') {
           e.preventDefault();
           setShowCueIndex((idx) => Math.max(0, idx - 1));
+        }
+        return;
+      }
+
+      if (mod && e.key.toLowerCase() === 'a') {
+        if (!isTypingElement(e.target) && activeView === 'cuesheet' && orderedCues.length > 0) {
+          e.preventDefault();
+          setSelectedCueIds(orderedCues.map((c) => c.id));
+          if (!selectedCueId) setSelectedCueId(orderedCues[0].id);
         }
         return;
       }
@@ -367,7 +401,9 @@ function SpotCueShell({ workspace, setWorkspace }) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     mode,
-    orderedCues.length,
+    orderedCues,
+    selectedCueId,
+    effectiveSelectedCueIds.length,
     saveModalOpen,
     newProjectModalOpen,
     sealModalState.open,
@@ -493,6 +529,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
     }));
     setPreviewVersionId(null);
     setSelectedCueId(cueId);
+    setSelectedCueIds([cueId]);
     setActiveView('cuesheet');
   };
 
@@ -519,6 +556,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
     }));
     setPreviewVersionId(null);
     setSelectedCueId(null);
+    setSelectedCueIds([]);
     setShowCueIndex(0);
     setActiveView('cuesheet');
   };
@@ -580,6 +618,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
     setHistoryByProject({});
     setPreviewVersionId(null);
     setSelectedCueId(null);
+    setSelectedCueIds([]);
     setShowCueIndex(0);
     commitWorkspace(nextWs);
     setActiveView(nextWs.activeProjectId ? 'cuesheet' : 'projects');
@@ -670,6 +709,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
       return { ...proj, cues };
     });
     setSelectedCueId(newId);
+    setSelectedCueIds([newId]);
   };
 
   const handleUpdateCue = (cueId, patch) => {
@@ -700,6 +740,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
       ...proj,
       cues: (proj.cues || []).filter((c) => c.id !== cueId)
     }));
+    setSelectedCueIds((prev) => prev.filter((id) => id !== cueId));
     if (selectedCueId === cueId) setSelectedCueId(null);
   };
 
@@ -721,6 +762,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
       return { ...proj, cues };
     });
     setSelectedCueId(newId);
+    setSelectedCueIds([newId]);
   };
 
   const handleReorderCue = (draggedCueId, targetCueId, targetSectionId, position = 'before') => {
@@ -830,10 +872,141 @@ function SpotCueShell({ workspace, setWorkspace }) {
     });
   };
 
-  const handleSelectCueFromTimeline = (cueId) => {
-    setSelectedCueId(cueId);
-    setInspectorOpen(true);
-  };
+  const handleSelectCue = useCallback(
+    (cueId, event = null) => {
+      if (!cueId) {
+        setSelectedCueId(null);
+        setSelectedCueIds([]);
+        return;
+      }
+
+      const isToggle = Boolean(event?.metaKey || event?.ctrlKey);
+      const isRange = Boolean(event?.shiftKey);
+
+      if (isRange && orderedCues.length > 0) {
+        const anchorId =
+          selectedCueId && orderedCues.some((c) => c.id === selectedCueId)
+            ? selectedCueId
+            : effectiveSelectedCueIds[0] || cueId;
+        const aIdx = orderedCues.findIndex((c) => c.id === anchorId);
+        const bIdx = orderedCues.findIndex((c) => c.id === cueId);
+        if (aIdx !== -1 && bIdx !== -1) {
+          const lo = Math.min(aIdx, bIdx);
+          const hi = Math.max(aIdx, bIdx);
+          const slice = orderedCues.slice(lo, hi + 1).map((c) => c.id);
+          if (isToggle) {
+            const union = new Set([...effectiveSelectedCueIds, ...slice]);
+            setSelectedCueIds(orderedCues.filter((c) => union.has(c.id)).map((c) => c.id));
+          } else {
+            setSelectedCueIds(slice);
+          }
+          if (!selectedCueId) setSelectedCueId(anchorId);
+          return;
+        }
+      }
+
+      if (isToggle) {
+        if (effectiveSelectedCueIds.includes(cueId)) {
+          const next = effectiveSelectedCueIds.filter((id) => id !== cueId);
+          setSelectedCueIds(next);
+          if (selectedCueId === cueId) {
+            setSelectedCueId(next[next.length - 1] || null);
+          }
+        } else {
+          setSelectedCueIds([...effectiveSelectedCueIds, cueId]);
+          setSelectedCueId(cueId);
+        }
+        return;
+      }
+
+      setSelectedCueId(cueId);
+      setSelectedCueIds([cueId]);
+    },
+    [orderedCues, selectedCueId, effectiveSelectedCueIds]
+  );
+
+  const handleCollapseMultiSelection = useCallback(() => {
+    setSelectedCueIds(selectedCueId ? [selectedCueId] : []);
+  }, [selectedCueId]);
+
+  const handleBatchUpdateCues = useCallback(
+    (cueIds, patch) => {
+      const idSet = new Set(cueIds || []);
+      if (idSet.size === 0) return;
+      updateActiveProject((proj) => ({
+        ...proj,
+        cues: (proj.cues || []).map((c) => (idSet.has(c.id) ? { ...c, ...patch } : c))
+      }));
+    },
+    [updateActiveProject]
+  );
+
+  const handleBatchSelectSpotCommand = useCallback(
+    (cueIds, spotId, nextCmd) => {
+      const idSet = new Set(cueIds || []);
+      if (idSet.size === 0) return;
+      updateActiveProject((proj) => {
+        const spot = (proj.spots || []).find((s) => s.id === spotId) || null;
+        let workingProj = {
+          ...proj,
+          cues: (proj.cues || []).map((c) => ({ ...c, spots: { ...(c.spots || {}) } }))
+        };
+        const ordered = getOrderedCues(workingProj);
+        ordered.forEach((cue) => {
+          if (!idSet.has(cue.id)) return;
+          const liveTrack = computeProjectTracking(workingProj);
+          const cellTrack = liveTrack[cue.id]?.[spotId] || null;
+          const prevAction = cue.spots?.[spotId] || {};
+          const nextAction = applyCommandAutoRules(
+            prevAction,
+            nextCmd,
+            workingProj.intensityFormat || 'off_full',
+            cellTrack,
+            spot
+          );
+          cue.spots[spotId] = nextAction;
+        });
+        return workingProj;
+      });
+    },
+    [updateActiveProject]
+  );
+
+  const handleBatchUpdateSpotField = useCallback(
+    (cueIds, spotId, fieldKey, val) => {
+      const idSet = new Set(cueIds || []);
+      if (idSet.size === 0) return;
+      updateActiveProject((proj) => {
+        let workingProj = {
+          ...proj,
+          cues: (proj.cues || []).map((c) => ({ ...c, spots: { ...(c.spots || {}) } }))
+        };
+        const ordered = getOrderedCues(workingProj);
+        const normVal = String(val ?? '').trim().toLowerCase();
+        ordered.forEach((cue) => {
+          if (!idSet.has(cue.id)) return;
+          const prevAction = cue.spots?.[spotId] || {};
+          if (val === '') {
+            cue.spots[spotId] = { ...prevAction, [fieldKey]: '' };
+            return;
+          }
+          const liveTrack = computeProjectTracking(workingProj);
+          const cellTrack = liveTrack[cue.id]?.[spotId] || null;
+          if (
+            !prevAction.cmd &&
+            cellTrack?.isTracked &&
+            !['time', 'spotNotes'].includes(fieldKey) &&
+            String(cellTrack.effective?.[fieldKey] || '').trim().toLowerCase() === normVal
+          ) {
+            return;
+          }
+          cue.spots[spotId] = promoteTrackedEdit(prevAction, { [fieldKey]: val }, cellTrack);
+        });
+        return workingProj;
+      });
+    },
+    [updateActiveProject]
+  );
 
   // Shared Global Crew Directory CRUD (never marks any project as Edited)
   const handleAddOperator = () => {
@@ -925,7 +1098,9 @@ function SpotCueShell({ workspace, setWorkspace }) {
             inspectorOpen={inspectorOpen}
             onToggleInspector={() => setInspectorOpen((v) => !v)}
             selectedCueId={selectedCueId}
-            onSelectCue={(id) => setSelectedCueId(id)}
+            selectedCueIds={effectiveSelectedCueIds}
+            onSelectCue={handleSelectCue}
+            onCollapseSelection={handleCollapseMultiSelection}
             onUpdateProject={updateActiveProject}
             onOpenFullSpotSetup={(spotId) => {
               setFocusSpotId(spotId);
@@ -953,7 +1128,8 @@ function SpotCueShell({ workspace, setWorkspace }) {
                 trackingByCue={trackingByCue}
                 visibleSpotIds={visibleSpotIds}
                 selectedCueId={selectedCueId}
-                onSelectCue={handleSelectCueFromTimeline}
+                selectedCueIds={effectiveSelectedCueIds}
+                onSelectCue={handleSelectCue}
               />
             )}
           />
@@ -964,12 +1140,17 @@ function SpotCueShell({ workspace, setWorkspace }) {
             operators={workspace.operators}
             orderedCues={orderedCues}
             selectedCueId={selectedCueId}
+            selectedCueIds={effectiveSelectedCueIds}
             trackingByCue={trackingByCue}
             isReadOnly={isReadOnly}
-            onSelectCue={(id) => setSelectedCueId(id)}
+            onSelectCue={handleSelectCue}
+            onCollapseSelection={handleCollapseMultiSelection}
             onClose={() => setInspectorOpen(false)}
             onUpdateCue={handleUpdateCue}
             onUpdateSpotAction={handleUpdateSpotAction}
+            onBatchUpdateCues={handleBatchUpdateCues}
+            onBatchSelectSpotCommand={handleBatchSelectSpotCommand}
+            onBatchUpdateSpotField={handleBatchUpdateSpotField}
             onAddCharacterToCast={handleAddCharacterToCast}
             onAddStagePosition={handleAddStagePosition}
           />
