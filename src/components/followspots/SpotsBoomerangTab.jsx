@@ -13,6 +13,7 @@ import { useLang } from '../../i18n/LangContext.jsx';
 import { SPOT_ACCENT_PALETTE, createFollowspotTemplate } from '../../data/defaults.js';
 import { generateId } from '../../utils/storage.js';
 import { isBirthdayUpcoming } from '../../utils/privacy.js';
+import { formatIntensityValue } from '../../utils/intensity.js';
 import GelCatalogGrid3Col from './GelCatalogGrid3Col.jsx';
 
 function renumberBoomerangSlots(frames) {
@@ -54,6 +55,7 @@ export default function SpotsBoomerangTab({
   const [customHex, setCustomHex] = useState('#38BDF8');
   const [confirmCopyAll, setConfirmCopyAll] = useState(false);
   const [copiedFeedback, setCopiedFeedback] = useState(false);
+  const [defaultsAppliedFeedback, setDefaultsAppliedFeedback] = useState(false);
   const [dragSpotId, setDragSpotId] = useState(null);
 
   const selectedSpot = spots.find((s) => s.id === selectedSpotId) || spots[0] || null;
@@ -559,6 +561,112 @@ export default function SpotsBoomerangTab({
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
               />
             </div>
+
+            {/* Default Cue Values (Auto-fill) */}
+            <div className="border-t border-zinc-800 pt-3 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-[10.5px] font-bold uppercase tracking-wider text-zinc-400">
+                  {t('followspots.defaultsTitle')}
+                </h3>
+                {!isReadOnly && (
+                  <button
+                    type="button"
+                    disabled={spots.length <= 1}
+                    onClick={() => {
+                      const defPatch = {
+                        defaultIntensity: selectedSpot.defaultIntensity ?? '100',
+                        defaultSize: selectedSpot.defaultSize ?? 'Half Body',
+                        defaultColor: selectedSpot.defaultColor ?? 'Open'
+                      };
+                      onUpdateProject((proj) => ({
+                        ...proj,
+                        spots: (proj.spots || []).map((s) => ({ ...s, ...defPatch }))
+                      }));
+                      setDefaultsAppliedFeedback(true);
+                      setTimeout(() => setDefaultsAppliedFeedback(false), 1800);
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[10.5px] font-semibold text-zinc-200 disabled:opacity-40"
+                  >
+                    {defaultsAppliedFeedback ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-400" />
+                        <span className="text-emerald-400">{t('followspots.defaultsApplied')}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        <span>{t('followspots.applyDefaultsAll')}</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    {t('followspots.defaultInt')}
+                  </label>
+                  <select
+                    disabled={isReadOnly}
+                    value={selectedSpot.defaultIntensity ?? '100'}
+                    onChange={(e) =>
+                      updateSpot(selectedSpot.id, { defaultIntensity: e.target.value })
+                    }
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1.5 text-xs font-mono text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
+                  >
+                    <option value="">{t('followspots.noneDefault')}</option>
+                    {['100', '75', '50', '25'].map((val) => (
+                      <option key={val} value={val}>
+                        {formatIntensityValue(val, project.intensityFormat || 'off_full')}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    {t('followspots.defaultSize')}
+                  </label>
+                  <select
+                    disabled={isReadOnly}
+                    value={selectedSpot.defaultSize ?? 'Half Body'}
+                    onChange={(e) => updateSpot(selectedSpot.id, { defaultSize: e.target.value })}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
+                  >
+                    <option value="">{t('followspots.noneDefault')}</option>
+                    {(project.beamSizes || []).map((sz) => (
+                      <option key={sz} value={sz}>
+                        {translateBeamSize(sz)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    {t('followspots.defaultColor')}
+                  </label>
+                  <select
+                    disabled={isReadOnly}
+                    value={selectedSpot.defaultColor ?? 'Open'}
+                    onChange={(e) => updateSpot(selectedSpot.id, { defaultColor: e.target.value })}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
+                  >
+                    <option value="">{t('followspots.noneDefault')}</option>
+                    {(selectedSpot.frames || []).map((f) => {
+                      const showCode =
+                        f.code.trim().toLowerCase() !== f.slot.trim().toLowerCase();
+                      return (
+                        <option key={f.id} value={f.code}>
+                          {showCode ? `${f.slot} · ${f.code} (${f.name})` : `${f.slot} (${f.name})`}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Boomerang Rack */}
@@ -664,16 +772,18 @@ export default function SpotsBoomerangTab({
                     className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-1.5 text-xs"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="font-mono font-bold text-zinc-400 w-10 shrink-0">
-                        {frame.slot}
-                      </span>
                       <span
                         className="w-4 h-4 rounded-sm border border-white/25 shrink-0"
                         style={{ backgroundColor: frame.hex }}
                       />
-                      <span className="font-mono font-bold text-zinc-100 shrink-0">
-                        {frame.code}
+                      <span className="font-mono font-black text-zinc-100 w-10 shrink-0">
+                        {frame.slot}
                       </span>
+                      {frame.code.trim().toLowerCase() !== frame.slot.trim().toLowerCase() && (
+                        <span className="font-mono text-zinc-400 shrink-0">
+                          {frame.code}
+                        </span>
+                      )}
                       <span className="text-zinc-300 truncate">{frame.name}</span>
                       {frame.brand !== 'Open' && (
                         <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] text-zinc-400 shrink-0">

@@ -30,6 +30,7 @@ export const DEFAULT_BEAM_SIZES = [
   'Head',
   'Head & Shoulders',
   'Bust',
+  'Half Body',
   'Waist',
   'Three-Quarter',
   'Full Body',
@@ -58,9 +59,9 @@ export const DEFAULT_GLOBAL_COLS = [
 ];
 
 export const DEFAULT_SPOT_COLS = [
+  { id: 'time', row: 1, visible: true },
   { id: 'pos', row: 2, visible: true },
   { id: 'intensity', row: 2, visible: true },
-  { id: 'time', row: 2, visible: true },
   { id: 'size', row: 3, visible: true },
   { id: 'color', row: 3, visible: true },
   { id: 'spotNotes', row: 4, visible: true }
@@ -110,6 +111,9 @@ export function createFollowspotTemplate(index, operatorId = '') {
     lensSetup: num <= 2 ? 'Short Throw 7°–14.5° · Soft Frost F5' : 'Long Throw 4.5°–8°',
     operatorId,
     boothNotes: '',
+    defaultIntensity: '100',
+    defaultSize: 'Half Body',
+    defaultColor: 'Open',
     frames: createDefaultBoomerang()
   };
 }
@@ -179,6 +183,9 @@ export function createDemoWorkspace() {
     lensSetup: 'Short Throw 7°–14.5° · Soft Frost F5',
     operatorId: opCharly.id,
     boothNotes: 'Keep edge slightly soft during ballads.',
+    defaultIntensity: '100',
+    defaultSize: 'Half Body',
+    defaultColor: 'Open',
     frames: [
       makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
       makeFrame('F1', 'L201', 'LEE', 'Full C.T. Blue', '#C2E0FF'),
@@ -197,6 +204,9 @@ export function createDemoWorkspace() {
     lensSetup: 'Short Throw 7°–14.5°',
     operatorId: opHan.id,
     boothNotes: 'Match FS 1 trim on center duet.',
+    defaultIntensity: '100',
+    defaultSize: 'Half Body',
+    defaultColor: 'Open',
     frames: [
       makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
       makeFrame('F1', 'L201', 'LEE', 'Full C.T. Blue', '#C2E0FF'),
@@ -215,6 +225,9 @@ export function createDemoWorkspace() {
     lensSetup: 'Long Throw 4.5°–8°',
     operatorId: opMati.id,
     boothNotes: 'Watch USR masking curtain clearance.',
+    defaultIntensity: '100',
+    defaultSize: 'Half Body',
+    defaultColor: 'Open',
     frames: [
       makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
       makeFrame('F1', 'L202', 'LEE', 'Half C.T. Blue', '#DBEEFF'),
@@ -233,6 +246,9 @@ export function createDemoWorkspace() {
     lensSetup: 'Long Throw 4.5°–8°',
     operatorId: opClaire.id,
     boothNotes: 'Tight pinspot focus for soloists.',
+    defaultIntensity: '100',
+    defaultSize: 'Half Body',
+    defaultColor: 'Open',
     frames: [
       makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
       makeFrame('F1', 'L202', 'LEE', 'Half C.T. Blue', '#DBEEFF'),
@@ -607,6 +623,9 @@ export function createDemoWorkspace() {
     lensSetup: '2°–5° Narrow',
     operatorId: opCharly.id,
     boothNotes: 'Hard crisp shutter edge for ghost scenes.',
+    defaultIntensity: '100',
+    defaultSize: 'Half Body',
+    defaultColor: 'Open',
     frames: [
       makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
       makeFrame('F1', 'L201', 'LEE', 'Full C.T. Blue', '#C2E0FF'),
@@ -623,6 +642,9 @@ export function createDemoWorkspace() {
     lensSetup: '4.5°–8°',
     operatorId: opMati.id,
     boothNotes: '',
+    defaultIntensity: '100',
+    defaultSize: 'Half Body',
+    defaultColor: 'Open',
     frames: [
       makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
       makeFrame('F1', 'L202', 'LEE', 'Half C.T. Blue', '#DBEEFF'),
@@ -638,6 +660,9 @@ export function createDemoWorkspace() {
     lensSetup: '4.5°–8°',
     operatorId: opClaire.id,
     boothNotes: '',
+    defaultIntensity: '100',
+    defaultSize: 'Half Body',
+    defaultColor: 'Open',
     frames: [
       makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
       makeFrame('F1', 'L205', 'LEE', 'Half C.T. Orange', '#FFD6B0'),
@@ -888,7 +913,7 @@ export function createDemoWorkspace() {
       lang: 'en',
       designerName: 'Alex Mercer (LD)',
       defaultVenue: 'Royal Court Theatre',
-      sidebarCollapsed: false,
+      sidebarCollapsed: true,
       showTooltips: true
     },
     operators,

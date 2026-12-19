@@ -1,8 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { ChevronDown, Search, Ban } from 'lucide-react';
+import { ChevronDown, Search, X } from 'lucide-react';
 import { COMMAND_LIST, COMMANDS_META } from '../../utils/tracking.js';
-import { translateWithDict } from '../../i18n/LangContext.jsx';
-import { useLang } from '../../i18n/LangContext.jsx';
+import { translateWithDict, useLang } from '../../i18n/LangContext.jsx';
 import { CommandIcon } from './CommandIcons.jsx';
 
 export default function CommandCombobox({
@@ -21,7 +20,7 @@ export default function CommandCombobox({
 
   const options = useMemo(() => {
     const q = query.trim().toLowerCase();
-    const list = COMMAND_LIST.map((cmdId) => {
+    return COMMAND_LIST.map((cmdId) => {
       const enLabel = translateWithDict('en', `commands.${cmdId}`);
       const esLabel = translateWithDict('es', `commands.${cmdId}`);
       const displayLabel = lang === 'es' ? esLabel : enLabel;
@@ -40,8 +39,7 @@ export default function CommandCombobox({
         item.id.toLowerCase().includes(q)
       );
     });
-    return [{ id: '', label: t('commands.noAction'), isClear: true }, ...list];
-  }, [query, lang, t]);
+  }, [query, lang]);
 
   useEffect(() => {
     if (!open) return;
@@ -82,7 +80,7 @@ export default function CommandCombobox({
       setOpen(false);
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActiveIdx((i) => Math.min(options.length - 1, i + 1));
+      if (options.length > 0) setActiveIdx((i) => Math.min(options.length - 1, i + 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
       setActiveIdx((i) => Math.max(0, i - 1));
@@ -102,8 +100,8 @@ export default function CommandCombobox({
         disabled={disabled}
         onClick={() => !disabled && setOpen((o) => !o)}
         onKeyDown={handleKeyDown}
-        className={`w-full flex items-center justify-between gap-1 rounded border text-left transition-colors ${
-          compact ? 'h-[26px] px-1.5 text-[10.5px]' : 'px-2 py-1 text-xs'
+        className={`w-full flex items-center justify-between gap-0.5 rounded border text-left transition-colors ${
+          compact ? 'h-[26px] px-1 text-[10.5px]' : 'px-2 py-1 text-xs'
         } ${
           disabled
             ? 'bg-zinc-950/60 border-zinc-800/70 opacity-75 cursor-default'
@@ -116,19 +114,22 @@ export default function CommandCombobox({
           {currentMeta ? (
             <>
               <CommandIcon cmd={value} className={`w-3.5 h-3.5 shrink-0 ${currentMeta.textClass}`} />
-              <span className={`font-bold uppercase tracking-wide text-[10px] truncate ${currentMeta.textClass}`}>
+              <span className={`font-bold uppercase tracking-wide text-[9.5px] truncate ${currentMeta.textClass}`}>
                 {currentLabel}
               </span>
             </>
           ) : isTracked ? (
-            <span className="text-zinc-500 italic text-[10.5px] font-medium truncate">
-              ↳ {t('commands.track')}
+            <span className="flex items-center min-w-0 text-zinc-400 italic text-[10px] font-medium">
+              <span className="not-italic font-sans text-[9.5px] leading-none opacity-70 mr-[1.5px] shrink-0">
+                ↳
+              </span>
+              <span className="truncate">{t('commands.track')}</span>
             </span>
           ) : (
             <span className="text-zinc-600 text-[11px]">—</span>
           )}
         </span>
-        {!disabled && !compact && <ChevronDown className="w-3 h-3 text-zinc-500 shrink-0" />}
+        {!disabled && <ChevronDown className="w-2.5 h-2.5 text-zinc-500 shrink-0" />}
       </button>
 
       {open && (
@@ -156,37 +157,44 @@ export default function CommandCombobox({
               const isSelected = opt.id === (value || '');
               return (
                 <button
-                  key={opt.id || '__none'}
+                  key={opt.id}
                   type="button"
                   onMouseEnter={() => setActiveIdx(idx)}
-                  onClick={() => choose(opt.id)}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    choose(opt.id);
+                  }}
                   className={`w-full px-2.5 py-1.5 flex items-center justify-between text-left text-xs transition-colors ${
                     isHighlighted ? 'bg-zinc-800' : 'hover:bg-zinc-800/60'
                   } ${isSelected ? 'ring-1 ring-inset ring-[#0A84FF]/40' : ''}`}
                 >
-                  {opt.isClear ? (
-                    <span className="flex items-center gap-2 text-zinc-400">
-                      <Ban className="w-3.5 h-3.5" />
-                      <span>{opt.label}</span>
-                    </span>
-                  ) : (
-                    <>
-                      <span className={`flex items-center gap-2 font-bold uppercase tracking-wider text-[10.5px] ${opt.meta.textClass}`}>
-                        <CommandIcon cmd={opt.id} className="w-3.5 h-3.5" />
-                        <span>{opt.label}</span>
-                      </span>
-                      {lang === 'es' && opt.enLabel !== opt.esLabel && (
-                        <span className="text-[10px] text-zinc-500 font-mono uppercase">{opt.enLabel}</span>
-                      )}
-                      {lang === 'en' && opt.enLabel !== opt.esLabel && (
-                        <span className="text-[10px] text-zinc-500 font-mono uppercase">{opt.esLabel}</span>
-                      )}
-                    </>
+                  <span className={`flex items-center gap-2 font-bold uppercase tracking-wider text-[10.5px] ${opt.meta.textClass}`}>
+                    <CommandIcon cmd={opt.id} className="w-3.5 h-3.5" />
+                    <span>{opt.label}</span>
+                  </span>
+                  {lang === 'es' && opt.enLabel !== opt.esLabel && (
+                    <span className="text-[10px] text-zinc-500 font-mono uppercase">{opt.enLabel}</span>
+                  )}
+                  {lang === 'en' && opt.enLabel !== opt.esLabel && (
+                    <span className="text-[10px] text-zinc-500 font-mono uppercase">{opt.esLabel}</span>
                   )}
                 </button>
               );
             })}
           </div>
+          {value && (
+            <button
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                choose('');
+              }}
+              className="w-full px-2.5 py-1.5 text-left text-[11px] font-medium text-zinc-400 hover:text-rose-300 hover:bg-zinc-800/80 border-t border-zinc-800 flex items-center gap-1.5 transition-colors"
+            >
+              <X className="w-3 h-3 shrink-0" />
+              <span>{t('cueSheet.clearField')}</span>
+            </button>
+          )}
         </div>
       )}
     </div>

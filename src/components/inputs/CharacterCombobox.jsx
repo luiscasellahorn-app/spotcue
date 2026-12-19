@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { Plus, UserCheck } from 'lucide-react';
+import { Plus, ChevronDown, X } from 'lucide-react';
 import { formatTargetDisplay } from '../../utils/tracking.js';
 import { useLang } from '../../i18n/LangContext.jsx';
 
@@ -134,31 +134,41 @@ export default function CharacterCombobox({
           disabled={disabled}
           onClick={openEditor}
           title={formatted.display || t('cueSheet.targetPlaceholder')}
-          className={`w-full h-[26px] px-1.5 rounded border text-left text-xs truncate transition-colors flex items-center justify-between gap-1 ${
+          className={`w-full h-[26px] px-1.5 rounded border text-left text-xs truncate transition-colors flex items-center justify-between gap-0.5 ${
             disabled
               ? 'bg-zinc-950/60 border-zinc-800/70 cursor-default'
               : 'bg-zinc-950 border-zinc-800 hover:border-zinc-600'
           }`}
         >
-          {formatted.display ? (
-            <span
-              className={`truncate ${
-                isInheritedDisplay ? 'text-zinc-500 italic' : 'text-white font-bold text-xs'
-              }`}
-            >
-              {isInheritedDisplay ? `↳ ${formatted.display}` : formatted.display}
-            </span>
-          ) : (
-            <span className="text-zinc-600 text-[11px] truncate">
-              {t('cueSheet.targetPlaceholder')}
-            </span>
-          )}
-          {formatted.isUnassignedInActiveCast && !isInheritedDisplay && (
-            <span
-              className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
-              title={t('cast.unassignedActiveTag', { cast: activeCast })}
-            />
-          )}
+          <span className="flex items-center min-w-0 truncate">
+            {formatted.display ? (
+              isInheritedDisplay ? (
+                <span className="flex items-center min-w-0 text-zinc-400 italic text-[11px]">
+                  <span className="not-italic font-sans text-[9.5px] leading-none opacity-70 mr-[1.5px] shrink-0">
+                    ↳
+                  </span>
+                  <span className="truncate">{formatted.display}</span>
+                </span>
+              ) : (
+                <span className="truncate text-white font-bold text-xs">
+                  {formatted.display}
+                </span>
+              )
+            ) : (
+              <span className="text-zinc-600 text-[10.5px] truncate">
+                {t('cueSheet.targetPlaceholder')}
+              </span>
+            )}
+          </span>
+          <span className="flex items-center gap-1 shrink-0">
+            {formatted.isUnassignedInActiveCast && !isInheritedDisplay && (
+              <span
+                className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0"
+                title={t('cast.unassignedActiveTag', { cast: activeCast })}
+              />
+            )}
+            {!disabled && <ChevronDown className="w-2.5 h-2.5 text-zinc-500 shrink-0" />}
+          </span>
         </button>
       ) : (
         <input
@@ -235,21 +245,20 @@ export default function CharacterCombobox({
                 </span>
               </button>
             )}
-
-            {value && (
-              <button
-                type="button"
-                onMouseDown={(e) => {
-                  e.preventDefault();
-                  selectName('');
-                }}
-                className="w-full px-2.5 py-1.5 text-left text-[11px] text-zinc-400 hover:bg-zinc-800 border-t border-zinc-800 flex items-center gap-1.5"
-              >
-                <UserCheck className="w-3 h-3 opacity-60" />
-                <span>Clear target</span>
-              </button>
-            )}
           </div>
+          {value && (
+            <button
+              type="button"
+              onMouseDown={(e) => {
+                e.preventDefault();
+                selectName('');
+              }}
+              className="w-full px-2.5 py-1.5 text-left text-[11px] font-medium text-zinc-400 hover:text-rose-300 hover:bg-zinc-800/80 border-t border-zinc-800 flex items-center gap-1.5 transition-colors"
+            >
+              <X className="w-3 h-3 shrink-0" />
+              <span>{t('cueSheet.clearField')}</span>
+            </button>
+          )}
         </div>
       )}
     </div>

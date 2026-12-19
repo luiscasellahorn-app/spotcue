@@ -214,36 +214,49 @@ export default function CueInspector({
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <CommandCombobox
-                      compact
-                      value={action.cmd || ''}
-                      isTracked={Boolean(cellTrack.isTracked)}
-                      disabled={isReadOnly}
-                      onSelect={(nextCmd) => {
-                        const nextAction = applyCommandAutoRules(
-                          action,
-                          nextCmd,
-                          project.intensityFormat || 'off_full',
-                          cellTrack
-                        );
-                        onUpdateSpotAction(cue.id, spot.id, nextAction);
-                      }}
-                    />
-                    <CharacterCombobox
-                      value={action.target || ''}
-                      inheritedValue={inherit ? eff.target : ''}
-                      characters={project.characters || []}
-                      castGroups={project.castGroups || []}
-                      activeCast={project.activeCast}
-                      targetDisplayMode={project.targetDisplayMode || 'character'}
-                      disabled={isReadOnly}
-                      onChange={(val) => patchField('target', val)}
-                      onAddCharacterToCast={onAddCharacterToCast}
-                    />
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-[104px] shrink-0">
+                      <CommandCombobox
+                        compact
+                        value={action.cmd || ''}
+                        isTracked={Boolean(cellTrack.isTracked)}
+                        disabled={isReadOnly}
+                        onSelect={(nextCmd) => {
+                          const nextAction = applyCommandAutoRules(
+                            action,
+                            nextCmd,
+                            project.intensityFormat || 'off_full',
+                            cellTrack,
+                            spot
+                          );
+                          onUpdateSpotAction(cue.id, spot.id, nextAction);
+                        }}
+                      />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <CharacterCombobox
+                        value={action.target || ''}
+                        inheritedValue={inherit ? eff.target : ''}
+                        characters={project.characters || []}
+                        castGroups={project.castGroups || []}
+                        activeCast={project.activeCast}
+                        targetDisplayMode={project.targetDisplayMode || 'character'}
+                        disabled={isReadOnly}
+                        onChange={(val) => patchField('target', val)}
+                        onAddCharacterToCast={onAddCharacterToCast}
+                      />
+                    </div>
+                    <div className="w-[56px] shrink-0">
+                      <StepperDurationInput
+                        heightClass="h-[26px]"
+                        value={action.time || ''}
+                        disabled={isReadOnly}
+                        onChange={(val) => patchField('time', val)}
+                      />
+                    </div>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-2 gap-1.5">
                     <PosCombobox
                       value={action.pos || ''}
                       inheritedValue={inherit ? eff.pos : ''}
@@ -256,11 +269,6 @@ export default function CueInspector({
                       intensityFormat={project.intensityFormat || 'off_full'}
                       disabled={isReadOnly}
                       onChange={(val) => patchField('intensity', val)}
-                    />
-                    <StepperDurationInput
-                      value={action.time || ''}
-                      disabled={isReadOnly}
-                      onChange={(val) => patchField('time', val)}
                     />
                   </div>
 

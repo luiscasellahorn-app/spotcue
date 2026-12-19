@@ -59,8 +59,11 @@ export default function SectionHeader({
         isDragOver ? 'ring-2 ring-inset ring-[#0A84FF] bg-[#0A84FF]/15' : ''
       }`}
     >
-      {/* Inner sticky wrapper pins section title + count + actions to the left viewport edge on horizontal scroll */}
-      <div className="sticky left-0 z-20 inline-flex items-center gap-2.5 pl-2.5 pr-3 py-1.5 border-l-[3px] border-l-[#0A84FF] bg-zinc-800/95">
+      {/* Inner sticky wrapper spans exact visible viewport width: title left, actions flush right */}
+      <div
+        style={{ width: 'var(--sheet-viewport-w, 100%)' }}
+        className="sticky left-0 z-20 flex items-center justify-between gap-3 px-3 py-1.5 border-l-[3px] border-l-[#0A84FF] bg-zinc-800/95"
+      >
         <div className="flex items-center gap-1.5 min-w-0">
           <button
             type="button"
@@ -108,7 +111,7 @@ export default function SectionHeader({
         </div>
 
         {!isReadOnly && (
-          <div className="flex items-center gap-1 pl-2 ml-0.5 border-l border-zinc-700/70 shrink-0">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={() => onAddCue(section.id)}

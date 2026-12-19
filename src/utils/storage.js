@@ -27,28 +27,73 @@ function isValidWorkspaceShape(data) {
   );
 }
 
+function migrateSingleProjectState(p, upgradeCols = false) {
+  if (!p || typeof p !== 'object') return p;
+  let nextBeamSizes = Array.isArray(p.beamSizes) ? [...p.beamSizes] : p.beamSizes;
+  if (
+    Array.isArray(nextBeamSizes) &&
+    !nextBeamSizes.some((b) => String(b).trim().toLowerCase() === 'half body')
+  ) {
+    const bustIdx = nextBeamSizes.findIndex((b) => String(b).trim().toLowerCase() === 'bust');
+    if (bustIdx !== -1) {
+      nextBeamSizes.splice(bustIdx + 1, 0, 'Half Body');
+    } else {
+      nextBeamSizes.push('Half Body');
+    }
+  }
+
+  const nextSpots = Array.isArray(p.spots)
+    ? p.spots.map((s) => ({
+        ...s,
+        defaultIntensity: s.defaultIntensity !== undefined ? s.defaultIntensity : '100',
+        defaultSize: s.defaultSize !== undefined ? s.defaultSize : 'Half Body',
+        defaultColor: s.defaultColor !== undefined ? s.defaultColor : 'Open'
+      }))
+    : p.spots;
+
+  let nextSpotCols = p.spotCols;
+  if (upgradeCols && Array.isArray(p.spotCols)) {
+    nextSpotCols = p.spotCols.map((c) => {
+      if (c.id === 'time') return { ...c, row: 1 };
+      if (c.id === 'spotNotes') return { ...c, visible: true };
+      return c;
+    });
+  }
+
+  return {
+    ...p,
+    globalWidth: p.globalWidth === 245 ? 184 : p.globalWidth,
+    beamSizes: nextBeamSizes,
+    spots: nextSpots,
+    spotCols: nextSpotCols
+  };
+}
+
 function migrateWorkspaceLayout(ws) {
   if (!ws || !Array.isArray(ws.projects)) return ws;
-  let changed = false;
+  if (ws.layoutRev === 3) return ws;
+
   const projects = ws.projects.map((p) => {
-    let nextP = p;
-    if (p.globalWidth === 245) {
-      changed = true;
-      nextP = {
-        ...p,
-        globalWidth: 184,
-        versions: Array.isArray(p.versions)
-          ? p.versions.map((v) =>
-              v?.snapshot?.globalWidth === 245
-                ? { ...v, snapshot: { ...v.snapshot, globalWidth: 184 } }
-                : v
-            )
-          : p.versions
-      };
-    }
-    return nextP;
+    const upgraded = migrateSingleProjectState(p, true);
+    const versions = Array.isArray(p.versions)
+      ? p.versions.map((v) =>
+          v?.snapshot
+            ? { ...v, snapshot: migrateSingleProjectState(v.snapshot, true) }
+            : v
+        )
+      : p.versions;
+    return { ...upgraded, versions };
   });
-  return changed ? { ...ws, projects } : ws;
+
+  return {
+    ...ws,
+    layoutRev: 3,
+    appPreferences: {
+      ...ws.appPreferences,
+      sidebarCollapsed: true
+    },
+    projects
+  };
 }
 
 export function loadWorkspace(createFallbackFn) {
@@ -67,7 +112,7 @@ export function loadWorkspace(createFallbackFn) {
   } catch (err) {
     console.warn('SpotCue storage read fallback triggered:', err);
   }
-  const initial = createFallbackFn();
+  const initial = { ...createFallbackFn(), layoutRev: 3 };
   saveWorkspace(initial);
   return initial;
 }
@@ -148,6 +193,9 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
       lensSetup: s.lensSetup || '',
       operatorId,
       boothNotes: s.boothNotes || '',
+      defaultIntensity: s.defaultIntensity ?? '100',
+      defaultSize: s.defaultSize ?? 'Half Body',
+      defaultColor: s.defaultColor ?? 'Open',
       frames: Array.isArray(s.frames) ? s.frames : []
     };
   });

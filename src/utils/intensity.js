@@ -27,22 +27,29 @@ export function formatIntensityValue(raw, intensityFormat = 'off_full') {
 export function getIntensityThermalClass(raw) {
   const num = typeof raw === 'number' ? raw : parseIntensityNumeric(raw);
   if (num === null) return 'text-zinc-500';
-  if (num === 0) return 'text-zinc-500';
-  if (num <= 39) return 'text-rose-400';
-  if (num <= 74) return 'text-amber-300';
+  if (num === 0) return 'text-rose-400';
+  if (num <= 35) return 'text-orange-400';
+  if (num <= 64) return 'text-amber-300';
+  if (num <= 89) return 'text-lime-300';
   return 'text-emerald-400';
 }
 
 export function getIntensityPillClasses(raw) {
   const num = typeof raw === 'number' ? raw : parseIntensityNumeric(raw);
-  if (num === null || num === 0) {
+  if (num === null) {
     return 'bg-zinc-800/80 text-zinc-400 border-zinc-700';
   }
-  if (num <= 39) {
+  if (num === 0) {
     return 'bg-rose-950/70 text-rose-300 border-rose-500/40';
   }
-  if (num <= 74) {
+  if (num <= 35) {
+    return 'bg-orange-950/70 text-orange-300 border-orange-500/40';
+  }
+  if (num <= 64) {
     return 'bg-amber-950/70 text-amber-200 border-amber-500/40';
+  }
+  if (num <= 89) {
+    return 'bg-lime-950/70 text-lime-300 border-lime-500/40';
   }
   return 'bg-emerald-950/70 text-emerald-300 border-emerald-500/40';
 }

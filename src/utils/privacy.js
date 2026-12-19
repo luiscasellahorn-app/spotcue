@@ -56,6 +56,9 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       fixtureModel: spot.fixtureModel || '',
       lensSetup: spot.lensSetup || '',
       boothNotes: spot.boothNotes || '',
+      defaultIntensity: spot.defaultIntensity ?? '100',
+      defaultSize: spot.defaultSize ?? 'Half Body',
+      defaultColor: spot.defaultColor ?? 'Open',
       assignedOperator: sanitizeOperatorBrief(op),
       frames: (spot.frames || []).map((f) => ({
         id: f.id,

@@ -155,6 +155,7 @@ export default function ColumnsOrderModal({
             <div className="space-y-1.5">
               {spotCols.map((col, idx) => {
                 const isNoteField = col.id === 'spotNotes';
+                const isTimeField = col.id === 'time';
                 return (
                   <div
                     key={col.id}
@@ -176,6 +177,10 @@ export default function ColumnsOrderModal({
                       {isNoteField ? (
                         <span className="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] text-zinc-400">
                           {t('cueSheet.row4')}
+                        </span>
+                      ) : isTimeField ? (
+                        <span className="px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] text-zinc-400">
+                          {t('cueSheet.row1')}
                         </span>
                       ) : !isCompact ? (
                         <div className="inline-flex rounded bg-zinc-900 border border-zinc-800 p-0.5">
@@ -204,7 +209,7 @@ export default function ColumnsOrderModal({
                         </span>
                       )}
 
-                      {!isNoteField && (
+                      {!isNoteField && !isTimeField && (
                         <div className="flex items-center gap-0.5">
                           <button
                             type="button"

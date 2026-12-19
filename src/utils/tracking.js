@@ -110,26 +110,64 @@ export function createEmptySpotAction() {
 }
 
 /**
- * Applies Section 2 automatic command rules when user picks a command.
+ * Resolves configurable per-spot auto-fill defaults (defaulting to 100/FULL, Half Body, Open).
  */
-export function applyCommandAutoRules(prevAction = {}, newCmd, intensityFormat = 'off_full', trackedCell = null) {
+export function getSpotAutoDefaults(spot, intensityFormat = 'off_full') {
+  const rawInt = spot?.defaultIntensity !== undefined ? spot.defaultIntensity : '100';
+  const intensity =
+    String(rawInt).trim() === '' ? '' : formatIntensityValue(rawInt, intensityFormat);
+  const size = spot?.defaultSize !== undefined ? spot.defaultSize : 'Half Body';
+  const desiredColor = spot?.defaultColor !== undefined ? spot.defaultColor : 'Open';
+
+  let color = '';
+  if (desiredColor) {
+    const matched = findFrameForCode(spot, desiredColor);
+    if (matched) {
+      color = matched.code;
+    } else if (desiredColor === 'Open' && spot?.frames?.length) {
+      color = spot.frames[0].code;
+    } else {
+      color = desiredColor;
+    }
+  }
+
+  return { intensity, size, color };
+}
+
+/**
+ * Applies Section 2 automatic command rules + per-spot defaults when user picks a command.
+ */
+export function applyCommandAutoRules(
+  prevAction = {},
+  newCmd,
+  intensityFormat = 'off_full',
+  trackedCell = null,
+  spot = null
+) {
   const base = { ...createEmptySpotAction(), ...prevAction };
   if (!newCmd) {
     return {
-      ...base,
-      cmd: ''
+      ...createEmptySpotAction(),
+      spotNotes: base.spotNotes || ''
     };
   }
 
   const fullStr = formatIntensityValue(100, intensityFormat);
   const offStr = formatIntensityValue(0, intensityFormat);
+  const defaults = getSpotAutoDefaults(spot, intensityFormat);
   const next = { ...base, cmd: newCmd };
 
   switch (newCmd) {
     case 'fade_in':
     case 'iris_in': {
       if (!next.intensity || parseIntensityNumeric(next.intensity) === 0) {
-        next.intensity = fullStr;
+        next.intensity = defaults.intensity || fullStr;
+      }
+      if (!next.size && !trackedCell?.wasActiveBefore && defaults.size) {
+        next.size = defaults.size;
+      }
+      if (!next.color && !trackedCell?.wasActiveBefore && defaults.color) {
+        next.color = defaults.color;
       }
       if (!next.time) {
         next.time = '2s';
@@ -139,7 +177,13 @@ export function applyCommandAutoRules(prevAction = {}, newCmd, intensityFormat =
     case 'snap_in': {
       next.time = '0s';
       if (!next.intensity || parseIntensityNumeric(next.intensity) === 0) {
-        next.intensity = fullStr;
+        next.intensity = defaults.intensity || fullStr;
+      }
+      if (!next.size && !trackedCell?.wasActiveBefore && defaults.size) {
+        next.size = defaults.size;
+      }
+      if (!next.color && !trackedCell?.wasActiveBefore && defaults.color) {
+        next.color = defaults.color;
       }
       break;
     }
@@ -158,6 +202,12 @@ export function applyCommandAutoRules(prevAction = {}, newCmd, intensityFormat =
     }
     case 'standby': {
       // Standby never forces intensity or fade time
+      if (!next.size && !trackedCell?.wasActiveBefore && defaults.size) {
+        next.size = defaults.size;
+      }
+      if (!next.color && !trackedCell?.wasActiveBefore && defaults.color) {
+        next.color = defaults.color;
+      }
       break;
     }
     case 'slide': {
@@ -234,7 +284,10 @@ export function formatFrameLabel(spot, colorCode) {
   if (!colorCode) return '';
   const frame = findFrameForCode(spot, colorCode);
   if (!frame) return colorCode;
-  return `${frame.slot} ■ ${frame.code}`;
+  if (frame.slot.trim().toLowerCase() === frame.code.trim().toLowerCase()) {
+    return frame.slot;
+  }
+  return `${frame.slot} · ${frame.code}`;
 }
 
 /**

@@ -55,8 +55,26 @@ export default function CueSheetTable({
   const [quickEditSpotId, setQuickEditSpotId] = useState(null);
   const [footerDragSecId, setFooterDragSecId] = useState(null);
   const popoverRef = useRef(null);
+  const scrollContainerRef = useRef(null);
   const lastCustomSpotIdsRef = useRef(null);
   const resizeRef = useRef({ active: false, startX: 0, startW: 184 });
+  const [containerWidth, setContainerWidth] = useState(1380);
+
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return undefined;
+    const measure = () => {
+      if (el.clientWidth > 0) setContainerWidth(el.clientWidth);
+    };
+    measure();
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(measure);
+      ro.observe(el);
+      return () => ro.disconnect();
+    }
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [sheetViewMode]);
 
   useEffect(() => {
     if (!quickEditSpotId) return;
@@ -76,7 +94,14 @@ export default function CueSheetTable({
     : spots.filter((s) => visibleSpotIds.includes(s.id));
 
   const isCompact = project.spotDensity !== 'stacked';
-  const spotColWidth = isCompact ? 252 : 224;
+  const globalW = project.globalWidth || 184;
+  // Adaptive bounded width for up to 4 spots: never stretches filtered spots, compresses smoothly when sidebar opens
+  const availForSpots = Math.max(0, (containerWidth || 1380) - 14 - 50 - globalW);
+  const minSpotW = isCompact ? 238 : 216;
+  const maxSpotW = isCompact ? 304 : 260;
+  const spotColWidth = Math.round(
+    Math.max(minSpotW, Math.min(maxSpotW, availForSpots / 4))
+  );
   const opById = new Map(operators.map((op) => [op.id, op]));
 
   const spotCols = project.spotCols || [];
@@ -88,13 +113,16 @@ export default function CueSheetTable({
     color: t('cueSheet.colorFull')
   };
 
-  const visibleTechCols = spotCols.filter((c) => c.visible && c.id !== 'spotNotes');
+  const showSpotTime = spotCols.some((c) => c.id === 'time' && c.visible);
+  const visibleLine2Cols = spotCols.filter(
+    (c) => c.visible && c.id !== 'spotNotes' && c.id !== 'time'
+  );
   const row2Legend = isCompact
-    ? visibleTechCols.map((c) => fullLabelMap[c.id] || c.id)
-    : visibleTechCols.filter((c) => c.row === 2).map((c) => fullLabelMap[c.id] || c.id);
+    ? visibleLine2Cols.map((c) => fullLabelMap[c.id] || c.id)
+    : visibleLine2Cols.filter((c) => c.row === 2).map((c) => fullLabelMap[c.id] || c.id);
   const row3Legend = isCompact
     ? []
-    : visibleTechCols.filter((c) => c.row === 3).map((c) => fullLabelMap[c.id] || c.id);
+    : visibleLine2Cols.filter((c) => c.row === 3).map((c) => fullLabelMap[c.id] || c.id);
 
   // Smart Toggle on "All": switches to All, or toggles back to previous custom selection
   const handleAllSpotsClick = () => {
@@ -343,7 +371,11 @@ export default function CueSheetTable({
       {sheetViewMode === 'timeline' ? (
         renderTimelineSlot()
       ) : (
-        <div className="flex-1 overflow-auto min-h-0 bg-zinc-950">
+        <div
+          ref={scrollContainerRef}
+          style={{ '--sheet-viewport-w': containerWidth ? `${containerWidth}px` : '100%' }}
+          className="flex-1 overflow-auto min-h-0 bg-zinc-950"
+        >
           <div className="min-w-full w-max pb-56">
             {/* Sticky Table Header */}
             <div
@@ -358,7 +390,7 @@ export default function CueSheetTable({
 
               {/* Sticky Left Resizable Global Column Header (left-[50px]) */}
               <div
-                style={{ width: project.globalWidth || 184 }}
+                style={{ width: globalW }}
                 className="sticky left-[50px] z-30 shrink-0 bg-zinc-900 border-r border-zinc-700/90 shadow-[6px_0_12px_-6px_rgba(0,0,0,0.8)] px-1.5 py-1.5 flex flex-col justify-center gap-0.5 text-left"
               >
                 <div className="flex items-center justify-between uppercase tracking-wider text-zinc-300 font-semibold">
@@ -377,7 +409,7 @@ export default function CueSheetTable({
                 )}
               </div>
 
-              {/* Fixed-Width Followspot Column Headers with Operator Name + Quick Edit Popover */}
+              {/* Fixed/Adaptive Followspot Column Headers with Operator Name + Quick Edit Popover */}
               {visibleSpots.map((spot) => {
                 const op = spot.operatorId ? opById.get(spot.operatorId) : null;
                 const bdaySoon = op ? isBirthdayUpcoming(op.birthday) : false;
@@ -436,8 +468,13 @@ export default function CueSheetTable({
                     </div>
 
                     {/* Full-word dynamic field legend synced with Cue Fields */}
-                    <div className="text-[9.5px] font-sans text-zinc-400 mt-0.5 truncate">
-                      {row2Legend.join(' · ')}
+                    <div className="flex items-center justify-between gap-1 text-[9.5px] font-sans text-zinc-400 mt-0.5">
+                      <span className="truncate">{row2Legend.join(' · ')}</span>
+                      {showSpotTime && (
+                        <span className="text-zinc-500 font-mono shrink-0">
+                          {t('cueSheet.timeFull')}
+                        </span>
+                      )}
                     </div>
                     {row3Legend.length > 0 && (
                       <div className="text-[9.5px] font-sans text-zinc-400 truncate">
@@ -517,25 +554,31 @@ export default function CueSheetTable({
                           </select>
                         </div>
 
-                        {/* Compact Boomerang Overview */}
+                        {/* Compact Boomerang Overview ([ ■ | F# | Code ]) */}
                         <div className="space-y-1">
                           <div className="text-[10px] font-semibold text-zinc-400">
                             {t('followspots.boomerangTitle')}
                           </div>
                           <div className="flex flex-wrap gap-1">
-                            {(spot.frames || []).map((f) => (
-                              <span
-                                key={f.id}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 font-mono text-[10px]"
-                              >
-                                <span className="font-bold text-zinc-200">{f.slot}</span>
+                            {(spot.frames || []).map((f) => {
+                              const showChipCode =
+                                f.code.trim().toLowerCase() !== f.slot.trim().toLowerCase();
+                              return (
                                 <span
-                                  className="w-2 h-2 rounded-[2px] border border-white/25"
-                                  style={{ backgroundColor: f.hex }}
-                                />
-                                <span className="text-zinc-400">{f.code}</span>
-                              </span>
-                            ))}
+                                  key={f.id}
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-zinc-950 border border-zinc-800 font-mono text-[10px]"
+                                >
+                                  <span
+                                    className="w-2 h-2 rounded-[2px] border border-white/25"
+                                    style={{ backgroundColor: f.hex }}
+                                  />
+                                  <span className="font-bold text-zinc-100">{f.slot}</span>
+                                  {showChipCode && (
+                                    <span className="text-zinc-400">{f.code}</span>
+                                  )}
+                                </span>
+                              );
+                            })}
                           </div>
                         </div>
 
@@ -598,6 +641,7 @@ export default function CueSheetTable({
                             cue={cue}
                             project={project}
                             visibleSpots={visibleSpots}
+                            spotColWidth={spotColWidth}
                             trackingForCue={trackingByCue[cue.id]}
                             isSelected={selectedCueId === cue.id}
                             isReadOnly={isReadOnly}

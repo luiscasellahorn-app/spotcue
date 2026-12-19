@@ -29,6 +29,7 @@ export default function CueRow({
   cue,
   project,
   visibleSpots,
+  spotColWidth: spotColWidthProp,
   trackingForCue,
   isSelected,
   isReadOnly,
@@ -64,7 +65,7 @@ export default function CueRow({
   }, [cue.trigger, project.globalWidth]);
 
   const isCompact = project.spotDensity !== 'stacked';
-  const spotColWidth = isCompact ? 252 : 224;
+  const spotColWidth = spotColWidthProp || (isCompact ? 268 : 232);
 
   const globalColsMap = Object.fromEntries(
     (project.globalCols || []).map((c) => [c.id, c.visible])
@@ -75,7 +76,10 @@ export default function CueRow({
   const showNotes = globalColsMap.notes !== false;
 
   const spotCols = project.spotCols || [];
-  const visibleTechFields = spotCols.filter((c) => c.visible && c.id !== 'spotNotes');
+  const showSpotTime = spotCols.some((c) => c.id === 'time' && c.visible);
+  const visibleTechFields = spotCols.filter(
+    (c) => c.visible && c.id !== 'spotNotes' && c.id !== 'time'
+  );
   const row2Fields = isCompact
     ? visibleTechFields
     : visibleTechFields.filter((c) => c.row === 2);
@@ -83,11 +87,8 @@ export default function CueRow({
     ? []
     : visibleTechFields.filter((c) => c.row === 3);
 
-  // Uniform note row alignment across all columns in this cue row
+  // Spot notes rule: visible in all spots when enabled, or ONLY on the specific spot that has a note when disabled
   const showFsNotesCol = spotCols.some((c) => c.id === 'spotNotes' && c.visible);
-  const rowHasAnySpotNote =
-    showFsNotesCol ||
-    visibleSpots.some((s) => Boolean(cue.spots?.[s.id]?.spotNotes));
 
   const cycleFlag = (e) => {
     e.stopPropagation();
@@ -120,16 +121,17 @@ export default function CueRow({
     onUpdateSpotAction(cue.id, spotId, nextAction);
   };
 
-  const handleCommandSelect = (spotId, newCmd) => {
-    const cellTrack = trackingForCue?.[spotId];
-    const prevAction = cue.spots?.[spotId] || {};
+  const handleCommandSelect = (spot, newCmd) => {
+    const cellTrack = trackingForCue?.[spot.id];
+    const prevAction = cue.spots?.[spot.id] || {};
     const nextAction = applyCommandAutoRules(
       prevAction,
       newCmd,
       project.intensityFormat || 'off_full',
-      cellTrack
+      cellTrack,
+      spot
     );
-    onUpdateSpotAction(cue.id, spotId, nextAction);
+    onUpdateSpotAction(cue.id, spot.id, nextAction);
   };
 
   const renderSpotField = (fieldId, spot, action, cellTrack) => {
@@ -141,7 +143,7 @@ export default function CueRow({
     switch (fieldId) {
       case 'pos':
         return (
-          <div key="pos" className={isCompact ? 'w-[36px] shrink-0' : 'flex-1 min-w-[50px]'}>
+          <div key="pos" className={isCompact ? 'flex-[0.72] min-w-[43px]' : 'flex-1 min-w-[50px]'}>
             <PosCombobox
               value={action.pos || ''}
               inheritedValue={inherit ? eff.pos : ''}
@@ -152,7 +154,7 @@ export default function CueRow({
         );
       case 'intensity':
         return (
-          <div key="intensity" className={isCompact ? 'w-[42px] shrink-0' : 'flex-1 min-w-[54px]'}>
+          <div key="intensity" className={isCompact ? 'flex-[0.85] min-w-[48px]' : 'flex-1 min-w-[54px]'}>
             <IntensityCombobox
               value={action.intensity || ''}
               inheritedValue={inherit ? eff.intensity : ''}
@@ -162,19 +164,9 @@ export default function CueRow({
             />
           </div>
         );
-      case 'time':
-        return (
-          <div key="time" className={isCompact ? 'w-[34px] shrink-0' : 'w-[46px] shrink-0'}>
-            <StepperDurationInput
-              value={action.time || ''}
-              disabled={isReadOnly}
-              onChange={(val) => handleFieldChange(spot.id, 'time', val)}
-            />
-          </div>
-        );
       case 'size':
         return (
-          <div key="size" className={isCompact ? 'flex-1 min-w-[56px]' : 'flex-1 min-w-[70px]'}>
+          <div key="size" className={isCompact ? 'flex-[1.15] min-w-[58px]' : 'flex-1 min-w-[70px]'}>
             <SizeCombobox
               value={action.size || ''}
               inheritedValue={inherit ? eff.size : ''}
@@ -186,7 +178,7 @@ export default function CueRow({
         );
       case 'color':
         return (
-          <div key="color" className={isCompact ? 'w-[66px] shrink-0' : 'flex-[1.2] min-w-[82px]'}>
+          <div key="color" className={isCompact ? 'flex-[1.2] min-w-[68px]' : 'flex-[1.2] min-w-[82px]'}>
             <ColorFrameCombobox
               value={action.color || ''}
               inheritedValue={inherit ? eff.color : ''}
@@ -204,7 +196,13 @@ export default function CueRow({
   const globalWidth = project.globalWidth || 184;
   const numLen = String(cue.num || '').length;
   const numFontClass =
-    numLen >= 4 ? 'text-[16px]' : numLen === 3 ? 'text-[19px]' : 'text-[24px]';
+    numLen >= 5
+      ? 'text-[12.5px]'
+      : numLen === 4
+        ? 'text-[15px]'
+        : numLen === 3
+          ? 'text-[19px]'
+          : 'text-[24px]';
 
   return (
     <div
@@ -477,8 +475,8 @@ export default function CueRow({
           </div>
         )}
 
-        {/* Bottom-pinned General Note (22px) */}
-        {showNotes && (
+        {/* Bottom-pinned General Note (22px): shown when Notes column enabled OR cue already has a note */}
+        {(showNotes || Boolean(cue.notes && String(cue.notes).trim())) && (
           <div className="mt-auto">
             <input
               type="text"
@@ -492,7 +490,7 @@ export default function CueRow({
         )}
       </div>
 
-      {/* Fixed-Width Followspot Columns with Subtle Accent Tint */}
+      {/* Adaptive Followspot Columns with Subtle Accent Tint */}
       {visibleSpots.map((spot, spotIdx) => {
         const cellTrack = trackingForCue?.[spot.id] || {};
         const action = cue.spots?.[spot.id] || {};
@@ -504,6 +502,8 @@ export default function CueRow({
               ? eff.target
               : '';
         const isLastSpot = spotIdx === visibleSpots.length - 1;
+        const shouldShowSpotNote =
+          showFsNotesCol || Boolean(action.spotNotes && String(action.spotNotes).trim());
 
         return (
           <div
@@ -518,15 +518,15 @@ export default function CueRow({
               isLastSpot ? 'rounded-r-md' : 'border-r border-zinc-800/90'
             }`}
           >
-            {/* Line 1 (26px): UPPERCASE Command + Bold White Target */}
+            {/* Line 1 (26px): [ UPPERCASE Command | Bold White Target | Fade Time ] */}
             <div className="flex items-center gap-1 h-[26px] text-left">
-              <div className="w-[92px] shrink-0">
+              <div className="w-[96px] shrink-0">
                 <CommandCombobox
                   compact
                   value={action.cmd || ''}
                   isTracked={Boolean(cellTrack.isTracked)}
                   disabled={isReadOnly}
-                  onSelect={(nextCmd) => handleCommandSelect(spot.id, nextCmd)}
+                  onSelect={(nextCmd) => handleCommandSelect(spot, nextCmd)}
                 />
               </div>
               <div className="flex-1 min-w-0">
@@ -542,9 +542,19 @@ export default function CueRow({
                   onAddCharacterToCast={onAddCharacterToCast}
                 />
               </div>
+              {showSpotTime && (
+                <div className="w-[48px] shrink-0">
+                  <StepperDurationInput
+                    heightClass="h-[26px]"
+                    value={action.time || ''}
+                    disabled={isReadOnly}
+                    onChange={(val) => handleFieldChange(spot.id, 'time', val)}
+                  />
+                </div>
+              )}
             </div>
 
-            {/* Line 2 (24px): All fields in compact 2L mode, or Row 2 fields in stacked 3L mode */}
+            {/* Line 2 (24px): Pos, Intensity, Size, Frame/Color (or Row 2 fields in stacked mode) */}
             {row2Fields.length > 0 && (
               <div className={`flex items-center h-[24px] text-left ${isCompact ? 'gap-0.5' : 'gap-1'}`}>
                 {row2Fields.map((col) => renderSpotField(col.id, spot, action, cellTrack))}
@@ -558,8 +568,8 @@ export default function CueRow({
               </div>
             )}
 
-            {/* Bottom-pinned Uniform Note Row (22px) across all spots in cue */}
-            {rowHasAnySpotNote && (
+            {/* Bottom-pinned Note Row (22px): shown on all spots if Spot Note col enabled, or ONLY on spots with a note if disabled */}
+            {shouldShowSpotNote && (
               <div className="mt-auto">
                 <input
                   type="text"
