@@ -8,10 +8,10 @@ export function buildSectionSpans(sections = [], orderedCues = [], cueXById = {}
   sections.forEach((sec, idx) => {
     const secCues = orderedCues.filter((c) => c.sectionId === sec.id);
     let startX = 0;
-    if (idx === 0) {
+    if (secCues.length > 0 && cueXById[secCues[0].id] !== undefined) {
+      startX = Math.max(0, cueXById[secCues[0].id]);
+    } else if (idx === 0) {
       startX = 0;
-    } else if (secCues.length > 0 && cueXById[secCues[0].id] !== undefined) {
-      startX = Math.max(0, cueXById[secCues[0].id] - 28);
     } else if (spans.length > 0) {
       startX = spans[spans.length - 1].endX;
     }
@@ -66,54 +66,72 @@ export function SectionHeaderRuler({
         ))}
       </div>
 
-      {/* Bottom row: Clickable Cue Markers anchored so Q# aligns directly with clip startX */}
+      {/* Bottom row: Single divided [ Q# | TC ] pill anchored so Q# compartment center aligns with x */}
       <div className="relative h-7 bg-zinc-950/80">
         {orderedCues.map((cue) => {
           const x = cueXById[cue.id] ?? 0;
           const isSelected = cue.id === selectedCueId;
           const isTC = (cue.timeMode || 'tc') === 'tc';
+          const qCellW = Math.max(28, Math.round((String(cue.num || '').length + 1) * 7.2 + 10));
+          const tickColor = isSelected
+            ? 'bg-[#0A84FF]'
+            : cue.flag === 'critical'
+              ? 'bg-rose-500/80'
+              : cue.flag === 'attention'
+                ? 'bg-amber-400/80'
+                : 'bg-zinc-600';
+
           return (
             <React.Fragment key={cue.id}>
               <span
                 aria-hidden="true"
                 style={{ left: x }}
-                className="absolute bottom-0 w-px h-1.5 bg-zinc-600 pointer-events-none"
+                className={`absolute top-[23px] bottom-0 w-px pointer-events-none ${tickColor}`}
               />
               <button
                 type="button"
                 onClick={() => onSelectCue(cue.id)}
-                style={{ left: x }}
-                className={`absolute top-1 -translate-x-3 inline-flex items-center gap-1 pr-1.5 pl-0.5 py-0.5 rounded border text-[10px] font-mono tabular-nums whitespace-nowrap transition-colors ${
+                style={{ left: x - Math.round(qCellW / 2) }}
+                className={`absolute top-[3px] h-[20px] inline-flex items-center rounded-[5px] border font-mono text-[10px] tabular-nums whitespace-nowrap transition-colors ${
                   isSelected
-                    ? 'bg-[#0A84FF]/25 border-[#409CFF] text-white z-10 shadow-sm'
-                    : 'bg-zinc-950/90 border-zinc-800/90 text-zinc-300 hover:border-zinc-500'
+                    ? 'border-[#409CFF] bg-zinc-900 text-white z-20 shadow-sm'
+                    : 'border-zinc-700/95 bg-zinc-950/95 text-zinc-200 hover:border-zinc-500 z-10'
                 }`}
               >
                 {cue.flag === 'critical' && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 -ml-1.5 mr-0.5 shrink-0" />
+                  <span className="pointer-events-none absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-rose-500 ring-[1.5px] ring-zinc-950" />
                 )}
                 {cue.flag === 'attention' && (
-                  <span className="w-1.5 h-1.5 rounded-full bg-amber-400 -ml-1.5 mr-0.5 shrink-0" />
+                  <span className="pointer-events-none absolute left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-amber-400 ring-[1.5px] ring-zinc-950" />
                 )}
+
                 <span
-                  className={`px-1.5 py-[1px] rounded font-bold leading-none ${
-                    isSelected
-                      ? 'bg-[#0A84FF] text-white'
-                      : 'bg-zinc-800 border border-zinc-700 text-zinc-100'
-                  }`}
+                  style={{ width: qCellW }}
+                  className={`h-full inline-flex items-center justify-center font-bold shrink-0 ${
+                    cue.timecode || cue.isVisual ? 'rounded-l-[4px]' : 'rounded-[4px]'
+                  } ${isSelected ? 'bg-[#0A84FF] text-white' : 'bg-zinc-800/90 text-zinc-100'}`}
                 >
                   Q{cue.num}
                 </span>
-                {cue.timecode && (
+
+                {(cue.timecode || cue.isVisual) && (
                   <span
-                    className={`text-[9.5px] ${
-                      isSelected ? 'text-white/95' : isTC ? 'text-[#4ADE80]' : 'text-zinc-400'
+                    className={`h-full inline-flex items-center gap-1 px-1.5 border-l ${
+                      isSelected ? 'border-[#409CFF]/60 bg-[#0A84FF]/15' : 'border-zinc-700/90'
                     }`}
                   >
-                    {cue.timecode}
+                    {cue.timecode && (
+                      <span
+                        className={`text-[9.5px] ${
+                          isSelected ? 'text-white' : isTC ? 'text-[#4ADE80]' : 'text-zinc-400'
+                        }`}
+                      >
+                        {cue.timecode}
+                      </span>
+                    )}
+                    {cue.isVisual && <Eye className="w-2.5 h-2.5 text-sky-300 shrink-0" />}
                   </span>
                 )}
-                {cue.isVisual && <Eye className="w-2.5 h-2.5 text-sky-300 shrink-0" />}
               </button>
             </React.Fragment>
           );
@@ -132,7 +150,12 @@ export function SectionHeaderRuler({
   );
 }
 
-export default function SectionBands({ spans }) {
+export default function SectionBands({
+  spans,
+  orderedCues = [],
+  cueXById = {},
+  selectedCueId = null
+}) {
   return (
     <div className="absolute inset-0 pointer-events-none z-0">
       {spans.map((sp) => (
@@ -144,6 +167,25 @@ export default function SectionBands({ spans }) {
           }`}
         />
       ))}
+
+      {orderedCues.map((cue) => {
+        const x = cueXById[cue.id] ?? 0;
+        const isSelected = cue.id === selectedCueId;
+        const lineColor = isSelected
+          ? 'border-[#0A84FF]/70'
+          : cue.flag === 'critical'
+            ? 'border-rose-500/50'
+            : cue.flag === 'attention'
+              ? 'border-amber-400/50'
+              : 'border-zinc-700/50';
+        return (
+          <div
+            key={`guide-${cue.id}`}
+            style={{ left: x }}
+            className={`absolute inset-y-0 w-0 border-l border-dashed ${lineColor}`}
+          />
+        );
+      })}
     </div>
   );
 }

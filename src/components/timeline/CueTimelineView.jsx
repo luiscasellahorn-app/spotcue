@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useRef } from 'react';
 import { Clock, Hash, Crosshair, Users, ZoomIn, ZoomOut, Maximize2, Search, X } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import {
@@ -9,8 +9,9 @@ import {
 import { isBirthdayUpcoming } from '../../utils/privacy.js';
 import { hexToRgba } from '../cuesheet/CueRow.jsx';
 import { COMMANDS_META, findFrameForCode, formatTargetDisplay } from '../../utils/tracking.js';
+import { CommandIcon } from '../inputs/CommandIcons.jsx';
 import SectionBands, { SectionHeaderRuler, buildSectionSpans } from './SectionBands.jsx';
-import TimelineClip4Bands from './TimelineClip4Bands.jsx';
+import TimelineClip4Bands, { computeRampPx } from './TimelineClip4Bands.jsx';
 
 const LEFT_HEADER_W = 192; // w-48
 
@@ -25,6 +26,7 @@ export default function CueTimelineView({
 }) {
   const { t } = useLang();
   const scrollRef = useRef(null);
+  const zoomAnchorRef = useRef(null);
   const axisSummary = useMemo(() => computeTimelineAxis(orderedCues), [orderedCues]);
 
   const [axisMode, setAxisMode] = useState(() =>
@@ -47,25 +49,10 @@ export default function CueTimelineView({
     }
   }, [axisSummary.hasAnyTimecode, axisMode]);
 
-  // Trackpad pinch (ctrlKey) or Cmd/Shift + Wheel zoom inside timeline canvas
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return undefined;
-    const onWheel = (e) => {
-      if (e.ctrlKey || e.metaKey || e.shiftKey) {
-        e.preventDefault();
-        const delta = -e.deltaY * (e.ctrlKey ? 0.45 : 0.18);
-        setZoom((z) => Math.max(15, Math.min(240, Math.round(z + delta))));
-      }
-    };
-    el.addEventListener('wheel', onWheel, { passive: false });
-    return () => el.removeEventListener('wheel', onWheel);
-  }, []);
-
   const scale = zoom / 100;
   const pxPerSec = 5.2 * scale;
   const LEFT_PAD = Math.round(Math.max(36, 72 * Math.min(1, scale)));
-  const RIGHT_PAD = Math.round(Math.max(70, 140 * Math.min(1, scale)));
+  const RIGHT_PAD = Math.round(Math.max(130, 190 * Math.min(1, scale)));
 
   const { cueXById, trackWidth } = useMemo(() => {
     const map = {};
@@ -80,7 +67,7 @@ export default function CueTimelineView({
       });
       return {
         cueXById: map,
-        trackWidth: Math.max(520, Math.round(LEFT_PAD + (orderedCues.length - 1) * stepPx + 220))
+        trackWidth: Math.max(520, Math.round(LEFT_PAD + (orderedCues.length - 1) * stepPx + 240))
       };
     }
 
@@ -98,6 +85,78 @@ export default function CueTimelineView({
 
     return { cueXById: map, trackWidth: Math.round(maxRight) };
   }, [orderedCues, axisMode, axisSummary, scale, pxPerSec, LEFT_PAD, RIGHT_PAD]);
+
+  const zoomStateRef = useRef({ zoom, selectedCueId, cueXById, trackWidth });
+  zoomStateRef.current = { zoom, selectedCueId, cueXById, trackWidth };
+
+  const applyAnchoredZoom = (nextZoomRaw, clientX = null) => {
+    const clamped = Math.max(15, Math.min(240, Math.round(nextZoomRaw)));
+    const { zoom: curZoom, selectedCueId: selId, cueXById: xMap, trackWidth: curTrackW } =
+      zoomStateRef.current;
+    if (clamped === curZoom) return;
+
+    const el = scrollRef.current;
+    const curScroll = el?.scrollLeft || 0;
+    const viewTrackW = Math.max(200, (el?.clientWidth || 1000) - LEFT_HEADER_W);
+
+    if (selId && xMap[selId] !== undefined) {
+      const prevX = xMap[selId];
+      const isVisible = prevX >= curScroll - 24 && prevX <= curScroll + viewTrackW + 24;
+      const screenOffset = isVisible ? prevX - curScroll : Math.round(viewTrackW * 0.4);
+      zoomAnchorRef.current = { type: 'cue', cueId: selId, screenOffset };
+    } else if (clientX !== null && el) {
+      const rect = el.getBoundingClientRect();
+      const pointerOffset = Math.max(
+        20,
+        Math.min(viewTrackW - 20, clientX - rect.left - LEFT_HEADER_W)
+      );
+      zoomAnchorRef.current = {
+        type: 'ratio',
+        ratio: (curScroll + pointerOffset) / Math.max(1, curTrackW),
+        screenOffset: pointerOffset
+      };
+    } else if (curScroll <= 4) {
+      zoomAnchorRef.current = { type: 'start' };
+    } else {
+      const centerOffset = Math.round(viewTrackW / 2);
+      zoomAnchorRef.current = {
+        type: 'ratio',
+        ratio: (curScroll + centerOffset) / Math.max(1, curTrackW),
+        screenOffset: centerOffset
+      };
+    }
+    setZoom(clamped);
+  };
+
+  useLayoutEffect(() => {
+    const anchor = zoomAnchorRef.current;
+    if (!anchor || !scrollRef.current) return;
+    zoomAnchorRef.current = null;
+    if (anchor.type === 'cue') {
+      const newX = cueXById[anchor.cueId] ?? 0;
+      scrollRef.current.scrollLeft = Math.max(0, Math.round(newX - anchor.screenOffset));
+    } else if (anchor.type === 'ratio') {
+      const newX = anchor.ratio * trackWidth;
+      scrollRef.current.scrollLeft = Math.max(0, Math.round(newX - anchor.screenOffset));
+    } else {
+      scrollRef.current.scrollLeft = 0;
+    }
+  }, [zoom, cueXById, trackWidth]);
+
+  // Trackpad pinch (ctrlKey) or Cmd/Shift + Wheel zoom anchored to selection/pointer
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return undefined;
+    const onWheel = (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey) {
+        e.preventDefault();
+        const delta = -e.deltaY * (e.ctrlKey ? 0.45 : 0.18);
+        applyAnchoredZoom(zoomStateRef.current.zoom + delta, e.clientX);
+      }
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   const computePlayheadXForSec = (targetSec) => {
     if (targetSec === null || !orderedCues.length) return null;
@@ -199,15 +258,23 @@ export default function CueTimelineView({
         const hex = frame?.hex || '#E4E4E7';
 
         if (cmd === 'standby') {
-          const nextCue = orderedCues[cueIdx + 1];
+          if (currentClip) {
+            currentClip.endX = cueXById[cue.id] ?? currentClip.endX;
+            clips.push(currentClip);
+            currentClip = null;
+          }
+          const nextSpotCue =
+            orderedCues
+              .slice(cueIdx + 1)
+              .find((nc) => trackingByCue[nc.id]?.[spot.id]?.cmd) || orderedCues[cueIdx + 1];
           const x = cueXById[cue.id] ?? 0;
-          const nextX = nextCue ? cueXById[nextCue.id] ?? x + 150 : x + 150;
+          const nextX = nextSpotCue ? cueXById[nextSpotCue.id] ?? x + 150 : x + 150;
           standbys.push({
             cueId: cue.id,
             target: cell.action.target || eff.target || '',
             pos: cell.action.pos || eff.pos || '',
             x,
-            width: Math.max(76, Math.min(130 * scale, nextX - x - 6))
+            width: Math.max(48, Math.min(Math.max(82, 136 * scale), nextX - x - 4))
           });
           return;
         }
@@ -220,6 +287,8 @@ export default function CueTimelineView({
               spotId: spot.id,
               startCueId: cue.id,
               endX: trackWidth - 20,
+              exitCueX: null,
+              outRampPx: 0,
               exitCue: null,
               segments: [
                 {
@@ -237,7 +306,6 @@ export default function CueTimelineView({
               ]
             };
           } else {
-            // If slide/adjust or re-trigger while already active
             currentClip.segments.push({
               cueId: cue.id,
               cmd,
@@ -253,7 +321,20 @@ export default function CueTimelineView({
           }
         } else if (meta?.turnsOff) {
           if (currentClip) {
-            currentClip.endX = cueXById[cue.id] ?? currentClip.endX;
+            const exitCueX = cueXById[cue.id] ?? currentClip.endX;
+            const rawOutRampPx = computeRampPx(cell.action.time, cmd, axisMode, scale);
+            const nextActCue = orderedCues
+              .slice(cueIdx + 1)
+              .find((nc) => trackingByCue[nc.id]?.[spot.id]?.cmd);
+            const nextActX = nextActCue ? cueXById[nextActCue.id] : undefined;
+            const outRampPx =
+              nextActX !== undefined
+                ? Math.max(0, Math.min(rawOutRampPx, nextActX - exitCueX - 4))
+                : rawOutRampPx;
+
+            currentClip.exitCueX = exitCueX;
+            currentClip.outRampPx = outRampPx;
+            currentClip.endX = exitCueX + outRampPx;
             currentClip.exitCue = {
               cueId: cue.id,
               cmd,
@@ -271,7 +352,7 @@ export default function CueTimelineView({
 
       return { spot, clips, standbys };
     });
-  }, [project.spots, visibleSpotIds, orderedCues, trackingByCue, cueXById, trackWidth, scale]);
+  }, [project.spots, visibleSpotIds, orderedCues, trackingByCue, cueXById, trackWidth, scale, axisMode]);
 
   // Inverse Tracks: Characters (1 track per character/target, sub-lanes if simultaneous spots)
   const characterTracksData = useMemo(() => {
@@ -293,11 +374,9 @@ export default function CueTimelineView({
     const spotById = new Map((project.spots || []).map((s) => [s.id, s]));
 
     return Array.from(targetNamesMap.entries()).map(([normKey, label]) => {
-      // Collect clips split whenever target changes inside a spot clip!
       const charClips = [];
       spotTracksData.forEach(({ spot, clips }) => {
         clips.forEach((clip) => {
-          // Group contiguous segments matching this character
           let segRun = [];
           clip.segments.forEach((seg, idx) => {
             const matches = String(seg.target || '').trim().toLowerCase() === normKey;
@@ -310,6 +389,8 @@ export default function CueTimelineView({
                 spot,
                 startCueId: segRun[0].seg.cueId,
                 endX: cueXById[endCueId] ?? trackWidth - 20,
+                exitCueX: null,
+                outRampPx: 0,
                 exitCue: null,
                 segments: segRun.map((x) => x.seg)
               });
@@ -322,6 +403,8 @@ export default function CueTimelineView({
               spot,
               startCueId: segRun[0].seg.cueId,
               endX: clip.endX,
+              exitCueX: clip.exitCueX,
+              outRampPx: clip.outRampPx,
               exitCue: clip.exitCue,
               segments: segRun.map((x) => x.seg)
             });
@@ -329,7 +412,6 @@ export default function CueTimelineView({
         });
       });
 
-      // Assign non-overlapping vertical sub-lanes
       const laneEndXs = [];
       const placed = charClips
         .sort((a, b) => (cueXById[a.startCueId] ?? 0) - (cueXById[b.startCueId] ?? 0))
@@ -428,7 +510,7 @@ export default function CueTimelineView({
           <div className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.max(15, z - 15))}
+              onClick={() => applyAnchoredZoom(zoom - 15)}
               className="p-1 rounded bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-zinc-100"
             >
               <ZoomOut className="w-3 h-3" />
@@ -439,12 +521,12 @@ export default function CueTimelineView({
               max={240}
               step={5}
               value={zoom}
-              onChange={(e) => setZoom(Number(e.target.value))}
+              onChange={(e) => applyAnchoredZoom(Number(e.target.value))}
               className="w-20 accent-[#0A84FF]"
             />
             <button
               type="button"
-              onClick={() => setZoom((z) => Math.min(240, z + 15))}
+              onClick={() => applyAnchoredZoom(zoom + 15)}
               className="p-1 rounded bg-zinc-950 border border-zinc-800 text-zinc-400 hover:text-zinc-100"
             >
               <ZoomIn className="w-3 h-3" />
@@ -541,70 +623,113 @@ export default function CueTimelineView({
               </div>
             </div>
 
-            {/* Track Rows with Full-Height Section Backdrop Bands */}
+            {/* Track Rows with Full-Height Section Backdrop Bands & Cue Guides */}
             <div className="relative flex-1">
-              {/* Full-height section backdrop aligned to track area */}
               <div
                 style={{ left: LEFT_HEADER_W, width: trackWidth }}
                 className="absolute inset-y-0 pointer-events-none"
               >
-                <SectionBands spans={sectionSpans} />
+                <SectionBands
+                  spans={sectionSpans}
+                  orderedCues={orderedCues}
+                  cueXById={cueXById}
+                  selectedCueId={selectedCueId}
+                />
               </div>
 
               {tracksMode === 'spots'
                 ? spotTracksData.map(({ spot, clips, standbys }) => {
                     const op = spot.operatorId ? opById.get(spot.operatorId) : null;
                     const bdaySoon = op ? isBirthdayUpcoming(op.birthday) : false;
+                    const gelDots = (spot.frames || [])
+                      .filter((f) => f.brand !== 'Open')
+                      .slice(0, 5);
+
                     return (
                       <div
                         key={spot.id}
-                        className="relative flex items-stretch border-b border-zinc-800/90 min-h-[112px]"
+                        className="relative flex items-stretch border-b border-zinc-800/90 h-[112px]"
                       >
-                        {/* Sticky Left Track Header (w-48 with accent bar, operator & location) */}
-                        <div
-                          style={{
-                            borderLeft: `3px solid ${spot.accent}`,
-                            backgroundColor: hexToRgba(spot.accent, 0.08)
-                          }}
-                          className="sticky left-0 z-20 w-48 shrink-0 bg-zinc-900/95 border-r border-zinc-800 px-2.5 py-2.5 flex flex-col justify-center"
-                        >
-                          <div className="flex items-center gap-1.5 min-w-0">
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: spot.accent }}
-                            />
-                            <span className="text-xs font-bold text-zinc-100 shrink-0">
-                              {spot.name}
-                            </span>
-                            {op && (
-                              <span className="text-[11px] text-zinc-200 font-medium truncate">
-                                · {op.callsign || op.name}
-                                {bdaySoon ? ' 🎂' : ''}
+                        {/* Band-aligned Sticky Left Track Header (192px, opaque bg + z-30 over scrolled clips) */}
+                        <div className="sticky left-0 z-30 w-48 shrink-0 h-[112px] bg-zinc-950 border-r border-zinc-800">
+                          <div
+                            style={{
+                              borderLeft: `3px solid ${spot.accent}`,
+                              backgroundColor: hexToRgba(spot.accent, 0.09)
+                            }}
+                            className="w-full h-full pt-2 pb-[12px] flex flex-col"
+                          >
+                            {/* Band 1 (22px): Spot name + Operator */}
+                            <div className="h-[22px] px-2.5 flex items-center gap-1.5 min-w-0">
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: spot.accent }}
+                              />
+                              <span className="text-xs font-bold text-zinc-100 shrink-0">
+                                {spot.name}
                               </span>
-                            )}
+                              {op && (
+                                <span className="text-[11px] text-zinc-200 font-medium truncate">
+                                  · {op.callsign || op.name}
+                                  {bdaySoon ? ' 🎂' : ''}
+                                </span>
+                              )}
+                            </div>
+
+                            {/* Band 2 (20px): Location + Mini Boomerang dots */}
+                            <div className="h-[20px] px-2.5 flex items-center justify-between gap-1.5 min-w-0">
+                              <span className="text-[10.5px] text-zinc-400 truncate pl-3.5">
+                                {spot.location || '—'}
+                              </span>
+                              {gelDots.length > 0 && (
+                                <div className="flex items-center gap-0.5 shrink-0">
+                                  {gelDots.map((f) => (
+                                    <span
+                                      key={f.id}
+                                      title={`${f.slot} · ${f.code}`}
+                                      className="w-2 h-2 rounded-full border border-white/25"
+                                      style={{ backgroundColor: f.hex }}
+                                    />
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+
+                            {/* Band 3 (42px): Fixture info + 100/50/0 intensity reference scale */}
+                            <div className="h-[42px] relative border-t border-zinc-800/75 px-2.5 flex items-center">
+                              <span className="text-[9.5px] text-zinc-500 truncate pr-9">
+                                {spot.fixtureModel || `${clips.length} clips`}
+                              </span>
+                              <div className="absolute right-0 inset-y-0 w-9 flex flex-col justify-between py-[2px] pr-1 text-right font-mono text-[8.5px] leading-none select-none pointer-events-none">
+                                <span className="text-emerald-400/75">100 ─</span>
+                                <span className="text-zinc-500">50 ─</span>
+                                <span className="text-zinc-600">0 ─</span>
+                              </div>
+                            </div>
+
+                            {/* Band 4 (6px) spacer */}
+                            <div className="h-[6px] shrink-0" />
                           </div>
-                          <span className="text-[10.5px] text-zinc-400 truncate mt-0.5 pl-3.5">
-                            {spot.location || '—'}
-                          </span>
                         </div>
 
                         {/* Track Lane */}
                         <div style={{ width: trackWidth }} className="relative shrink-0 h-[112px]">
-                          {/* Standby blocks */}
+                          {/* Standby blocks (transition-colors only so zoom is instantaneous) */}
                           {standbys.map((sb) => (
                             <button
                               key={`sb-${spot.id}-${sb.cueId}`}
                               type="button"
                               onClick={() => onSelectCue(sb.cueId)}
                               style={{ left: sb.x, width: sb.width }}
-                              className={`absolute top-2 h-[92px] rounded-md border px-2 py-1.5 text-left flex flex-col justify-between standby-stripes z-10 transition-all ${
+                              className={`absolute top-2 h-[92px] rounded-md border px-2 py-1.5 text-left flex flex-col justify-between standby-stripes z-10 transition-colors ${
                                 selectedCueId === sb.cueId
                                   ? 'border-amber-300 ring-2 ring-amber-400/50'
                                   : 'border-amber-500/50 hover:border-amber-400'
                               }`}
                             >
-                              <span className="text-[9px] font-mono font-bold text-amber-300 uppercase">
-                                {t('timeline.standbyPrefix')}
+                              <span className="inline-flex items-center gap-1 text-[9px] font-bold text-amber-300 uppercase tracking-wider">
+                                <CommandIcon cmd="standby" className="w-2.5 h-2.5 shrink-0" />
+                                <span>{t('commands.standby')}</span>
                               </span>
                               <div className="min-w-0">
                                 <div className="text-[11px] font-bold text-amber-100 truncate">
@@ -629,7 +754,8 @@ export default function CueTimelineView({
                               cueXById={cueXById}
                               selectedCueId={selectedCueId}
                               accentHex={spot.accent}
-                              pxPerSec={pxPerSec}
+                              axisMode={axisMode}
+                              scale={scale}
                               onSelectCue={onSelectCue}
                             />
                           ))}
@@ -645,7 +771,7 @@ export default function CueTimelineView({
                         style={{ minHeight: rowHeight }}
                         className="relative flex items-stretch border-b border-zinc-800/90"
                       >
-                        <div className="sticky left-0 z-20 w-48 shrink-0 bg-zinc-900/95 border-r border-zinc-800 px-3 py-3 flex flex-col justify-center">
+                        <div className="sticky left-0 z-30 w-48 shrink-0 bg-zinc-950 border-r border-zinc-800 px-3 py-3 flex flex-col justify-center">
                           <span className="text-xs font-bold text-zinc-100 truncate">
                             {charTrack.label}
                           </span>
@@ -670,7 +796,8 @@ export default function CueTimelineView({
                                 cueXById={cueXById}
                                 selectedCueId={selectedCueId}
                                 accentHex={clip.spot.accent}
-                                pxPerSec={pxPerSec}
+                                axisMode={axisMode}
+                                scale={scale}
                                 showSpotBadge
                                 onSelectCue={onSelectCue}
                               />

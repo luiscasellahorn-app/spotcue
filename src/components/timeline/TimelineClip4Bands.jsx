@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { COMMANDS_META, formatFrameLabel, formatTargetDisplay } from '../../utils/tracking.js';
 import { getIntensityPillClasses } from '../../utils/intensity.js';
 import { parseDurationSeconds } from '../../utils/timecode.js';
@@ -6,10 +6,25 @@ import { useLang } from '../../i18n/LangContext.jsx';
 import { CommandIcon } from '../inputs/CommandIcons.jsx';
 
 /**
+ * Computes consistent pixel ramp width from duration (seconds), independent of total clip width.
+ * Two clips with identical 2s fade durations always produce identical pixel ramp widths.
+ */
+export function computeRampPx(rawTimeStr, cmd, axisMode = 'time', scale = 1) {
+  if (cmd === 'snap_in' || cmd === 'snap_out') return 0;
+  const parsed = parseDurationSeconds(rawTimeStr);
+  if (parsed === 0) return 0;
+  const d = parsed ?? 2;
+  if (axisMode === 'sequence') {
+    return Math.round(Math.max(10, Math.min(64 * scale, (10 + d * 6) * scale)));
+  }
+  return Math.round(Math.max(10, (8 + d * 8) * scale));
+}
+
+/**
  * 4-Band Timeline Clip (92px height, strict zero-overlap horizontal bands + external exit pill)
- * Band 1 (22px): Command badge + formatted target + thermal INT pill
- * Band 2 (20px): POS, SIZE, F# ● Code chips
- * Band 3 (42px): Pure SVG 0-100% intensity envelope with 100%/50% guides, exit ramps, and circular HTML keyframe nodes (ZERO text)
+ * Band 1 (22px): Per-segment UPPERCASE Command badge + Target + Thermal INT pill
+ * Band 2 (20px): Per-segment POS, SIZE, F# ● Code chips (mid-clip shows only changed properties)
+ * Band 3 (42px): 1:1 pixel-accurate SVG 0-100% intensity envelope with color-coded entry/exit ramps
  * Band 4 (6px): Solid hex strip from active LEE/Rosco gel(s)
  */
 export default function TimelineClip4Bands({
@@ -19,140 +34,151 @@ export default function TimelineClip4Bands({
   cueXById,
   selectedCueId,
   accentHex,
-  pxPerSec = 5.2,
+  axisMode = 'time',
+  scale = 1,
   showSpotBadge = false,
   onSelectCue
 }) {
   const { t, resolveBeamSize } = useLang();
+  const uid = useId().replace(/:/g, '');
 
   const startX = cueXById[clip.startCueId] ?? 0;
-  const width = Math.max(96, clip.endX - startX);
+  const holdEndRelX = clip.exitCue
+    ? Math.max(8, (clip.exitCueX ?? clip.endX) - startX)
+    : Math.max(72, clip.endX - startX);
+  const outRampPx = clip.exitCue ? (clip.outRampPx ?? 0) : 0;
+  const width = holdEndRelX + outRampPx;
+
   const firstSeg = clip.segments[0];
   const lastSeg = clip.segments[clip.segments.length - 1];
   const startMeta = COMMANDS_META[firstSeg.cmd] || COMMANDS_META.fade_in;
 
-  const targetObj = formatTargetDisplay(
-    firstSeg.target,
-    project.characters || [],
-    project.activeCast,
-    project.targetDisplayMode || 'character',
-    t('cast.unassignedActor')
-  );
-
-  const isSelected = clip.segments.some((s) => s.cueId === selectedCueId) ||
+  const isSelected =
+    clip.segments.some((s) => s.cueId === selectedCueId) ||
     clip.exitCue?.cueId === selectedCueId;
 
-  const beamResolved = firstSeg.size
-    ? resolveBeamSize(firstSeg.size, project.beamSizes || [])
-    : null;
-  const beamShort = beamResolved?.code || '';
-  const frameLabel = firstSeg.color ? formatFrameLabel(spot, firstSeg.color) : '';
-  const intLabel =
-    firstSeg.intensity && lastSeg.intensity && firstSeg.intensity !== lastSeg.intensity
-      ? `${firstSeg.intensity} → ${lastSeg.intensity}`
-      : lastSeg.intensity || firstSeg.intensity;
-
-  // Build pure SVG points (0..1000 x, 0..42 y)
-  const SVG_W = 1000;
+  // Build 1:1 pixel SVG points (0..width x, 0..42 y)
   const SVG_H = 42;
+  const bottomY = SVG_H - 4;
   const yFromInt = (num) => {
     const pct = Math.max(0, Math.min(100, Number(num) || 0));
     return SVG_H - 4 - (pct / 100) * (SVG_H - 8);
   };
 
-  const points = [];
+  const nextSegRelX =
+    clip.segments.length > 1
+      ? Math.max(8, (cueXById[clip.segments[1].cueId] ?? startX) - startX)
+      : holdEndRelX;
+  const rawInRamp = computeRampPx(firstSeg.time, firstSeg.cmd, axisMode, scale);
+  const rampInPx = Math.min(Math.max(0, nextSegRelX - 4), rawInRamp);
+  const isSnapStart = firstSeg.cmd === 'snap_in' || rampInPx === 0;
+  const startY = yFromInt(firstSeg.intensityNum);
+
+  const areaPts = [];
+  const holdPts = [];
   const nodeCircles = [];
   const slideLines = [];
 
-  const isSnapStart = firstSeg.cmd === 'snap_in';
-  const startY = yFromInt(firstSeg.intensityNum);
-  const inDur = parseDurationSeconds(firstSeg.time);
-  const rampInSvg =
-    isSnapStart || inDur === 0
-      ? 6
-      : Math.round(Math.min(220, Math.max(42, (((inDur ?? 2.5) * pxPerSec) / width) * SVG_W)));
-
-  if (isSnapStart || inDur === 0) {
-    points.push(`0,${SVG_H - 3}`, `4,${startY}`);
-    nodeCircles.push({ x: 8, y: startY });
+  if (isSnapStart) {
+    areaPts.push(`0,${bottomY}`, `0,${startY}`);
+    holdPts.push(`0,${startY}`);
+    nodeCircles.push({ x: 2, y: startY });
   } else {
-    points.push(`0,${SVG_H - 3}`, `${rampInSvg},${startY}`);
-    nodeCircles.push({ x: rampInSvg, y: startY });
+    areaPts.push(`0,${bottomY}`, `${rampInPx},${startY}`);
+    holdPts.push(`${rampInPx},${startY}`);
+    nodeCircles.push({ x: rampInPx, y: startY });
   }
 
   for (let i = 1; i < clip.segments.length; i += 1) {
     const seg = clip.segments[i];
-    const segX = cueXById[seg.cueId] ?? startX;
-    const relRatio = Math.max(0.08, Math.min(0.95, (segX - startX) / width));
-    const svgX = Math.round(relRatio * SVG_W);
+    const segRelX = Math.max(
+      rampInPx,
+      Math.min(holdEndRelX, (cueXById[seg.cueId] ?? startX) - startX)
+    );
+    const segNextLimit =
+      i < clip.segments.length - 1
+        ? Math.max(segRelX, (cueXById[clip.segments[i + 1].cueId] ?? startX) - startX)
+        : holdEndRelX;
+    const segRamp = seg.time
+      ? Math.min(
+          Math.max(0, segNextLimit - segRelX),
+          computeRampPx(seg.time, seg.cmd, axisMode, scale)
+        )
+      : 0;
     const prevY = yFromInt(clip.segments[i - 1].intensityNum);
     const nextY = yFromInt(seg.intensityNum);
 
     if (seg.cmd === 'slide') {
-      slideLines.push(svgX);
+      slideLines.push(segRelX);
     }
 
     if (seg.cmd === 'adjust' || seg.cmd === 'slide') {
-      points.push(`${Math.max(0, svgX - 18)},${prevY}`, `${svgX},${nextY}`);
-      nodeCircles.push({ x: svgX, y: nextY });
+      if (segRamp > 0 && prevY !== nextY) {
+        areaPts.push(`${segRelX},${prevY}`, `${segRelX + segRamp},${nextY}`);
+        holdPts.push(`${segRelX},${prevY}`, `${segRelX + segRamp},${nextY}`);
+        nodeCircles.push({ x: segRelX, y: prevY });
+        nodeCircles.push({ x: segRelX + segRamp, y: nextY });
+      } else {
+        areaPts.push(`${segRelX},${prevY}`, `${segRelX},${nextY}`);
+        holdPts.push(`${segRelX},${prevY}`, `${segRelX},${nextY}`);
+        nodeCircles.push({ x: segRelX, y: nextY });
+      }
     }
   }
 
   const endY = yFromInt(lastSeg.intensityNum);
+  const isSnapExit = Boolean(clip.exitCue) && outRampPx === 0;
+
   if (clip.exitCue) {
-    const isSnapExit = clip.exitCue.cmd === 'snap_out';
-    const outDur = parseDurationSeconds(clip.exitCue.time);
-    if (!isSnapExit && (outDur === null || outDur > 0)) {
-      const rampOutSvg = Math.round(
-        Math.min(
-          240,
-          Math.max(
-            46,
-            Math.min(SVG_W - rampInSvg - 20, (((outDur ?? 3) * pxPerSec) / width) * SVG_W)
-          )
-        )
-      );
-      const exitStartSvg = Math.max(rampInSvg + 12, SVG_W - rampOutSvg);
-      points.push(`${exitStartSvg},${endY}`, `${SVG_W},${SVG_H - 3}`);
-      nodeCircles.push({ x: exitStartSvg, y: endY });
-      nodeCircles.push({ x: SVG_W - 4, y: SVG_H - 3 });
+    areaPts.push(`${holdEndRelX},${endY}`);
+    holdPts.push(`${holdEndRelX},${endY}`);
+    nodeCircles.push({ x: holdEndRelX, y: endY });
+
+    if (outRampPx > 0) {
+      areaPts.push(`${width},${bottomY}`);
+      nodeCircles.push({ x: width, y: bottomY });
     } else {
-      points.push(`${SVG_W - 6},${endY}`, `${SVG_W},${SVG_H - 3}`);
-      nodeCircles.push({ x: SVG_W - 6, y: endY });
+      areaPts.push(`${holdEndRelX},${bottomY}`);
     }
   } else {
-    points.push(`${SVG_W},${endY}`);
+    areaPts.push(`${width},${endY}`);
+    holdPts.push(`${width},${endY}`);
   }
 
-  const areaPoints = `0,${SVG_H} ${points.join(' ')} ${SVG_W},${SVG_H}`;
+  const areaPolygon = `0,${SVG_H} ${areaPts.join(' ')} ${width},${SVG_H}`;
 
-  // Band 4 color slices across segments
-  const colorSlices = clip.segments.map((seg, i) => {
-    const sx = cueXById[seg.cueId] ?? startX;
-    const leftPct = i === 0 ? 0 : Math.max(0, Math.min(98, ((sx - startX) / width) * 100));
-    const nextSx =
+  // Per-segment slices across Band 1, Band 2, Band 4
+  const segmentSlices = clip.segments.map((seg, i) => {
+    const leftPx =
+      i === 0
+        ? 0
+        : Math.max(0, Math.min(holdEndRelX - 12, (cueXById[seg.cueId] ?? startX) - startX));
+    const rightPx =
       i < clip.segments.length - 1
-        ? cueXById[clip.segments[i + 1].cueId] ?? clip.endX
-        : clip.endX;
-    const rightPct =
-      i === clip.segments.length - 1
-        ? 100
-        : Math.max(leftPct + 2, Math.min(100, ((nextSx - startX) / width) * 100));
+        ? Math.max(
+            leftPx + 14,
+            Math.min(holdEndRelX, (cueXById[clip.segments[i + 1].cueId] ?? startX) - startX)
+          )
+        : width;
+    const prev = i > 0 ? clip.segments[i - 1] : null;
+    const norm = (v) => String(v || '').trim().toLowerCase();
+
     return {
-      id: seg.cueId,
-      leftPct,
-      widthPct: Math.max(2, rightPct - leftPct),
-      hex: seg.hex || '#E4E4E7'
+      seg,
+      idx: i,
+      leftPx,
+      widthPx: Math.max(14, rightPx - leftPx),
+      targetChanged: !prev || norm(seg.target) !== norm(prev.target),
+      intChanged: !prev || norm(seg.intensity) !== norm(prev.intensity),
+      posChanged: !prev || norm(seg.pos) !== norm(prev.pos),
+      sizeChanged: !prev || norm(seg.size) !== norm(prev.size),
+      colorChanged: !prev || norm(seg.color) !== norm(prev.color)
     };
   });
 
   const exitMeta = clip.exitCue ? COMMANDS_META[clip.exitCue.cmd] : null;
-  const shortExitLabel =
-    clip.exitCue?.cmd === 'snap_out'
-      ? 'S.Out'
-      : clip.exitCue?.cmd === 'iris_out'
-        ? 'I.Out'
-        : 'F.Out';
+  const inArrowId = `in-arrow-${uid}`;
+  const outArrowId = `out-arrow-${uid}`;
 
   return (
     <div
@@ -169,80 +195,174 @@ export default function TimelineClip4Bands({
           isSelected ? 'ring-2 ring-[#0A84FF]/50 shadow-lg' : 'hover:brightness-110'
         } ${!clip.exitCue ? 'rounded-r-none border-r-dashed' : ''}`}
       >
-        {/* BAND 1 (22px): Command badge + Target + Thermal Intensity */}
-        <div className="h-[22px] shrink-0 px-1.5 flex items-center justify-between gap-1.5 border-b border-zinc-800/90 bg-zinc-950/60">
-          <div className="flex items-center gap-1 min-w-0">
-            {showSpotBadge && (
-              <span
-                className="px-1 py-0.2 rounded text-[9px] font-black text-white shrink-0"
-                style={{ backgroundColor: accentHex || spot?.accent }}
+        {/* BAND 1 (22px): Per-segment UPPERCASE Command badge + Target + Thermal Intensity */}
+        <div className="h-[22px] shrink-0 relative border-b border-zinc-800/90 bg-zinc-950/65 overflow-hidden">
+          {segmentSlices.map((sl) => {
+            const { seg, idx, leftPx, widthPx, targetChanged, intChanged } = sl;
+            const segMeta = COMMANDS_META[seg.cmd] || startMeta;
+            const targetObj = formatTargetDisplay(
+              seg.target,
+              project.characters || [],
+              project.activeCast,
+              project.targetDisplayMode || 'character',
+              t('cast.unassignedActor')
+            );
+
+            if (idx === 0) {
+              return (
+                <div
+                  key={`b1-${seg.cueId}`}
+                  style={{ left: 0, width: widthPx }}
+                  className="absolute inset-y-0 px-1.5 flex items-center justify-start gap-1 overflow-hidden"
+                >
+                  {showSpotBadge && (
+                    <span
+                      className="px-1 py-0.2 rounded text-[9px] font-black text-white shrink-0"
+                      style={{ backgroundColor: accentHex || spot?.accent }}
+                    >
+                      {spot?.name}
+                    </span>
+                  )}
+                  <span
+                    className={`inline-flex items-center gap-0.5 px-1 py-0.2 rounded border text-[9px] font-bold uppercase tracking-tight shrink-0 ${segMeta.badgeClass}`}
+                  >
+                    <CommandIcon cmd={seg.cmd} className="w-2.5 h-2.5" />
+                    <span>{t(`commands.${seg.cmd}`)}</span>
+                    {seg.time && <span className="font-mono opacity-85 lowercase">{seg.time}</span>}
+                  </span>
+                  <span className="text-[11px] font-semibold text-zinc-100 truncate">
+                    {targetObj.display || '—'}
+                  </span>
+                  {seg.intensity && (
+                    <span
+                      className={`px-1 py-0.2 rounded border font-mono text-[9px] font-bold tabular-nums shrink-0 ${getIntensityPillClasses(
+                        seg.intensity
+                      )}`}
+                    >
+                      {seg.intensity}
+                    </span>
+                  )}
+                </div>
+              );
+            }
+
+            return (
+              <div
+                key={`b1-${seg.cueId}`}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSelectCue(seg.cueId);
+                }}
+                style={{ left: leftPx, width: widthPx }}
+                className="absolute inset-y-0 border-l border-sky-400/45 bg-zinc-950/85 px-1 flex items-center justify-start gap-1 overflow-hidden hover:bg-zinc-900/90"
               >
-                {spot?.name}
-              </span>
-            )}
-            <span
-              className={`inline-flex items-center gap-0.5 px-1 py-0.2 rounded border text-[9px] font-bold shrink-0 ${startMeta.badgeClass}`}
-            >
-              <CommandIcon cmd={firstSeg.cmd} className="w-2.5 h-2.5" />
-              <span>{t(`commands.${firstSeg.cmd}`)}</span>
-              {firstSeg.time && <span className="font-mono opacity-85">{firstSeg.time}</span>}
-            </span>
-            <span className="text-[11px] font-semibold text-zinc-100 truncate">
-              {targetObj.display || '—'}
-            </span>
-          </div>
-
-          {intLabel && (
-            <span
-              className={`px-1 py-0.2 rounded border font-mono text-[9px] font-bold tabular-nums shrink-0 ${getIntensityPillClasses(
-                lastSeg.intensity || firstSeg.intensity
-              )}`}
-            >
-              {intLabel}
-            </span>
-          )}
-        </div>
-
-        {/* BAND 2 (20px): POS, SIZE, F# ● Code chips */}
-        <div className="h-[20px] shrink-0 px-1.5 flex items-center gap-1 border-b border-zinc-800/80 overflow-hidden bg-zinc-900/80">
-          {firstSeg.pos && (
-            <span className="px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-700 font-mono text-[9px] font-semibold text-zinc-200 shrink-0">
-              {firstSeg.pos}
-            </span>
-          )}
-          {beamShort && (
-            <span
-              title={beamResolved?.label || beamShort}
-              className="px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-700 font-mono text-[9px] font-semibold text-zinc-200 shrink-0"
-            >
-              {beamShort}
-            </span>
-          )}
-          {frameLabel && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-700 font-mono text-[9px] font-semibold text-zinc-200 shrink-0">
-              {firstSeg.hex && (
                 <span
-                  className="w-2 h-2 rounded-full border border-white/25"
-                  style={{ backgroundColor: firstSeg.hex }}
-                />
-              )}
-              <span>{frameLabel}</span>
-            </span>
-          )}
+                  className={`inline-flex items-center gap-0.5 px-1 py-0.2 rounded border text-[8.5px] font-bold uppercase tracking-tight shrink-0 ${segMeta.badgeClass}`}
+                >
+                  <CommandIcon cmd={seg.cmd} className="w-2.5 h-2.5" />
+                  <span>{t(`commands.${seg.cmd}`)}</span>
+                  {seg.time && <span className="font-mono opacity-85 lowercase">{seg.time}</span>}
+                </span>
+                {targetChanged && targetObj.display && (
+                  <span className="text-[10.5px] font-semibold text-zinc-100 truncate">
+                    {targetObj.display}
+                  </span>
+                )}
+                {intChanged && seg.intensity && (
+                  <span
+                    className={`px-1 py-0.2 rounded border font-mono text-[9px] font-bold tabular-nums shrink-0 ${getIntensityPillClasses(
+                      seg.intensity
+                    )}`}
+                  >
+                    {seg.intensity}
+                  </span>
+                )}
+              </div>
+            );
+          })}
         </div>
 
-        {/* BAND 3 (42px): Pure SVG Intensity Curve — ZERO text */}
+        {/* BAND 2 (20px): Per-segment POS, SIZE, F# ● Code chips */}
+        <div className="h-[20px] shrink-0 relative border-b border-zinc-800/80 overflow-hidden bg-zinc-900/80">
+          {segmentSlices.map((sl) => {
+            const { seg, idx, leftPx, widthPx, posChanged, sizeChanged, colorChanged } = sl;
+            if (idx > 0 && !posChanged && !sizeChanged && !colorChanged) return null;
+
+            const beamRes = seg.size ? resolveBeamSize(seg.size, project.beamSizes || []) : null;
+            const beamShort = beamRes?.code || '';
+            const frameLbl = seg.color ? formatFrameLabel(spot, seg.color) : '';
+
+            return (
+              <div
+                key={`b2-${seg.cueId}`}
+                style={{ left: leftPx, width: widthPx }}
+                className={`absolute inset-y-0 px-1.5 flex items-center justify-start gap-1 overflow-hidden ${
+                  idx > 0 ? 'border-l border-zinc-700/80 bg-zinc-900/95' : ''
+                }`}
+              >
+                {(idx === 0 || posChanged) && seg.pos && (
+                  <span className="px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-700 font-mono text-[9px] font-semibold text-zinc-200 shrink-0">
+                    {seg.pos}
+                  </span>
+                )}
+                {(idx === 0 || sizeChanged) && beamShort && (
+                  <span
+                    title={beamRes?.label || beamShort}
+                    className="px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-700 font-mono text-[9px] font-semibold text-zinc-200 shrink-0"
+                  >
+                    {beamShort}
+                  </span>
+                )}
+                {(idx === 0 || colorChanged) && frameLbl && (
+                  <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-700 font-mono text-[9px] font-semibold text-zinc-200 shrink-0">
+                    {seg.hex && (
+                      <span
+                        className="w-2 h-2 rounded-full border border-white/25"
+                        style={{ backgroundColor: seg.hex }}
+                      />
+                    )}
+                    <span>{frameLbl}</span>
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* BAND 3 (42px): 1:1 Pixel-Accurate SVG Intensity Curve — ZERO text */}
         <div className="h-[42px] shrink-0 relative bg-zinc-950/85">
           <svg
-            viewBox={`0 0 ${SVG_W} ${SVG_H}`}
-            preserveAspectRatio="none"
+            viewBox={`0 0 ${width} ${SVG_H}`}
             className="w-full h-full block"
           >
+            <defs>
+              <marker
+                id={inArrowId}
+                markerWidth="6"
+                markerHeight="6"
+                refX="5"
+                refY="3"
+                orient="auto"
+              >
+                <path d="M0,0.8 L5.5,3 L0,5.2 Z" fill="#34D399" />
+              </marker>
+              <marker
+                id={outArrowId}
+                markerWidth="6"
+                markerHeight="6"
+                refX="5"
+                refY="3"
+                orient="auto"
+              >
+                <path d="M0,0.8 L5.5,3 L0,5.2 Z" fill="#FB7185" />
+              </marker>
+            </defs>
+
             {/* 100% ceiling reference guide */}
             <line
               x1="0"
               y1={yFromInt(100)}
-              x2={SVG_W}
+              x2={width}
               y2={yFromInt(100)}
               stroke="#27272A"
               strokeWidth="1"
@@ -252,7 +372,7 @@ export default function TimelineClip4Bands({
             <line
               x1="0"
               y1={yFromInt(50)}
-              x2={SVG_W}
+              x2={width}
               y2={yFromInt(50)}
               stroke="#3F3F46"
               strokeWidth="1"
@@ -260,7 +380,7 @@ export default function TimelineClip4Bands({
             />
             {/* Area under envelope */}
             <polygon
-              points={areaPoints}
+              points={areaPolygon}
               fill={accentHex || spot?.accent || '#10B981'}
               fillOpacity="0.16"
             />
@@ -273,61 +393,102 @@ export default function TimelineClip4Bands({
                 x2={sx}
                 y2={SVG_H}
                 stroke="#38BDF8"
-                strokeWidth="3"
+                strokeWidth="1.5"
               />
             ))}
-            {/* Intensity curve */}
+            {/* Exit cue vertical dashed trigger marker */}
+            {clip.exitCue && outRampPx > 0 && (
+              <line
+                x1={holdEndRelX}
+                y1="0"
+                x2={holdEndRelX}
+                y2={SVG_H}
+                stroke="#FB7185"
+                strokeOpacity="0.45"
+                strokeWidth="1"
+                strokeDasharray="2 2"
+              />
+            )}
+
+            {/* Entry ramp (emerald diagonal with arrowhead or vertical snap step) */}
+            {isSnapStart ? (
+              <line
+                x1="1"
+                y1={bottomY}
+                x2="1"
+                y2={startY}
+                stroke="#10B981"
+                strokeWidth="2.5"
+              />
+            ) : (
+              <line
+                x1="0"
+                y1={bottomY}
+                x2={rampInPx}
+                y2={startY}
+                stroke="#34D399"
+                strokeWidth="2.3"
+                markerEnd={`url(#${inArrowId})`}
+              />
+            )}
+
+            {/* Sustained hold & mid-clip curve */}
             <polyline
-              points={points.join(' ')}
+              points={holdPts.join(' ')}
               fill="none"
               stroke={accentHex || spot?.accent || '#34D399'}
-              strokeWidth="2.5"
+              strokeWidth="2.4"
               strokeLinejoin="round"
             />
+
+            {/* Exit ramp (rose diagonal with arrowhead or vertical snap drop) */}
+            {clip.exitCue && (
+              isSnapExit ? (
+                <line
+                  x1={holdEndRelX}
+                  y1={endY}
+                  x2={holdEndRelX}
+                  y2={bottomY}
+                  stroke="#F43F5E"
+                  strokeWidth="2.5"
+                />
+              ) : (
+                <line
+                  x1={holdEndRelX}
+                  y1={endY}
+                  x2={width}
+                  y2={bottomY}
+                  stroke="#FB7185"
+                  strokeWidth="2.3"
+                  markerEnd={`url(#${outArrowId})`}
+                />
+              )
+            )}
           </svg>
 
-          {/* Circular HTML keyframe nodes (avoids SVG preserveAspectRatio="none" oval stretching) */}
+          {/* Circular HTML keyframe nodes */}
           {nodeCircles.map((pt, idx) => (
             <span
               key={`pt-${idx}`}
               style={{
-                left: `${(pt.x / SVG_W) * 100}%`,
+                left: `${pt.x}px`,
                 top: `${(pt.y / SVG_H) * 100}%`,
                 borderColor: accentHex || spot?.accent || '#09090B'
               }}
               className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-zinc-100 border-[1.5px]"
             />
           ))}
-
-          {/* Clickable internal milestone dots along top of Band 3 to inspect Slide/Adjust cues */}
-          {clip.segments.slice(1).map((seg) => {
-            const segX = cueXById[seg.cueId] ?? startX;
-            const leftPct = Math.max(4, Math.min(94, ((segX - startX) / width) * 100));
-            return (
-              <button
-                key={seg.cueId}
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onSelectCue(seg.cueId);
-                }}
-                title={`${t(`commands.${seg.cmd}`)} (${seg.intensity || ''})`}
-                style={{ left: `${leftPct}%` }}
-                className="absolute top-0.5 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-sky-400/80 hover:bg-white border border-zinc-950"
-              />
-            );
-          })}
         </div>
 
         {/* BAND 4 (6px): Real LEE/Rosco Filter Hex Strip */}
         <div className="h-[6px] shrink-0 relative w-full bg-zinc-800">
-          {colorSlices.map((sl) => (
+          {segmentSlices.map((sl) => (
             <div
-              key={sl.id}
+              key={`b4-${sl.seg.cueId}`}
               style={{
-                left: `${sl.leftPct}%`,
-                width: `${sl.widthPct}%`,
-                backgroundColor: sl.hex
+                left: `${sl.leftPx}px`,
+                width: `${sl.widthPx}px`,
+                backgroundColor: sl.seg.hex || '#E4E4E7'
               }}
               className="absolute inset-y-0"
             />
@@ -335,7 +496,37 @@ export default function TimelineClip4Bands({
         </div>
       </div>
 
-      {/* External Exit Pill anchored OUTSIDE the right edge of the clip */}
+      {/* External SNAP IN step icon straddling left edge of Band 3 */}
+      {isSnapStart && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectCue(firstSeg.cueId);
+          }}
+          title={t(`commands.${firstSeg.cmd}`)}
+          className="absolute -left-[9px] top-[61px] -translate-y-1/2 z-20 w-[17px] h-[17px] rounded bg-emerald-950 border border-emerald-500/80 text-emerald-300 shadow-md flex items-center justify-center hover:scale-110 transition-transform"
+        >
+          <CommandIcon cmd="snap_in" className="w-3 h-3" />
+        </button>
+      )}
+
+      {/* External SNAP OUT step icon straddling right edge of Band 3 */}
+      {isSnapExit && (
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectCue(clip.exitCue.cueId);
+          }}
+          title={t(`commands.${clip.exitCue.cmd}`)}
+          className="absolute -right-[9px] top-[61px] -translate-y-1/2 z-20 w-[17px] h-[17px] rounded bg-rose-950 border border-rose-500/80 text-rose-300 shadow-md flex items-center justify-center hover:scale-110 transition-transform"
+        >
+          <CommandIcon cmd="snap_out" className="w-3 h-3" />
+        </button>
+      )}
+
+      {/* External Exit Pill anchored OUTSIDE the right edge of the clip (Full UPPERCASE command) */}
       {clip.exitCue && exitMeta && (
         <button
           type="button"
@@ -343,23 +534,21 @@ export default function TimelineClip4Bands({
             e.stopPropagation();
             onSelectCue(clip.exitCue.cueId);
           }}
-          style={{ left: 'calc(100% + 4px)' }}
-          className={`absolute top-1/2 -translate-y-1/2 z-10 px-1.5 py-1 rounded border font-mono text-[10px] font-bold whitespace-nowrap shadow-md transition-transform hover:scale-105 ${
+          style={{ left: isSnapExit ? 'calc(100% + 12px)' : 'calc(100% + 6px)' }}
+          className={`absolute top-1/2 -translate-y-1/2 z-10 px-1.5 py-1 rounded border text-[9.5px] font-bold uppercase tracking-tight whitespace-nowrap shadow-md transition-transform hover:scale-105 ${
             selectedCueId === clip.exitCue.cueId
               ? 'ring-2 ring-[#0A84FF] bg-rose-600 text-white border-rose-400'
               : exitMeta.badgeClass
           }`}
           title={`${t(`commands.${clip.exitCue.cmd}`)} ${clip.exitCue.time || ''}`}
         >
-          <div className="flex items-center gap-0.5 leading-none">
-            <CommandIcon cmd={clip.exitCue.cmd} className="w-2.5 h-2.5" />
-            <span>{shortExitLabel}</span>
+          <div className="flex items-center gap-1 leading-none">
+            <CommandIcon cmd={clip.exitCue.cmd} className="w-2.5 h-2.5 shrink-0" />
+            <span>{t(`commands.${clip.exitCue.cmd}`)}</span>
+            {clip.exitCue.time && (
+              <span className="font-mono opacity-85 lowercase">{clip.exitCue.time}</span>
+            )}
           </div>
-          {clip.exitCue.time && (
-            <div className="text-[9px] opacity-85 leading-none mt-0.5 text-center">
-              {clip.exitCue.time}
-            </div>
-          )}
         </button>
       )}
     </div>
