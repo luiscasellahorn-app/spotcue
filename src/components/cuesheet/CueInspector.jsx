@@ -102,17 +102,17 @@ export default function CueInspector({
               {t('cueSheet.generalData')}
             </div>
 
-            {/* Single-line header matching Global Cue Slot: [ TC/REL | Visual Eye | Auto-growing LX ] */}
+            {/* Single-line header matching Global Cue Slot: [ TC/REL + Visual Eye | Auto-growing LX ] */}
             <div className="flex items-center justify-between gap-1.5 h-[26px]">
-              <StepperTimeInput
-                timeMode={cue.timeMode || project.defaultTimeMode || 'tc'}
-                timecode={cue.timecode || ''}
-                disabled={isReadOnly}
-                onChangeMode={(m) => onUpdateCue(cue.id, { timeMode: m })}
-                onChangeTimecode={(tc) => onUpdateCue(cue.id, { timecode: tc })}
-              />
+              <div className="flex items-center gap-1 min-w-0">
+                <StepperTimeInput
+                  timeMode={cue.timeMode || project.defaultTimeMode || 'tc'}
+                  timecode={cue.timecode || ''}
+                  disabled={isReadOnly}
+                  onChangeMode={(m) => onUpdateCue(cue.id, { timeMode: m })}
+                  onChangeTimecode={(tc) => onUpdateCue(cue.id, { timecode: tc })}
+                />
 
-              <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   disabled={isReadOnly}
@@ -126,23 +126,23 @@ export default function CueInspector({
                 >
                   <Eye className="w-3 h-3" />
                 </button>
+              </div>
 
-                <div className="h-[26px] inline-flex shrink-0 items-center rounded border border-transparent bg-zinc-950/85 overflow-hidden focus-within:border-[#0A84FF] hover:border-zinc-700 transition-colors">
-                  <span className="h-full px-1.5 flex items-center text-[10px] font-mono font-bold text-zinc-500 bg-zinc-900/90 shrink-0">
-                    LX
-                  </span>
-                  <input
-                    type="text"
-                    disabled={isReadOnly}
-                    value={cue.lxQ || ''}
-                    onChange={(e) => onUpdateCue(cue.id, { lxQ: e.target.value })}
-                    placeholder="—"
-                    style={{
-                      width: `${Math.max(2, String(cue.lxQ || '').length) + 1.8}ch`
-                    }}
-                    className="h-full min-w-[28px] max-w-[74px] bg-transparent px-1 text-center font-mono text-xs font-bold tabular-nums text-zinc-100 placeholder-zinc-600 focus:outline-none"
-                  />
-                </div>
+              <div className="h-[26px] inline-flex shrink-0 items-center rounded border border-zinc-800/85 bg-zinc-950/90 overflow-hidden focus-within:border-[#0A84FF] hover:border-zinc-700 transition-colors">
+                <span className="h-full px-1.5 flex items-center text-[10px] font-mono font-bold text-zinc-400 bg-zinc-900 border-r-[1.5px] border-zinc-700 shrink-0">
+                  LX
+                </span>
+                <input
+                  type="text"
+                  disabled={isReadOnly}
+                  value={cue.lxQ || ''}
+                  onChange={(e) => onUpdateCue(cue.id, { lxQ: e.target.value })}
+                  placeholder="—"
+                  style={{
+                    width: `${Math.max(2, String(cue.lxQ || '').length) + 1.8}ch`
+                  }}
+                  className="h-full min-w-[28px] max-w-[74px] bg-transparent px-1 text-center font-mono text-xs font-bold tabular-nums text-zinc-100 placeholder-zinc-600 focus:outline-none"
+                />
               </div>
             </div>
 
@@ -251,7 +251,7 @@ export default function CueInspector({
 
                   {/* Line 1: [ Cmd | Target ] */}
                   <div className="flex items-center gap-1">
-                    <div className="w-[86px] shrink-0">
+                    <div className="w-[98px] shrink-0">
                       <CommandCombobox
                         compact
                         value={action.cmd || ''}
@@ -321,6 +321,7 @@ export default function CueInspector({
                       value={action.size || ''}
                       inheritedValue={inherit ? eff.size : ''}
                       beamSizes={project.beamSizes || []}
+                      allowFullLabel
                       disabled={isReadOnly}
                       onChange={(val) => patchField('size', val)}
                     />

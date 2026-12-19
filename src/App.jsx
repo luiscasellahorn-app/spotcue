@@ -1125,11 +1125,13 @@ function SpotCueShell({ workspace, setWorkspace }) {
     <div className="app-shell-print-reset h-screen w-screen flex flex-col bg-zinc-950 text-zinc-100 overflow-hidden">
       <TopBar
         activeProject={effectiveProject}
+        activeView={activeView}
         isDirty={isDirty}
         isSealed={isSealed}
         isPreviewingHistory={Boolean(previewVersion)}
         mode={mode}
         onOpenSaveModal={() => setSaveModalOpen(true)}
+        onOpenExport={() => setActiveView('print')}
         onNavigateHome={() => setActiveView(effectiveProject ? 'cuesheet' : 'projects')}
       />
 

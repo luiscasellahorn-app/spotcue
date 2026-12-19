@@ -57,6 +57,7 @@ export function PosCombobox({
   const { t, resolveStagePosition } = useLang();
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
+  const [activeIdx, setActiveIdx] = useState(0);
   const ref = useRef(null);
   const inputRef = useRef(null);
 
@@ -100,20 +101,21 @@ export function PosCombobox({
           onClick={() => {
             if (disabled) return;
             setDraft(value);
+            setActiveIdx(0);
             setOpen(true);
             setTimeout(() => {
               inputRef.current?.focus();
               inputRef.current?.select();
             }, 0);
           }}
-          className={`w-full h-[24px] px-1 rounded border text-center font-mono text-[10.5px] truncate flex items-center justify-between gap-0.5 transition-colors ${
+          className={`w-full h-[24px] px-1.5 rounded border text-left font-mono text-[10.5px] truncate flex items-center justify-between gap-0.5 transition-colors ${
             disabled
               ? 'bg-zinc-950/55 border-transparent cursor-default'
               : 'bg-zinc-950/85 border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
           }`}
         >
           <span
-            className={`flex-1 flex items-center justify-center min-w-0 truncate ${
+            className={`flex-1 flex items-center justify-start min-w-0 truncate ${
               isInherited
                 ? 'text-zinc-400 italic'
                 : value
@@ -131,11 +133,26 @@ export function PosCombobox({
           ref={inputRef}
           type="text"
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setActiveIdx(0);
+          }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') {
+            const totalItems = filteredList.length + (!exactMatch && draft.trim() && onAddStagePosition ? 1 : 0);
+            if (e.key === 'ArrowDown') {
               e.preventDefault();
-              onChange(draft.trim());
+              if (totalItems > 0) setActiveIdx((i) => Math.min(totalItems - 1, i + 1));
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              if (totalItems > 0) setActiveIdx((i) => Math.max(0, i - 1));
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              const q = draft.trim();
+              if (filteredList[activeIdx] && (!q || filteredList.length === 1 || filteredList[activeIdx].code.toLowerCase() === q.toLowerCase() || activeIdx > 0)) {
+                onChange(filteredList[activeIdx].code);
+              } else {
+                onChange(q);
+              }
               setOpen(false);
             } else if (e.key === 'Escape') {
               setDraft(value);
@@ -146,25 +163,28 @@ export function PosCombobox({
             }
           }}
           placeholder="POS"
-          className="w-full h-[24px] px-1 rounded border border-[#0A84FF] bg-zinc-900 text-center font-mono text-[10.5px] text-zinc-100 focus:outline-none"
+          className="w-full h-[24px] px-1.5 rounded border border-[#0A84FF] bg-zinc-900 text-left font-mono text-[10.5px] text-zinc-100 focus:outline-none"
         />
       )}
 
       {open && (
-        <div className="absolute left-0 top-full mt-1 w-56 z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
+        <div className="absolute left-0 top-full mt-1 w-max min-w-[190px] max-w-[280px] z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
           <div className="max-h-52 overflow-y-auto py-1">
-            {filteredList.map((posObj) => (
+            {filteredList.map((posObj, idx) => (
               <button
                 key={posObj.code}
                 type="button"
+                onMouseEnter={() => setActiveIdx(idx)}
                 onMouseDown={(e) => {
                   e.preventDefault();
                   onChange(posObj.code);
                   setOpen(false);
                 }}
-                className="w-full px-2.5 py-1.5 text-left flex items-center justify-between gap-2 hover:bg-zinc-800"
+                className={`w-full px-2.5 py-1.5 text-left flex items-center justify-start gap-2 ${
+                  idx === activeIdx ? 'bg-zinc-800' : 'hover:bg-zinc-800/70'
+                }`}
               >
-                <span className="font-mono font-bold text-xs text-white min-w-[40px] shrink-0">
+                <span className="font-mono font-bold text-xs text-white min-w-[36px] shrink-0">
                   {posObj.code}
                 </span>
                 <span className="text-[11px] text-zinc-400 truncate">{posObj.label}</span>
@@ -238,7 +258,6 @@ export function IntensityCombobox({
   // Clean 25% step scale (no 85%): 100/FULL -> 75% -> 50% -> 25% -> 0/OFF
   const presets = [100, 75, 50, 25, 0].map((n) => ({
     label: formatIntensityValue(n, intensityFormat),
-    pct: `${n}%`,
     num: n
   }));
 
@@ -257,14 +276,14 @@ export function IntensityCombobox({
               inputRef.current?.select();
             }, 0);
           }}
-          className={`w-full h-[24px] px-1 rounded border text-center font-mono text-[10.5px] tabular-nums truncate flex items-center justify-between gap-0.5 transition-colors ${
+          className={`w-full h-[24px] px-1.5 rounded border text-left font-mono text-[10.5px] tabular-nums truncate flex items-center justify-between gap-0.5 transition-colors ${
             disabled
               ? 'bg-zinc-950/55 border-transparent cursor-default'
               : 'bg-zinc-950/85 border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
           }`}
         >
           <span
-            className={`flex-1 flex items-center justify-center min-w-0 truncate font-bold ${
+            className={`flex-1 flex items-center justify-start min-w-0 truncate font-bold ${
               isInherited
                 ? 'opacity-70 italic ' + thermalClass
                 : value
@@ -297,12 +316,12 @@ export function IntensityCombobox({
             }
           }}
           placeholder="0-100"
-          className="w-full h-[24px] px-1 rounded border border-[#0A84FF] bg-zinc-900 text-center font-mono text-[10.5px] text-zinc-100 focus:outline-none"
+          className="w-full h-[24px] px-1.5 rounded border border-[#0A84FF] bg-zinc-900 text-left font-mono text-[10.5px] text-zinc-100 focus:outline-none"
         />
       )}
 
       {open && (
-        <div className="absolute left-0 top-full mt-1 w-36 z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
+        <div className="absolute left-0 top-full mt-1 w-max min-w-[92px] z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
           <div className="py-1">
             {presets.map((p) => {
               const isSelected = parseIntensityNumeric(value) === p.num && Boolean(value);
@@ -315,14 +334,13 @@ export function IntensityCombobox({
                     onChange(p.label);
                     setOpen(false);
                   }}
-                  className={`w-full px-2.5 py-1.5 text-left flex items-center justify-between gap-2 hover:bg-zinc-800 ${
+                  className={`w-full px-2.5 py-1.5 text-left flex items-center justify-start hover:bg-zinc-800 ${
                     isSelected ? 'bg-zinc-800/80 ring-1 ring-inset ring-[#0A84FF]/40' : ''
                   }`}
                 >
                   <span className={`font-mono text-xs font-bold ${getIntensityThermalClass(p.label)}`}>
                     {p.label}
                   </span>
-                  <span className="font-mono text-[10.5px] text-zinc-500">{p.pct}</span>
                 </button>
               );
             })}
@@ -346,26 +364,70 @@ export function SizeCombobox({
   value = '',
   inheritedValue = '',
   beamSizes = [],
+  allowFullLabel = false,
   disabled = false,
   onChange
 }) {
   const { t, resolveBeamSize } = useLang();
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState(value);
+  const [query, setQuery] = useState('');
+  const [activeIdx, setActiveIdx] = useState(0);
+  const [pillWidth, setPillWidth] = useState(() => (allowFullLabel ? 136 : 60));
   const ref = useRef(null);
   const inputRef = useRef(null);
 
   useEffect(() => {
-    if (!open) setDraft(value);
-  }, [value, open]);
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const ro = new ResizeObserver((entries) => {
+      const w = entries[0]?.contentRect?.width;
+      if (w > 0) setPillWidth(w);
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   useOutsideClose(ref, open, () => {
-    if (draft.trim() !== value) onChange(draft.trim());
     setOpen(false);
+    setQuery('');
   });
+
+  const resolvedSizes = useMemo(
+    () => (beamSizes || []).map((sz) => resolveBeamSize(sz, beamSizes)),
+    [beamSizes, resolveBeamSize]
+  );
+
+  const filteredSizes = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return resolvedSizes;
+    return resolvedSizes.filter(
+      (item) =>
+        item.code.toLowerCase().includes(q) ||
+        item.label.toLowerCase().includes(q) ||
+        item.value.toLowerCase().includes(q)
+    );
+  }, [resolvedSizes, query]);
 
   const isInherited = !value && Boolean(inheritedValue);
   const activeResolved = resolveBeamSize(value || inheritedValue, beamSizes);
+
+  const availChars = Math.floor((pillWidth - (isInherited ? 34 : 24)) / 6.3);
+  const useFull =
+    allowFullLabel &&
+    Boolean(activeResolved.label) &&
+    activeResolved.label.length <= availChars;
+  const closedText = useFull ? activeResolved.label : activeResolved.code || 'SIZE';
+
+  const openEditor = () => {
+    if (disabled) return;
+    setQuery('');
+    const idx = activeResolved.code
+      ? Math.max(0, resolvedSizes.findIndex((i) => i.code === activeResolved.code))
+      : 0;
+    setActiveIdx(idx);
+    setOpen(true);
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
 
   return (
     <div ref={ref} className="relative w-full text-left">
@@ -374,23 +436,17 @@ export function SizeCombobox({
           type="button"
           disabled={disabled}
           title={activeResolved.label || 'SIZE'}
-          onClick={() => {
-            if (disabled) return;
-            setDraft(value);
-            setOpen(true);
-            setTimeout(() => {
-              inputRef.current?.focus();
-              inputRef.current?.select();
-            }, 0);
-          }}
-          className={`w-full h-[24px] px-1 rounded border text-center font-mono text-[10.5px] truncate flex items-center justify-between gap-0.5 transition-colors ${
+          onClick={openEditor}
+          className={`w-full h-[24px] px-1.5 rounded border text-left truncate flex items-center justify-between gap-0.5 transition-colors ${
+            useFull ? 'font-sans text-[11px]' : 'font-mono text-[10.5px]'
+          } ${
             disabled
               ? 'bg-zinc-950/55 border-transparent cursor-default'
               : 'bg-zinc-950/85 border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
           }`}
         >
           <span
-            className={`flex-1 flex items-center justify-center min-w-0 truncate ${
+            className={`flex-1 flex items-center justify-start min-w-0 truncate ${
               isInherited
                 ? 'text-zinc-400 italic'
                 : value
@@ -399,7 +455,7 @@ export function SizeCombobox({
             }`}
           >
             {isInherited && <TrackPrefix />}
-            <span className="truncate">{activeResolved.code || 'SIZE'}</span>
+            <span className="truncate">{closedText}</span>
           </span>
           {!disabled && <ChevronDown className="w-2.5 h-2.5 text-zinc-500 shrink-0" />}
         </button>
@@ -407,31 +463,51 @@ export function SizeCombobox({
         <input
           ref={inputRef}
           type="text"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActiveIdx(0);
+          }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'ArrowDown') {
               e.preventDefault();
-              onChange(draft.trim());
+              if (filteredSizes.length > 0) {
+                setActiveIdx((i) => Math.min(filteredSizes.length - 1, i + 1));
+              }
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              if (filteredSizes.length > 0) {
+                setActiveIdx((i) => Math.max(0, i - 1));
+              }
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              if (filteredSizes[activeIdx]) {
+                onChange(filteredSizes[activeIdx].value);
+              }
+              setQuery('');
               setOpen(false);
             } else if (e.key === 'Escape') {
-              setDraft(value);
+              e.preventDefault();
+              e.stopPropagation();
+              setQuery('');
               setOpen(false);
             } else if (e.key === 'Tab') {
-              if (draft.trim() !== value) onChange(draft.trim());
+              if (query.trim() && filteredSizes[activeIdx]) {
+                onChange(filteredSizes[activeIdx].value);
+              }
+              setQuery('');
               setOpen(false);
             }
           }}
-          placeholder="SIZE"
-          className="w-full h-[24px] px-1 rounded border border-[#0A84FF] bg-zinc-900 text-center font-mono text-[10.5px] text-zinc-100 focus:outline-none"
+          placeholder={activeResolved.code || 'SIZE'}
+          className="w-full h-[24px] px-1.5 rounded border border-[#0A84FF] bg-zinc-900 text-left font-mono text-[10.5px] text-zinc-100 placeholder-zinc-500 focus:outline-none"
         />
       )}
 
       {open && (
-        <div className="absolute left-0 top-full mt-1 w-56 z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
+        <div className="absolute left-0 top-full mt-1 w-max min-w-[185px] max-w-[270px] z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
           <div className="max-h-56 overflow-y-auto py-1">
-            {beamSizes.map((sz, idx) => {
-              const item = resolveBeamSize(sz, beamSizes);
+            {filteredSizes.map((item, idx) => {
               const isSelected =
                 value &&
                 (value.trim().toLowerCase() === item.value.toLowerCase() ||
@@ -440,14 +516,16 @@ export function SizeCombobox({
                 <button
                   key={`${item.code}-${idx}`}
                   type="button"
+                  onMouseEnter={() => setActiveIdx(idx)}
                   onMouseDown={(e) => {
                     e.preventDefault();
                     onChange(item.value);
+                    setQuery('');
                     setOpen(false);
                   }}
-                  className={`w-full px-2.5 py-1.5 text-left flex items-center justify-between gap-2 hover:bg-zinc-800 ${
-                    isSelected ? 'bg-zinc-800/80 ring-1 ring-inset ring-[#0A84FF]/40' : ''
-                  }`}
+                  className={`w-full px-2.5 py-1.5 text-left flex items-center justify-start gap-2 ${
+                    idx === activeIdx ? 'bg-zinc-800' : 'hover:bg-zinc-800/70'
+                  } ${isSelected ? 'ring-1 ring-inset ring-[#0A84FF]/40' : ''}`}
                 >
                   <span className="font-mono font-bold text-xs text-white min-w-[44px] shrink-0">
                     {item.code}
@@ -462,6 +540,7 @@ export function SizeCombobox({
               label={t('cueSheet.clearField')}
               onClear={() => {
                 onChange('');
+                setQuery('');
                 setOpen(false);
               }}
             />
@@ -474,7 +553,7 @@ export function SizeCombobox({
 
 /**
  * FRAME / COLOR selector fed strictly by spot.frames.
- * Visual hierarchy: [ ● Swatch ] [ F# (bold white) ] [ Code (muted zinc-400) ]
+ * Supports inline smart typing: 0 -> Open, 1/F1 -> F1, 201/L201 -> L201, rejecting non-existent values.
  */
 export function ColorFrameCombobox({
   value = '',
@@ -485,14 +564,74 @@ export function ColorFrameCombobox({
 }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [activeIdx, setActiveIdx] = useState(0);
   const ref = useRef(null);
-
-  useOutsideClose(ref, open, () => setOpen(false));
+  const inputRef = useRef(null);
 
   const frames = spot?.frames || [];
   const activeCode = value || inheritedValue || '';
   const isInherited = !value && Boolean(inheritedValue);
   const matchedFrame = findFrameForCode(spot, activeCode);
+
+  const filteredFrames = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return frames;
+    const scored = [];
+    frames.forEach((frame, idx) => {
+      const slotL = String(frame.slot || '').toLowerCase();
+      const codeL = String(frame.code || '').toLowerCase();
+      const nameL = String(frame.name || '').toLowerCase();
+      const codeDigits = codeL.replace(/^[a-z]+/i, '');
+      let score = 0;
+
+      if ((q === '0' || 'open'.startsWith(q)) && (slotL === 'open' || frame.brand === 'Open')) {
+        score = 100;
+      } else if (/^\d+$/.test(q) && slotL === `f${q}`) {
+        score = 95;
+      } else if (slotL === q) {
+        score = 95;
+      } else if (codeL === q) {
+        score = 92;
+      } else if (codeDigits && codeDigits === q) {
+        score = 90;
+      } else if (
+        slotL.startsWith(q) ||
+        codeL.startsWith(q) ||
+        (codeDigits && codeDigits.startsWith(q))
+      ) {
+        score = 70;
+      } else if (codeL.includes(q) || nameL.includes(q)) {
+        score = 50;
+      }
+
+      if (score > 0) {
+        scored.push({ frame, score, idx });
+      }
+    });
+    scored.sort((a, b) => b.score - a.score || a.idx - b.idx);
+    return scored.map((s) => s.frame);
+  }, [frames, query]);
+
+  useOutsideClose(ref, open, () => {
+    if (query.trim() && filteredFrames.length > 0) {
+      const chosen = filteredFrames[activeIdx] || filteredFrames[0];
+      if (chosen) onChange(chosen.code);
+    }
+    setQuery('');
+    setOpen(false);
+  });
+
+  const openEditor = () => {
+    if (disabled) return;
+    setQuery('');
+    const idx = matchedFrame
+      ? Math.max(0, frames.findIndex((f) => f.id === matchedFrame.id))
+      : 0;
+    setActiveIdx(idx);
+    setOpen(true);
+    setTimeout(() => inputRef.current?.focus(), 0);
+  };
 
   const showCode =
     matchedFrame &&
@@ -500,60 +639,106 @@ export function ColorFrameCombobox({
 
   return (
     <div ref={ref} className="relative w-full text-left">
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => !disabled && setOpen((o) => !o)}
-        className={`w-full h-[24px] px-1 rounded border text-left font-mono text-[10.5px] truncate flex items-center justify-between gap-0.5 transition-colors ${
-          disabled
-            ? 'bg-zinc-950/55 border-transparent cursor-default'
-            : open
-              ? 'bg-zinc-900 border-[#0A84FF]'
+      {!open ? (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={openEditor}
+          className={`w-full h-[24px] px-1.5 rounded border text-left font-mono text-[10.5px] truncate flex items-center justify-between gap-0.5 transition-colors ${
+            disabled
+              ? 'bg-zinc-950/55 border-transparent cursor-default'
               : 'bg-zinc-950/85 border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
-        }`}
-      >
-        {matchedFrame ? (
-          <span
-            className={`flex items-center gap-[3px] min-w-0 truncate ${
-              isInherited ? 'opacity-70 italic' : ''
-            }`}
-          >
-            {isInherited && <TrackPrefix />}
+          }`}
+        >
+          {matchedFrame ? (
             <span
-              className="w-2.5 h-2.5 rounded-full border border-white/30 shrink-0"
-              style={{ backgroundColor: matchedFrame.hex }}
-            />
-            <span className="font-mono font-black text-[11px] text-white shrink-0 leading-none">
-              {matchedFrame.slot}
-            </span>
-            {showCode && (
-              <span className="font-mono font-normal text-[10px] text-zinc-400 truncate leading-none">
-                {matchedFrame.code}
+              className={`flex items-center gap-1.5 min-w-0 truncate ${
+                isInherited ? 'opacity-70 italic' : ''
+              }`}
+            >
+              {isInherited && <TrackPrefix />}
+              <span
+                className="w-2.5 h-2.5 rounded-full border border-white/30 shrink-0"
+                style={{ backgroundColor: matchedFrame.hex }}
+              />
+              <span className="font-mono font-black text-[11px] text-white shrink-0 leading-none">
+                {matchedFrame.slot}
               </span>
-            )}
-          </span>
-        ) : activeCode ? (
-          <span
-            className={`flex items-center min-w-0 truncate ${
-              isInherited ? 'text-zinc-400 italic' : 'text-zinc-300'
-            }`}
-          >
-            {isInherited && <TrackPrefix />}
-            <span className="truncate">{activeCode}</span>
-          </span>
-        ) : (
-          <span className="text-zinc-600 truncate">FRAME</span>
-        )}
-        {!disabled && <ChevronDown className="w-2.5 h-2.5 text-zinc-500 shrink-0" />}
-      </button>
+              {showCode && (
+                <span className="font-mono font-normal text-[10px] text-zinc-400 truncate leading-none">
+                  {matchedFrame.code}
+                </span>
+              )}
+            </span>
+          ) : activeCode ? (
+            <span
+              className={`flex items-center min-w-0 truncate ${
+                isInherited ? 'text-zinc-400 italic' : 'text-zinc-300'
+              }`}
+            >
+              {isInherited && <TrackPrefix />}
+              <span className="truncate">{activeCode}</span>
+            </span>
+          ) : (
+            <span className="text-zinc-600 truncate">FRAME</span>
+          )}
+          {!disabled && <ChevronDown className="w-2.5 h-2.5 text-zinc-500 shrink-0" />}
+        </button>
+      ) : (
+        <input
+          ref={inputRef}
+          type="text"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            setActiveIdx(0);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              if (filteredFrames.length > 0) {
+                setActiveIdx((i) => Math.min(filteredFrames.length - 1, i + 1));
+              }
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              if (filteredFrames.length > 0) {
+                setActiveIdx((i) => Math.max(0, i - 1));
+              }
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              if (filteredFrames[activeIdx]) {
+                onChange(filteredFrames[activeIdx].code);
+              }
+              setQuery('');
+              setOpen(false);
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              e.stopPropagation();
+              setQuery('');
+              setOpen(false);
+            } else if (e.key === 'Tab') {
+              if (query.trim() && filteredFrames.length > 0) {
+                const chosen = filteredFrames[activeIdx] || filteredFrames[0];
+                if (chosen) onChange(chosen.code);
+              }
+              setQuery('');
+              setOpen(false);
+            }
+          }}
+          placeholder={matchedFrame ? matchedFrame.slot : '0 / F1 / 201'}
+          className="w-full h-[24px] px-1.5 rounded border border-[#0A84FF] bg-zinc-900 text-left font-mono text-[10.5px] text-zinc-100 placeholder-zinc-500 focus:outline-none"
+        />
+      )}
 
       {open && (
-        <div className="absolute right-0 top-full mt-1 w-60 z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
+        <div className="absolute right-0 top-full mt-1 w-max min-w-[225px] max-w-[320px] z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
           <div className="max-h-60 overflow-y-auto py-1">
             {frames.length === 0 ? (
               <div className="px-3 py-2 text-xs text-zinc-500">{t('cueSheet.noFramesLoaded')}</div>
+            ) : filteredFrames.length === 0 ? (
+              <div className="px-3 py-2 text-xs text-zinc-500">—</div>
             ) : (
-              frames.map((frame) => {
+              filteredFrames.map((frame, idx) => {
                 const isSelected = frame.code === value;
                 const showItemCode =
                   frame.code.trim().toLowerCase() !== frame.slot.trim().toLowerCase();
@@ -561,29 +746,29 @@ export function ColorFrameCombobox({
                   <button
                     key={frame.id}
                     type="button"
+                    onMouseEnter={() => setActiveIdx(idx)}
                     onMouseDown={(e) => {
                       e.preventDefault();
                       onChange(frame.code);
+                      setQuery('');
                       setOpen(false);
                     }}
-                    className={`w-full px-2.5 py-1.5 text-left flex items-center justify-between gap-2 text-xs hover:bg-zinc-800 ${
-                      isSelected ? 'bg-zinc-800/80 ring-1 ring-inset ring-[#0A84FF]/40' : ''
-                    }`}
+                    className={`w-full px-2.5 py-1.5 text-left flex items-center justify-start gap-2.5 text-xs ${
+                      idx === activeIdx ? 'bg-zinc-800' : 'hover:bg-zinc-800/70'
+                    } ${isSelected ? 'ring-1 ring-inset ring-[#0A84FF]/40' : ''}`}
                   >
-                    <span className="flex items-center gap-1.5 font-mono shrink-0">
-                      <span
-                        className="w-3 h-3 rounded-full border border-white/30 shrink-0"
-                        style={{ backgroundColor: frame.hex }}
-                      />
-                      <span className="font-black text-xs text-white min-w-[26px]">
-                        {frame.slot}
-                      </span>
-                      {showItemCode && (
-                        <span className="font-normal text-[10.5px] text-zinc-400">
-                          {frame.code}
-                        </span>
-                      )}
+                    <span
+                      className="w-3 h-3 rounded-full border border-white/30 shrink-0"
+                      style={{ backgroundColor: frame.hex }}
+                    />
+                    <span className="font-mono font-black text-xs text-white min-w-[32px] shrink-0">
+                      {frame.slot}
                     </span>
+                    {showItemCode && (
+                      <span className="font-mono font-normal text-[11px] text-zinc-300 min-w-[40px] shrink-0">
+                        {frame.code}
+                      </span>
+                    )}
                     <span className="text-[11px] text-zinc-400 truncate">{frame.name}</span>
                   </button>
                 );
@@ -595,6 +780,7 @@ export function ColorFrameCombobox({
               label={t('cueSheet.clearField')}
               onClear={() => {
                 onChange('');
+                setQuery('');
                 setOpen(false);
               }}
             />

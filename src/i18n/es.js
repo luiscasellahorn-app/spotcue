@@ -35,6 +35,8 @@ export const es = {
     saved: 'Guardado',
     edited: 'Editado',
     save: 'Guardar',
+    exportBtn: 'Exportar',
+    exportTooltip: 'Imprimir / Exportar guiones',
     sealed: 'Sellado',
     draft: 'Borrador',
     activeProject: 'PROYECTO ACTIVO',

@@ -98,9 +98,9 @@ export default function CueSheetTable({
   const globalW = project.globalWidth || 192;
   const actionGutterW = isReadOnly ? 0 : 26;
   // Adaptive bounded width for up to 4 spots: never stretches filtered spots, compresses smoothly when sidebar opens
-  const availForSpots = Math.max(0, (containerWidth || 1380) - 14 - 50 - globalW - actionGutterW);
-  const minSpotW = isCompact ? 232 : 214;
-  const maxSpotW = isCompact ? 298 : 256;
+  const availForSpots = Math.max(0, (containerWidth || 1380) - 16 - 50 - globalW - actionGutterW);
+  const minSpotW = 272;
+  const maxSpotW = 356;
   const spotColWidth = Math.round(
     Math.max(minSpotW, Math.min(maxSpotW, availForSpots / 4))
   );

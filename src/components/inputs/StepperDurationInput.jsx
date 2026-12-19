@@ -143,7 +143,7 @@ export default function StepperDurationInput({
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={handleKeyDown}
         placeholder={placeholder}
-        className="flex-1 h-full min-w-0 bg-transparent px-0.5 text-center font-mono text-[10.5px] font-semibold tabular-nums text-zinc-200 placeholder-zinc-600 focus:outline-none"
+        className="flex-1 h-full min-w-0 bg-transparent px-1.5 text-left font-mono text-[10.5px] font-semibold tabular-nums text-zinc-200 placeholder-zinc-600 focus:outline-none"
       />
       {!disabled && (
         <div className="h-full flex flex-col overflow-hidden transition-all duration-100 w-0 opacity-0 border-l-0 group-hover/dur:w-[13px] group-hover/dur:opacity-100 group-hover/dur:border-l group-focus-within/dur:w-[13px] group-focus-within/dur:opacity-100 group-focus-within/dur:border-l border-zinc-800 bg-zinc-900/95 shrink-0">

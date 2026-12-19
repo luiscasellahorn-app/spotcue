@@ -35,6 +35,8 @@ export const en = {
     saved: 'Saved',
     edited: 'Edited',
     save: 'Save',
+    exportBtn: 'Export',
+    exportTooltip: 'Print / Export cue sheets',
     sealed: 'Sealed',
     draft: 'Draft',
     activeProject: 'ACTIVE PROJECT',

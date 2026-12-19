@@ -120,12 +120,12 @@ export default function StepperTimeInput({
 
   return (
     <div
-      className={`group/time relative inline-flex h-[26px] w-auto shrink-0 items-center rounded border bg-zinc-950/85 transition-colors overflow-hidden ${
+      className={`group/time relative inline-flex h-[26px] w-auto shrink-0 items-center rounded border bg-zinc-950/90 transition-colors overflow-hidden ${
         disabled
           ? 'border-transparent opacity-80'
           : focused || scrubVal !== null
             ? 'border-[#0A84FF] bg-zinc-950'
-            : 'border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
+            : 'border-zinc-800/70 hover:bg-zinc-950 hover:border-zinc-700'
       }`}
     >
       {/* Internal TC / REL toggle (fixed 32px width so toggling causes 0px shift) */}
@@ -134,7 +134,7 @@ export default function StepperTimeInput({
         disabled={disabled}
         onClick={() => !disabled && onChangeMode(isTC ? 'rel' : 'tc')}
         title={isTC ? 'Timecode (TC) — click to switch to REL' : 'Relative (REL) — click to switch to TC'}
-        className={`h-full w-[32px] px-0 flex items-center justify-center text-[10px] font-mono font-bold border-r border-zinc-800/80 shrink-0 transition-colors ${
+        className={`h-full w-[32px] px-0 flex items-center justify-center text-[10px] font-mono font-bold border-r-[1.5px] border-zinc-700/90 shrink-0 transition-colors ${
           isTC ? 'text-[#4ADE80] bg-emerald-950/25' : 'text-zinc-100 bg-zinc-900'
         }`}
       >

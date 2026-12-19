@@ -44,14 +44,15 @@ export default function CharacterCombobox({
 
   const filteredChars = useMemo(() => {
     const q = draft.trim().toLowerCase();
-    if (!q) return characters;
+    if (!q || q === value.trim().toLowerCase()) return characters;
     return characters.filter((c) => {
       if (c.name.toLowerCase().includes(q)) return true;
+      if (String(c.visualId || '').toLowerCase().includes(q)) return true;
       return Object.values(c.casts || {}).some((actor) =>
         String(actor || '').toLowerCase().includes(q)
       );
     });
-  }, [characters, draft]);
+  }, [characters, draft, value]);
 
   const exactMatchExists = useMemo(() => {
     const q = draft.trim().toLowerCase();
@@ -186,7 +187,7 @@ export default function CharacterCombobox({
       )}
 
       {open && (
-        <div className="absolute left-0 top-full mt-1 w-64 z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
+        <div className="absolute left-0 top-full mt-1 w-max min-w-[240px] max-w-[380px] z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
           <div className="max-h-56 overflow-y-auto py-1">
             {filteredChars.map((ch, idx) => {
               const actor = ch.casts?.[activeCast];
@@ -200,19 +201,23 @@ export default function CharacterCombobox({
                     e.preventDefault();
                     selectName(ch.name);
                   }}
-                  className={`w-full px-2.5 py-1.5 text-left text-xs flex items-center justify-between gap-2 transition-colors ${
+                  className={`w-full px-2.5 py-1.5 text-left text-xs flex items-center justify-start gap-1.5 transition-colors ${
                     idx === activeIdx ? 'bg-zinc-800' : 'hover:bg-zinc-800/60'
                   }`}
                 >
-                  <span className="font-bold text-zinc-100 truncate">{ch.name}</span>
+                  <span className="font-bold text-zinc-100 shrink-0">{ch.name}</span>
                   {actor ? (
-                    <span className="text-[11px] text-zinc-400 truncate max-w-[115px] shrink-0">
-                      {actor}
-                    </span>
+                    <span className="text-[11px] text-zinc-300 shrink-0">· {actor}</span>
                   ) : (
                     <span className="inline-flex items-center gap-1 text-[10.5px] text-amber-400/85 shrink-0">
+                      <span>·</span>
                       <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
                       <span>{t('cast.unassignedActor')}</span>
+                    </span>
+                  )}
+                  {ch.visualId && (
+                    <span className="text-[11px] text-zinc-500 italic truncate">
+                      · {ch.visualId}
                     </span>
                   )}
                 </button>

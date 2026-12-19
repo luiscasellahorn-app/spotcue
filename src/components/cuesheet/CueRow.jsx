@@ -66,7 +66,7 @@ export default function CueRow({
   }, [cue.trigger, project.globalWidth]);
 
   const isCompact = project.spotDensity !== 'stacked';
-  const spotColWidth = spotColWidthProp || (isCompact ? 268 : 232);
+  const spotColWidth = spotColWidthProp || (isCompact ? 300 : 292);
 
   const globalColsMap = Object.fromEntries(
     (project.globalCols || []).map((c) => [c.id, c.visible])
@@ -188,6 +188,7 @@ export default function CueRow({
               value={action.size || ''}
               inheritedValue={inherit ? eff.size : ''}
               beamSizes={project.beamSizes || []}
+              allowFullLabel={!isCompact}
               disabled={isReadOnly}
               onChange={(val) => handleFieldChange(spot.id, 'size', val)}
             />
@@ -377,22 +378,19 @@ export default function CueRow({
           isSelected ? 'bg-[#181a22]' : 'bg-[#141418]'
         }`}
       >
-        {/* Line 1 (26px): Fixed Timecode (left) + Visual Eye + Auto-growing LX Q# (right) */}
-        {(showTime || showLx) && (
+        {/* Line 1 (26px): Fixed Timecode + Visual Eye (left) | Auto-growing LX Q# (right) */}
+        {(showTime || showLx || showTrigger) && (
           <div className="flex items-center justify-between gap-1 h-[26px]">
-            {showTime ? (
-              <StepperTimeInput
-                timeMode={cue.timeMode || project.defaultTimeMode || 'tc'}
-                timecode={cue.timecode || ''}
-                disabled={isReadOnly}
-                onChangeMode={(nextMode) => onUpdateCue(cue.id, { timeMode: nextMode })}
-                onChangeTimecode={(nextTc) => onUpdateCue(cue.id, { timecode: nextTc })}
-              />
-            ) : (
-              <span />
-            )}
-
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-1 min-w-0">
+              {showTime && (
+                <StepperTimeInput
+                  timeMode={cue.timeMode || project.defaultTimeMode || 'tc'}
+                  timecode={cue.timecode || ''}
+                  disabled={isReadOnly}
+                  onChangeMode={(nextMode) => onUpdateCue(cue.id, { timeMode: nextMode })}
+                  onChangeTimecode={(nextTc) => onUpdateCue(cue.id, { timecode: nextTc })}
+                />
+              )}
               {showTrigger && (
                 <button
                   type="button"
@@ -411,26 +409,26 @@ export default function CueRow({
                   <Eye className="w-3 h-3" />
                 </button>
               )}
-
-              {showLx && (
-                <div className="h-[26px] inline-flex shrink-0 items-center rounded border border-transparent bg-zinc-950/85 overflow-hidden focus-within:border-[#0A84FF] hover:border-zinc-700 transition-colors">
-                  <span className="h-full px-1 flex items-center text-[9.5px] font-mono font-bold text-zinc-500 bg-zinc-900/90 shrink-0">
-                    LX
-                  </span>
-                  <input
-                    type="text"
-                    disabled={isReadOnly}
-                    value={cue.lxQ || ''}
-                    onChange={(e) => onUpdateCue(cue.id, { lxQ: e.target.value })}
-                    placeholder="—"
-                    style={{
-                      width: `${Math.max(2, String(cue.lxQ || '').length) + 1.6}ch`
-                    }}
-                    className="h-full min-w-[26px] max-w-[66px] bg-transparent px-1 text-center font-mono text-xs font-bold tabular-nums text-zinc-100 placeholder-zinc-600 focus:outline-none"
-                  />
-                </div>
-              )}
             </div>
+
+            {showLx && (
+              <div className="h-[26px] inline-flex shrink-0 items-center rounded border border-zinc-800/85 bg-zinc-950/90 overflow-hidden focus-within:border-[#0A84FF] hover:border-zinc-700 transition-colors">
+                <span className="h-full px-1.5 flex items-center text-[9.5px] font-mono font-bold text-zinc-400 bg-zinc-900 border-r-[1.5px] border-zinc-700 shrink-0">
+                  LX
+                </span>
+                <input
+                  type="text"
+                  disabled={isReadOnly}
+                  value={cue.lxQ || ''}
+                  onChange={(e) => onUpdateCue(cue.id, { lxQ: e.target.value })}
+                  placeholder="—"
+                  style={{
+                    width: `${Math.max(2, String(cue.lxQ || '').length) + 1.6}ch`
+                  }}
+                  className="h-full min-w-[26px] max-w-[66px] bg-transparent px-1 text-center font-mono text-xs font-bold tabular-nums text-zinc-100 placeholder-zinc-600 focus:outline-none"
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -492,7 +490,7 @@ export default function CueRow({
           >
             {/* Line 1 (26px): [ UPPERCASE Command | Bold White Target | (Compact: Fade Time) ] */}
             <div className="flex items-center gap-1 h-[26px] text-left">
-              <div className="w-[86px] shrink-0">
+              <div className="w-[98px] shrink-0">
                 <CommandCombobox
                   compact
                   value={action.cmd || ''}
