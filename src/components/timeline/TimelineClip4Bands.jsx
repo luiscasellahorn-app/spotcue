@@ -38,7 +38,8 @@ export default function TimelineClip4Bands({
   axisMode = 'time',
   scale = 1,
   showSpotBadge = false,
-  onSelectCue
+  onSelectCue,
+  onOpenCueInspector
 }) {
   const { t, resolveBeamSize } = useLang();
   const uid = useId().replace(/:/g, '');
@@ -184,6 +185,10 @@ export default function TimelineClip4Bands({
       {/* Main 4-Band Container — terminates strictly at exitCueX (boxWidth) */}
       <div
         onClick={(e) => onSelectCue(firstSeg.cueId, e)}
+        onDoubleClick={(e) => {
+          e.stopPropagation();
+          onOpenCueInspector?.(firstSeg.cueId, e);
+        }}
         style={{
           borderColor: isSelected ? '#0A84FF' : accentHex || spot?.accent || '#3F3F46'
         }}
@@ -251,6 +256,10 @@ export default function TimelineClip4Bands({
                   e.stopPropagation();
                   onSelectCue(seg.cueId, e);
                 }}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  onOpenCueInspector?.(seg.cueId, e);
+                }}
                 style={{ left: leftPx, width: widthPx }}
                 className="absolute inset-y-0 border-l border-sky-400/45 bg-zinc-950/85 px-1 flex items-center justify-start gap-1 overflow-hidden hover:bg-zinc-900/90"
               >
@@ -293,9 +302,27 @@ export default function TimelineClip4Bands({
             return (
               <div
                 key={`b2-${seg.cueId}`}
+                onClick={
+                  idx > 0
+                    ? (e) => {
+                        e.stopPropagation();
+                        onSelectCue(seg.cueId, e);
+                      }
+                    : undefined
+                }
+                onDoubleClick={
+                  idx > 0
+                    ? (e) => {
+                        e.stopPropagation();
+                        onOpenCueInspector?.(seg.cueId, e);
+                      }
+                    : undefined
+                }
                 style={{ left: leftPx, width: widthPx }}
                 className={`absolute inset-y-0 px-1.5 flex items-center justify-start gap-1 overflow-hidden ${
-                  idx > 0 ? 'border-l border-zinc-700/80 bg-zinc-900/95' : ''
+                  idx > 0
+                    ? 'border-l border-zinc-700/80 bg-zinc-900/95 cursor-pointer hover:bg-zinc-800/90'
+                    : ''
                 }`}
               >
                 {(idx === 0 || posChanged) && seg.pos && (
@@ -444,6 +471,10 @@ export default function TimelineClip4Bands({
           onClick={(e) => {
             e.stopPropagation();
             onSelectCue(clip.exitCue.cueId, e);
+          }}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            onOpenCueInspector?.(clip.exitCue.cueId, e);
           }}
           style={{ left: boxWidth, width: outRampPx }}
           title={`${t(`commands.${clip.exitCue.cmd}`)} ${clip.exitCue.time || ''}`}
@@ -606,6 +637,10 @@ export default function TimelineClip4Bands({
           onClick={(e) => {
             e.stopPropagation();
             onSelectCue(clip.exitCue.cueId, e);
+          }}
+          onDoubleClick={(e) => {
+            e.stopPropagation();
+            onOpenCueInspector?.(clip.exitCue.cueId, e);
           }}
           style={{ left: isSnapExit ? boxWidth + 18 : boxWidth + outRampPx + 6 }}
           className={`absolute top-1/2 -translate-y-1/2 z-10 px-1.5 py-1 rounded border text-[9.5px] font-bold uppercase tracking-tight whitespace-nowrap shadow-md transition-transform hover:scale-105 ${

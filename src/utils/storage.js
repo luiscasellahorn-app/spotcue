@@ -181,7 +181,20 @@ export function exportBackup(workspace) {
   return JSON.stringify(payload, null, 2);
 }
 
+const MAX_IMPORT_BYTES = 15 * 1024 * 1024;
+const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+
+export function sanitizeLogoDataUrl(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > 160000) return '';
+  return SAFE_DATA_IMAGE_RE.test(trimmed) ? trimmed : '';
+}
+
 export function importBackup(jsonText) {
+  if (typeof jsonText !== 'string' || jsonText.length > MAX_IMPORT_BYTES) {
+    throw new Error('Backup file exceeds 15 MB limit');
+  }
   const parsed = JSON.parse(jsonText);
   const candidate =
     parsed && parsed.format === 'spotcue-workspace-backup' && parsed.workspace
@@ -195,6 +208,9 @@ export function importBackup(jsonText) {
 }
 
 export function importSpotcueProject(jsonText, existingProjects = [], existingOperators = []) {
+  if (typeof jsonText !== 'string' || jsonText.length > MAX_IMPORT_BYTES) {
+    throw new Error('Project file exceeds 15 MB limit');
+  }
   const parsed = JSON.parse(jsonText);
   const rawProject =
     parsed && parsed.format === 'spotcue-project' && parsed.project ? parsed.project : parsed;
@@ -231,13 +247,13 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
     }
     return {
       id: s.id || generateId(),
-      name: s.name || 'FS',
-      location: s.location || '',
-      accent: s.accent || '#A855F7',
-      fixtureModel: s.fixtureModel || '',
-      lensSetup: s.lensSetup || '',
+      name: String(s.name || 'FS'),
+      location: String(s.location || ''),
+      accent: String(s.accent || '#A855F7'),
+      fixtureModel: String(s.fixtureModel || ''),
+      lensSetup: String(s.lensSetup || ''),
       operatorId,
-      boothNotes: s.boothNotes || '',
+      boothNotes: String(s.boothNotes || ''),
       defaultIntensity: s.defaultIntensity ?? '100',
       defaultSize: s.defaultSize ?? 'Half Body',
       defaultColor: s.defaultColor ?? 'Open',
@@ -245,24 +261,48 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
     };
   });
 
+  const castGroups =
+    Array.isArray(rawProject.castGroups) && rawProject.castGroups.length > 0
+      ? rawProject.castGroups.map((g) => String(g))
+      : ['Cast A'];
+
   return {
-    ...rawProject,
     id: generateId(),
+    folder: String(rawProject.folder || 'Season 2026'),
     title: candidateTitle,
-    logoImage: typeof rawProject.logoImage === 'string' ? rawProject.logoImage : '',
+    venue: String(rawProject.venue || ''),
+    logoText: String(rawProject.logoText || candidateTitle.slice(0, 2)).slice(0, 4).toUpperCase(),
+    logoColor: String(rawProject.logoColor || '#0A84FF'),
+    logoImage: sanitizeLogoDataUrl(rawProject.logoImage),
     spotDensity: rawProject.spotDensity === 'stacked' ? 'stacked' : 'compact',
+    activeCast: String(rawProject.activeCast || castGroups[0]),
+    castGroups,
+    targetDisplayMode: ['character', 'actor', 'both'].includes(rawProject.targetDisplayMode)
+      ? rawProject.targetDisplayMode
+      : 'character',
+    defaultTimeMode: rawProject.defaultTimeMode === 'rel' ? 'rel' : 'tc',
+    intensityFormat: rawProject.intensityFormat === 'percent' ? 'percent' : 'off_full',
     beamSizes: normalizeBeamSizesList(rawProject.beamSizes),
     stagePositions:
       Array.isArray(rawProject.stagePositions) && rawProject.stagePositions.length > 0
         ? rawProject.stagePositions
         : DEFAULT_POS_FALLBACK.map((pos) => ({ ...pos })),
+    globalWidth: typeof rawProject.globalWidth === 'number' ? rawProject.globalWidth : 192,
+    globalCols: Array.isArray(rawProject.globalCols) ? rawProject.globalCols : undefined,
+    spotCols: Array.isArray(rawProject.spotCols) ? rawProject.spotCols : undefined,
     spots: normalizedSpots,
+    characters: Array.isArray(rawProject.characters) ? rawProject.characters : [],
+    sections: Array.isArray(rawProject.sections) ? rawProject.sections : [],
+    cues: Array.isArray(rawProject.cues) ? rawProject.cues : [],
+    versions: Array.isArray(rawProject.versions) ? rawProject.versions : [],
+    currentVersion: String(rawProject.currentVersion || 'v1.0'),
+    currentVersionId: rawProject.currentVersionId || null,
     updatedAt: now
   };
 }
 
 /**
- * Resizes an uploaded image file locally via Canvas into a compact PNG Data URL (< 20KB typical)
+ * Resizes an uploaded image file locally via Canvas into a compact WebP/PNG Data URL (< 10KB typical)
  * for 100% offline storage, .spotcue portability, and print headers.
  */
 export function resizeProjectLogoFile(file, maxSize = 128) {
@@ -286,7 +326,12 @@ export function resizeProjectLogoFile(file, maxSize = 128) {
         const ctx = canvas.getContext('2d');
         ctx.clearRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
-        resolve(canvas.toDataURL('image/png'));
+        const webp = canvas.toDataURL('image/webp', 0.86);
+        if (webp.startsWith('data:image/webp')) {
+          resolve(webp);
+        } else {
+          resolve(canvas.toDataURL('image/png'));
+        }
       };
       img.src = String(reader.result || '');
     };

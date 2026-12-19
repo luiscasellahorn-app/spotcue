@@ -561,15 +561,43 @@ function SpotCueShell({ workspace, setWorkspace }) {
     setActiveView('cuesheet');
   };
 
-  const handleImportSpotcue = (jsonText) => {
-    const imported = importSpotcueProject(jsonText, workspace.projects, workspace.operators);
-    commitWorkspace((prev) => ({
-      ...prev,
-      projects: [imported, ...prev.projects],
-      activeProjectId: imported.id
-    }));
-    return imported;
-  };
+  const handleImportSpotcue = useCallback(
+    (jsonText) => {
+      let created = null;
+      commitWorkspace((prev) => {
+        const imported = importSpotcueProject(jsonText, prev.projects, prev.operators);
+        created = imported;
+        return {
+          ...prev,
+          projects: [imported, ...prev.projects],
+          activeProjectId: imported.id
+        };
+      });
+      return created;
+    },
+    [commitWorkspace]
+  );
+
+  // PWA OS File Handler for .spotcue files (when installed as standalone desktop/iPad app)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('launchQueue' in window)) return;
+    window.launchQueue.setConsumer(async (launchParams) => {
+      if (!launchParams?.files?.length) return;
+      for (const fileHandle of launchParams.files) {
+        try {
+          const file = await fileHandle.getFile();
+          const text = await file.text();
+          handleImportSpotcue(text);
+          setPreviewVersionId(null);
+          setSelectedCueId(null);
+          setSelectedCueIds([]);
+          setActiveView('cuesheet');
+        } catch (err) {
+          console.warn('SpotCue launchQueue .spotcue open error:', err);
+        }
+      }
+    });
+  }, [handleImportSpotcue]);
 
   const requestSealAndExport = (exportLabel, actionCallback) => {
     setSealModalState({
@@ -925,6 +953,14 @@ function SpotCueShell({ workspace, setWorkspace }) {
     [orderedCues, selectedCueId, effectiveSelectedCueIds]
   );
 
+  const handleInspectCue = useCallback(
+    (cueId, event = null) => {
+      handleSelectCue(cueId, event);
+      setInspectorOpen(true);
+    },
+    [handleSelectCue]
+  );
+
   const handleCollapseMultiSelection = useCallback(() => {
     setSelectedCueIds(selectedCueId ? [selectedCueId] : []);
   }, [selectedCueId]);
@@ -1130,6 +1166,7 @@ function SpotCueShell({ workspace, setWorkspace }) {
                 selectedCueId={selectedCueId}
                 selectedCueIds={effectiveSelectedCueIds}
                 onSelectCue={handleSelectCue}
+                onOpenCueInspector={handleInspectCue}
               />
             )}
           />

@@ -13,7 +13,7 @@ import { CommandIcon } from '../inputs/CommandIcons.jsx';
 import SectionBands, { SectionHeaderRuler, buildSectionSpans } from './SectionBands.jsx';
 import TimelineClip4Bands, { computeRampPx } from './TimelineClip4Bands.jsx';
 
-const LEFT_HEADER_W = 192; // w-48
+const LEFT_HEADER_W = 114;
 
 export default function CueTimelineView({
   project,
@@ -23,7 +23,8 @@ export default function CueTimelineView({
   visibleSpotIds,
   selectedCueId,
   selectedCueIds = [],
-  onSelectCue
+  onSelectCue,
+  onOpenCueInspector
 }) {
   const { t } = useLang();
   const scrollRef = useRef(null);
@@ -601,11 +602,14 @@ export default function CueTimelineView({
 
             {/* Top Sticky Header: Left Corner + Section/Cue Ruler */}
             <div className="sticky top-0 z-30 flex items-stretch">
-              <div className="sticky left-0 z-40 w-48 shrink-0 h-14 bg-zinc-900 border-r border-b border-zinc-700 px-3 flex flex-col justify-center">
-                <span className="text-[10px] font-mono uppercase tracking-wider font-bold text-zinc-400">
+              <div
+                style={{ width: LEFT_HEADER_W }}
+                className="sticky left-0 z-40 shrink-0 h-14 bg-zinc-900 border-r border-b border-zinc-700 px-2 flex flex-col justify-center"
+              >
+                <span className="text-[9.5px] font-mono uppercase tracking-wider font-bold text-zinc-400 truncate">
                   {t('timeline.sectionsHeader')}
                 </span>
-                <span className="text-[10px] text-zinc-500">
+                <span className="text-[9.5px] text-zinc-500 truncate">
                   {tracksMode === 'spots'
                     ? `${spotTracksData.length} ${t('timeline.tracksSpots')}`
                     : `${characterTracksData.length} ${t('timeline.tracksCharacters')}`}
@@ -621,6 +625,7 @@ export default function CueTimelineView({
                   playheadX={playheadX}
                   playheadLabel={playheadSec !== null ? formatSecondsToTimecode(playheadSec) : ''}
                   onSelectCue={onSelectCue}
+                  onOpenCueInspector={onOpenCueInspector}
                 />
               </div>
             </div>
@@ -657,8 +662,11 @@ export default function CueTimelineView({
                         key={spot.id}
                         className="relative flex items-stretch border-b border-zinc-800/90 h-[112px]"
                       >
-                        {/* Band-aligned Sticky Left Track Header (192px, opaque bg + z-30 over scrolled clips) */}
-                        <div className="sticky left-0 z-30 w-48 shrink-0 h-[112px] bg-zinc-950 border-r border-zinc-800">
+                        {/* Band-aligned Sticky Left Track Header (114px, opaque bg + z-30 over scrolled clips) */}
+                        <div
+                          style={{ width: LEFT_HEADER_W }}
+                          className="sticky left-0 z-30 shrink-0 h-[112px] bg-zinc-950 border-r border-zinc-800"
+                        >
                           <div
                             style={{
                               borderLeft: `3px solid ${spot.accent}`,
@@ -667,16 +675,19 @@ export default function CueTimelineView({
                             className="w-full h-full pt-2 pb-[12px] flex flex-col"
                           >
                             {/* Band 1 (22px): Spot name + Operator */}
-                            <div className="h-[22px] px-2.5 flex items-center gap-1.5 min-w-0">
+                            <div className="h-[22px] px-1.5 flex items-center gap-1 min-w-0">
                               <span
-                                className="w-2 h-2 rounded-full shrink-0"
+                                className="w-1.5 h-1.5 rounded-full shrink-0"
                                 style={{ backgroundColor: spot.accent }}
                               />
-                              <span className="text-xs font-bold text-zinc-100 shrink-0">
+                              <span className="text-[11px] font-bold text-zinc-100 shrink-0">
                                 {spot.name}
                               </span>
                               {op && (
-                                <span className="text-[11px] text-zinc-200 font-medium truncate">
+                                <span
+                                  title={`${op.callsign || op.name}${bdaySoon ? ' 🎂' : ''}`}
+                                  className="text-[10px] text-zinc-200 font-medium truncate min-w-0"
+                                >
                                   · {op.callsign || op.name}
                                   {bdaySoon ? ' 🎂' : ''}
                                 </span>
@@ -684,14 +695,17 @@ export default function CueTimelineView({
                             </div>
 
                             {/* Band 2 (20px): Location only */}
-                            <div className="h-[20px] px-2.5 flex items-center min-w-0">
-                              <span className="text-[10.5px] text-zinc-400 truncate pl-3.5">
+                            <div className="h-[20px] px-1.5 flex items-center min-w-0">
+                              <span
+                                title={spot.location || '—'}
+                                className="text-[10px] text-zinc-400 truncate pl-2.5"
+                              >
                                 {spot.location || '—'}
                               </span>
                             </div>
 
                             {/* Band 3 (42px): Clean 100/50/0 intensity reference scale */}
-                            <div className="h-[42px] relative border-t border-zinc-800/75 px-2.5 flex items-center">
+                            <div className="h-[42px] relative border-t border-zinc-800/75 px-1.5 flex items-center">
                               <div className="absolute right-0 inset-y-0 w-9 flex flex-col justify-between py-[2px] pr-1 text-right font-mono text-[8.5px] leading-none select-none pointer-events-none">
                                 <span className="text-emerald-400/75">100 ─</span>
                                 <span className="text-zinc-500">50 ─</span>
@@ -712,6 +726,10 @@ export default function CueTimelineView({
                               key={`sb-${spot.id}-${sb.cueId}`}
                               type="button"
                               onClick={(e) => onSelectCue(sb.cueId, e)}
+                              onDoubleClick={(e) => {
+                                e.stopPropagation();
+                                onOpenCueInspector?.(sb.cueId, e);
+                              }}
                               style={{ left: sb.x, width: sb.width }}
                               className={`absolute top-2 h-[92px] rounded-md border px-2 py-1.5 text-left flex flex-col justify-between standby-stripes z-10 transition-colors ${
                                 selectedSet.has(sb.cueId)
@@ -750,6 +768,7 @@ export default function CueTimelineView({
                               axisMode={axisMode}
                               scale={scale}
                               onSelectCue={onSelectCue}
+                              onOpenCueInspector={onOpenCueInspector}
                             />
                           ))}
                         </div>
@@ -764,11 +783,14 @@ export default function CueTimelineView({
                         style={{ minHeight: rowHeight }}
                         className="relative flex items-stretch border-b border-zinc-800/90"
                       >
-                        <div className="sticky left-0 z-30 w-48 shrink-0 bg-zinc-950 border-r border-zinc-800 px-3 py-3 flex flex-col justify-center">
-                          <span className="text-xs font-bold text-zinc-100 truncate">
+                        <div
+                          style={{ width: LEFT_HEADER_W }}
+                          className="sticky left-0 z-30 shrink-0 bg-zinc-950 border-r border-zinc-800 px-2 py-3 flex flex-col justify-center"
+                        >
+                          <span className="text-[11px] font-bold text-zinc-100 truncate">
                             {charTrack.label}
                           </span>
-                          <span className="text-[10px] text-zinc-500 font-mono mt-0.5">
+                          <span className="text-[9.5px] text-zinc-500 font-mono mt-0.5 truncate">
                             {charTrack.clips.length} clips
                           </span>
                         </div>
@@ -794,6 +816,7 @@ export default function CueTimelineView({
                                 scale={scale}
                                 showSpotBadge
                                 onSelectCue={onSelectCue}
+                                onOpenCueInspector={onOpenCueInspector}
                               />
                             </div>
                           ))}

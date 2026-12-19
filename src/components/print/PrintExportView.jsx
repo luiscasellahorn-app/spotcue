@@ -15,7 +15,15 @@ import {
 import PrintSheetPreview from './PrintSheetPreview.jsx';
 
 function escapeCsvCell(val) {
-  const str = String(val ?? '');
+  let str = String(val ?? '');
+  const trimmed = str.trimStart();
+  if (
+    trimmed.length > 0 &&
+    (/^[=+@\t\r]/.test(trimmed) ||
+      (trimmed.startsWith('-') && !/^-\d+(\.\d+)?s?$/.test(trimmed)))
+  ) {
+    str = `'${str}`;
+  }
   if (/[",\n\r]/.test(str)) {
     return `"${str.replace(/"/g, '""')}"`;
   }

@@ -186,7 +186,7 @@ export const es = {
     fitView: 'Ajustar',
     goToTimePlaceholder: 'Ir a TC (02:15)...',
     clearPlayhead: 'Quitar marcador',
-    hint: 'Clic para seleccionar · ⌘/⇧+Clic selección múltiple · ⌘/Ctrl+Scroll zoom',
+    hint: 'Clic selecciona · Doble clic edita · ⌘/⇧+Clic selección múltiple · ⌘/Ctrl+Scroll zoom',
     sectionsHeader: 'SECCIONES / TIEMPO',
     standbyPrefix: 'PREV',
     noClips: 'Sin bloques de seguidores activos aún. Agregá Fade In / Snap In / Iris In en la vista Tabla.',

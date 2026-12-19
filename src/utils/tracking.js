@@ -1,4 +1,5 @@
 import { formatIntensityValue, parseIntensityNumeric } from './intensity.js';
+import { parseDurationSeconds } from './timecode.js';
 
 export const COMMAND_LIST = [
   'fade_in',
@@ -169,7 +170,7 @@ export function applyCommandAutoRules(
       if (!next.color && !trackedCell?.wasActiveBefore && defaults.color) {
         next.color = defaults.color;
       }
-      if (!next.time) {
+      if (!next.time || parseDurationSeconds(next.time) === 0) {
         next.time = '2s';
       }
       break;
@@ -190,7 +191,7 @@ export function applyCommandAutoRules(
     case 'fade_out':
     case 'iris_out': {
       next.intensity = offStr;
-      if (!next.time) {
+      if (!next.time || parseDurationSeconds(next.time) === 0) {
         next.time = '2s';
       }
       break;
@@ -234,6 +235,7 @@ export function applyCommandAutoRules(
 
 /**
  * Promotes a tracked cell (cmd === '' while active) to 'adjust' when user edits a live parameter.
+ * Also auto-converts 0s fade_in/fade_out to snap_in/snap_out (and non-zero snap to fade).
  */
 export function promoteTrackedEdit(prevAction = {}, patch = {}, trackedCell = null) {
   const base = { ...createEmptySpotAction(), ...prevAction, ...patch };
@@ -246,6 +248,26 @@ export function promoteTrackedEdit(prevAction = {}, patch = {}, trackedCell = nu
       base.cmd = 'adjust';
     }
   }
+
+  if (Object.prototype.hasOwnProperty.call(patch, 'time')) {
+    const durSec = parseDurationSeconds(base.time);
+    if (durSec === 0) {
+      if (base.cmd === 'fade_in') {
+        base.cmd = 'snap_in';
+        base.time = '0s';
+      } else if (base.cmd === 'fade_out') {
+        base.cmd = 'snap_out';
+        base.time = '0s';
+      }
+    } else if (durSec !== null && durSec > 0) {
+      if (base.cmd === 'snap_in') {
+        base.cmd = 'fade_in';
+      } else if (base.cmd === 'snap_out') {
+        base.cmd = 'fade_out';
+      }
+    }
+  }
+
   return base;
 }
 

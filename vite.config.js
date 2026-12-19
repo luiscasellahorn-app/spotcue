@@ -38,6 +38,15 @@ export default defineConfig({
             type: 'image/svg+xml',
             purpose: 'any'
           }
+        ],
+        file_handlers: [
+          {
+            action: '/',
+            accept: {
+              'application/vnd.spotcue+json': ['.spotcue'],
+              'application/json': ['.spotcue']
+            }
+          }
         ]
       },
       workbox: {
@@ -46,5 +55,15 @@ export default defineConfig({
         cleanupOutdatedCaches: true
       }
     })
-  ]
+  ],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'vendor-react': ['react', 'react-dom'],
+          'vendor-icons': ['lucide-react']
+        }
+      }
+    }
+  }
 });

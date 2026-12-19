@@ -7,13 +7,8 @@ export function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
 }
 
-/**
- * Extracts deterministic editable project content for snapshots and dirty comparison.
- * Excludes versions, currentVersion, currentVersionId, updatedAt and project.id.
- */
-export function extractContent(project) {
-  if (!project) return null;
-  return deepClone({
+function buildContentObject(project) {
+  return {
     title: project.title || '',
     venue: project.venue || '',
     folder: project.folder || '',
@@ -35,7 +30,21 @@ export function extractContent(project) {
     characters: project.characters || [],
     sections: project.sections || [],
     cues: project.cues || []
-  });
+  };
+}
+
+/**
+ * Extracts deterministic editable project content for snapshots and dirty comparison.
+ * Excludes versions, currentVersion, currentVersionId, updatedAt and project.id.
+ */
+export function extractContent(project) {
+  if (!project) return null;
+  return deepClone(buildContentObject(project));
+}
+
+export function serializeContent(project) {
+  if (!project) return '';
+  return JSON.stringify(buildContentObject(project));
 }
 
 export function computeIsDirty(project) {
@@ -48,10 +57,7 @@ export function computeIsDirty(project) {
   if (!activeVersion || !activeVersion.snapshot) {
     return true;
   }
-  return (
-    JSON.stringify(extractContent(project)) !==
-    JSON.stringify(extractContent(activeVersion.snapshot))
-  );
+  return serializeContent(project) !== serializeContent(activeVersion.snapshot);
 }
 
 export function getNextVersionNumbers(versions = [], mode = 'minor') {

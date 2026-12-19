@@ -46,7 +46,11 @@ export function ProjectAvatar({
   roundedClass = 'rounded',
   className = ''
 }) {
-  if (logoImage) {
+  const isSafeRasterDataUrl =
+    typeof logoImage === 'string' &&
+    /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(logoImage);
+
+  if (isSafeRasterDataUrl) {
     return (
       <span
         className={`${sizeClass} ${roundedClass} inline-flex items-center justify-center overflow-hidden bg-zinc-900 border border-zinc-700/80 shrink-0 ${className}`}

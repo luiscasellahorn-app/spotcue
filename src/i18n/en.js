@@ -186,7 +186,7 @@ export const en = {
     fitView: 'Fit',
     goToTimePlaceholder: 'Go to TC (02:15)...',
     clearPlayhead: 'Clear playhead',
-    hint: 'Click to select · ⌘/⇧+Click multi-select · ⌘/Ctrl+Scroll zoom',
+    hint: 'Click to select · Double-click to edit · ⌘/⇧+Click multi-select · ⌘/Ctrl+Scroll zoom',
     sectionsHeader: 'SECTIONS / TIME',
     standbyPrefix: 'STDBY',
     noClips: 'No active followspot clips yet. Add Fade In / Snap In / Iris In commands in Table view.',

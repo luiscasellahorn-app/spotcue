@@ -46,7 +46,8 @@ export function SectionHeaderRuler({
   selectedCueIds = [],
   playheadX = null,
   playheadLabel = '',
-  onSelectCue
+  onSelectCue,
+  onOpenCueInspector
 }) {
   const selectedSet = new Set(
     selectedCueIds.length > 0 ? selectedCueIds : selectedCueId ? [selectedCueId] : []
@@ -96,6 +97,10 @@ export function SectionHeaderRuler({
               <button
                 type="button"
                 onClick={(e) => onSelectCue(cue.id, e)}
+                onDoubleClick={(e) => {
+                  e.stopPropagation();
+                  onOpenCueInspector?.(cue.id, e);
+                }}
                 style={{ left: x - Math.round(qCellW / 2) }}
                 className={`absolute top-[3px] h-[20px] inline-flex items-center rounded-[5px] border font-mono text-[10px] tabular-nums whitespace-nowrap transition-colors ${
                   isSelected
