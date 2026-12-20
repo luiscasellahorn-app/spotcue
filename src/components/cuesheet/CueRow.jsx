@@ -188,6 +188,7 @@ export default function CueRow({
               value={action.size || ''}
               inheritedValue={inherit ? eff.size : ''}
               beamSizes={spot.beamSizes?.length ? spot.beamSizes : project.beamSizes || []}
+              numericShortcuts={project.beamNumericShortcuts !== false}
               allowFullLabel={!isCompact}
               disabled={isReadOnly}
               onChange={(val) => handleFieldChange(spot.id, 'size', val)}

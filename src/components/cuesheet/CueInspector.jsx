@@ -443,6 +443,7 @@ export default function CueInspector({
                       value={sizeSum.value}
                       isMixed={sizeSum.isMixed}
                       beamSizes={spot.beamSizes?.length ? spot.beamSizes : project.beamSizes || []}
+                      numericShortcuts={project.beamNumericShortcuts !== false}
                       allowFullLabel
                       disabled={isReadOnly}
                       onChange={(val) =>
@@ -768,6 +769,7 @@ export default function CueInspector({
                       value={action.size || ''}
                       inheritedValue={inherit ? eff.size : ''}
                       beamSizes={spot.beamSizes?.length ? spot.beamSizes : project.beamSizes || []}
+                      numericShortcuts={project.beamNumericShortcuts !== false}
                       allowFullLabel
                       disabled={isReadOnly}
                       onChange={(val) => patchField('size', val)}

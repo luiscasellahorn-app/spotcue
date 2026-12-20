@@ -561,7 +561,10 @@ export default function ShowSettingsView({
           </SettingsSection>
 
           {/* 3. Venue, Intercom & House Notes */}
-          <SettingsSection title={t('settings.venueIntercomTitle')}>
+          <SettingsSection
+            title={t('settings.venueIntercomTitle')}
+            description={t('settings.venueIntercomDesc')}
+          >
             <div className="space-y-1">
               <label className="block text-[11px] font-semibold text-zinc-400">
                 {t('settings.intercomInfoLabel')}
@@ -699,7 +702,10 @@ export default function ShowSettingsView({
           </SettingsSection>
 
           {/* 5. Cue Dictionaries: Beam Size Library (Compact 2-Column Grid) */}
-          <SettingsSection title={t('settings.beamLibraryTitle')}>
+          <SettingsSection
+            title={t('settings.beamLibraryTitle')}
+            description={t('settings.beamLibraryDesc')}
+          >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-0.5">
               {draft.beamSizes.map((sz, idx) => {
                 const item = resolveBeamSize(sz, draft.beamSizes);

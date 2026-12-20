@@ -107,7 +107,9 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
         code: f.code,
         brand: f.brand,
         name: f.name,
-        hex: f.hex
+        hex: f.hex,
+        ...(f.hex2 ? { hex2: f.hex2 } : {}),
+        ...(f.refImage ? { refImage: f.refImage } : {})
       }))
     };
   });
@@ -134,6 +136,18 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       targetDisplayMode: project.targetDisplayMode,
       defaultTimeMode: project.defaultTimeMode,
       intensityFormat: project.intensityFormat,
+      beamNumericShortcuts: project.beamNumericShortcuts !== false,
+      customGels: Array.isArray(project.customGels)
+        ? project.customGels.map((g) => ({
+            id: String(g?.id || ''),
+            code: String(g?.code || ''),
+            brand: String(g?.brand || 'Custom'),
+            name: String(g?.name || ''),
+            hex: String(g?.hex || '#38BDF8'),
+            ...(g?.hex2 ? { hex2: String(g.hex2) } : {}),
+            ...(g?.refImage ? { refImage: String(g.refImage) } : {})
+          }))
+        : [],
       beamSizes: [...(project.beamSizes || [])],
       stagePositions: [...(project.stagePositions || [])],
       globalWidth: project.globalWidth,

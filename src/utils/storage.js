@@ -144,13 +144,15 @@ function migrateSingleProjectState(p, upgradeCols = false) {
     pinned: Boolean(p.pinned),
     creativeTeam: Array.isArray(p.creativeTeam) ? p.creativeTeam : [],
     intercomInfo: typeof p.intercomInfo === 'string' ? p.intercomInfo : '',
-    houseNotes: typeof p.houseNotes === 'string' ? p.houseNotes : ''
+    houseNotes: typeof p.houseNotes === 'string' ? p.houseNotes : '',
+    beamNumericShortcuts: p.beamNumericShortcuts !== false,
+    customGels: Array.isArray(p.customGels) ? p.customGels : []
   };
 }
 
 function migrateWorkspaceLayout(ws) {
   if (!ws || !Array.isArray(ws.projects)) return ws;
-  if (ws.layoutRev === 6) return ws;
+  if (ws.layoutRev === 7) return ws;
 
   const projects = ws.projects.map((p) => {
     const upgraded = migrateSingleProjectState(p, true);
@@ -172,7 +174,7 @@ function migrateWorkspaceLayout(ws) {
 
   return {
     ...ws,
-    layoutRev: 6,
+    layoutRev: 7,
     folders,
     appPreferences: {
       ...ws.appPreferences,
@@ -390,7 +392,13 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
       defaultSize: s.defaultSize ?? 'Half Body',
       defaultColor: s.defaultColor ?? 'Open',
       beamSizes: normalizeSpotBeamSizesList(s.beamSizes),
-      frames: Array.isArray(s.frames) ? s.frames : []
+      frames: Array.isArray(s.frames)
+        ? s.frames.map((f) => ({
+            ...f,
+            hex2: typeof f?.hex2 === 'string' ? f.hex2 : '',
+            refImage: f?.refImage ? sanitizeLogoDataUrl(f.refImage) : ''
+          }))
+        : []
     };
   });
 
@@ -422,6 +430,13 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
       : 'character',
     defaultTimeMode: rawProject.defaultTimeMode === 'rel' ? 'rel' : 'tc',
     intensityFormat: rawProject.intensityFormat === 'percent' ? 'percent' : 'off_full',
+    beamNumericShortcuts: rawProject.beamNumericShortcuts !== false,
+    customGels: Array.isArray(rawProject.customGels)
+      ? rawProject.customGels.map((g) => ({
+          ...g,
+          refImage: g?.refImage ? sanitizeLogoDataUrl(g.refImage) : ''
+        }))
+      : [],
     beamSizes: projectBeamSizes,
     stagePositions:
       Array.isArray(rawProject.stagePositions) && rawProject.stagePositions.length > 0

@@ -8,6 +8,7 @@ import {
 } from '../../utils/intensity.js';
 import { findFrameForCode } from '../../utils/tracking.js';
 import { useLang } from '../../i18n/LangContext.jsx';
+import FrameSwatch from '../followspots/FrameSwatch.jsx';
 
 function useOutsideClose(ref, isOpen, onClose) {
   useEffect(() => {
@@ -376,6 +377,7 @@ export function SizeCombobox({
   isMixed = false,
   inheritedValue = '',
   beamSizes = [],
+  numericShortcuts = true,
   allowFullLabel = false,
   disabled = false,
   onChange
@@ -399,26 +401,35 @@ export function SizeCombobox({
     return () => ro.disconnect();
   }, []);
 
-  useOutsideClose(ref, open, () => {
-    setOpen(false);
-    setQuery('');
-  });
-
   const resolvedSizes = useMemo(
-    () => (beamSizes || []).map((sz) => resolveBeamSize(sz, beamSizes)),
+    () => (beamSizes || []).map((sz, idx) => ({ ...resolveBeamSize(sz, beamSizes), numKey: idx + 1 })),
     [beamSizes, resolveBeamSize]
   );
 
   const filteredSizes = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return resolvedSizes;
+    if (numericShortcuts && /^\d+$/.test(q)) {
+      const num = parseInt(q, 10);
+      const exactNum = resolvedSizes.filter((item) => item.numKey === num);
+      if (exactNum.length > 0) return exactNum;
+    }
     return resolvedSizes.filter(
       (item) =>
         item.code.toLowerCase().includes(q) ||
         item.label.toLowerCase().includes(q) ||
         item.value.toLowerCase().includes(q)
     );
-  }, [resolvedSizes, query]);
+  }, [resolvedSizes, query, numericShortcuts]);
+
+  useOutsideClose(ref, open, () => {
+    if (query.trim() && filteredSizes.length > 0) {
+      const chosen = filteredSizes[activeIdx] || filteredSizes[0];
+      if (chosen) onChange(chosen.value);
+    }
+    setOpen(false);
+    setQuery('');
+  });
 
   const isInherited = !value && Boolean(inheritedValue);
   const activeResolved = resolveBeamSize(value || inheritedValue, beamSizes);
@@ -513,13 +524,19 @@ export function SizeCombobox({
               setOpen(false);
             }
           }}
-          placeholder={isMixed ? t('cueSheet.mixedValues') : activeResolved.code || 'SIZE'}
+          placeholder={
+            isMixed
+              ? t('cueSheet.mixedValues')
+              : numericShortcuts
+                ? activeResolved.code || '1..N / SIZE'
+                : activeResolved.code || 'SIZE'
+          }
           className="w-full h-[24px] px-1.5 rounded border border-[#0A84FF] bg-zinc-900 text-left font-mono text-[10.5px] text-zinc-100 placeholder-zinc-500 focus:outline-none"
         />
       )}
 
       {open && (
-        <div className="absolute left-0 top-full mt-1 w-max min-w-[185px] max-w-[270px] z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
+        <div className="absolute left-0 top-full mt-1 w-max min-w-[195px] max-w-[280px] z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
           <div className="max-h-56 overflow-y-auto py-1">
             {filteredSizes.map((item, idx) => {
               const isSelected =
@@ -542,6 +559,11 @@ export function SizeCombobox({
                     idx === activeIdx ? 'bg-zinc-800' : 'hover:bg-zinc-800/70'
                   } ${isSelected ? 'ring-1 ring-inset ring-[#0A84FF]/40' : ''}`}
                 >
+                  {numericShortcuts && (
+                    <span className="w-4 h-4 rounded bg-zinc-950 border border-zinc-700/80 font-mono text-[10px] font-bold text-zinc-400 flex items-center justify-center shrink-0">
+                      {item.numKey}
+                    </span>
+                  )}
                   <span className="font-mono font-bold text-xs text-white min-w-[44px] shrink-0">
                     {item.code}
                   </span>
@@ -677,18 +699,22 @@ export function ColorFrameCombobox({
               }`}
             >
               {isInherited && <TrackPrefix />}
-              <span
-                className="w-2.5 h-2.5 rounded-full border border-white/30 shrink-0"
-                style={{ backgroundColor: matchedFrame.hex }}
+              <FrameSwatch
+                hex={matchedFrame.hex}
+                hex2={matchedFrame.hex2 || ''}
+                refImage={matchedFrame.refImage || ''}
+                sizeClass="w-2.5 h-2.5"
               />
-              <span className="font-mono font-black text-[11px] text-white shrink-0 leading-none">
-                {matchedFrame.slot}
-              </span>
-              {showCode && (
-                <span className="font-mono font-normal text-[10px] text-zinc-400 truncate leading-none">
-                  {matchedFrame.code}
+              <span className="ml-0.5 inline-flex items-baseline gap-1 min-w-0 truncate">
+                <span className="font-mono font-black text-[11px] text-white shrink-0 leading-none">
+                  {matchedFrame.slot}
                 </span>
-              )}
+                {showCode && (
+                  <span className="font-mono font-normal text-[10px] text-zinc-400 truncate leading-none">
+                    {matchedFrame.code}
+                  </span>
+                )}
+              </span>
             </span>
           ) : activeCode ? (
             <span
@@ -773,22 +799,26 @@ export function ColorFrameCombobox({
                       setQuery('');
                       setOpen(false);
                     }}
-                    className={`w-full px-2.5 py-1.5 text-left flex items-center justify-start gap-2.5 text-xs ${
+                    className={`w-full px-2.5 py-1.5 text-left flex items-center justify-start gap-2 text-xs ${
                       idx === activeIdx ? 'bg-zinc-800' : 'hover:bg-zinc-800/70'
                     } ${isSelected ? 'ring-1 ring-inset ring-[#0A84FF]/40' : ''}`}
                   >
-                    <span
-                      className="w-3 h-3 rounded-full border border-white/30 shrink-0"
-                      style={{ backgroundColor: frame.hex }}
+                    <FrameSwatch
+                      hex={frame.hex}
+                      hex2={frame.hex2 || ''}
+                      refImage={frame.refImage || ''}
+                      sizeClass="w-3 h-3"
                     />
-                    <span className="font-mono font-black text-xs text-white min-w-[32px] shrink-0">
-                      {frame.slot}
-                    </span>
-                    {showItemCode && (
-                      <span className="font-mono font-normal text-[11px] text-zinc-300 min-w-[40px] shrink-0">
-                        {frame.code}
+                    <span className="ml-0.5 inline-flex items-baseline gap-1.5 shrink-0">
+                      <span className="font-mono font-black text-xs text-white">
+                        {frame.slot}
                       </span>
-                    )}
+                      {showItemCode && (
+                        <span className="font-mono font-normal text-[11px] text-zinc-300">
+                          {frame.code}
+                        </span>
+                      )}
+                    </span>
                     <span className="text-[11px] text-zinc-400 truncate">{frame.name}</span>
                   </button>
                 );

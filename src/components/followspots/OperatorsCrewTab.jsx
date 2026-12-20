@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldAlert, Lock } from 'lucide-react';
+import { ShieldAlert, Lock, Plus } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { isBirthdayUpcoming } from '../../utils/privacy.js';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
@@ -19,6 +19,7 @@ export default function OperatorsCrewTab({
   operators = [],
   activeProject,
   focusOperatorId = null,
+  onAddOperator,
   onUpdateOperator,
   onDeleteOperator
 }) {
@@ -97,6 +98,20 @@ export default function OperatorsCrewTab({
               </div>
             );
           })}
+
+          {onAddOperator && (
+            <button
+              type="button"
+              onClick={() => {
+                const created = onAddOperator();
+                if (created?.id) setSelectedId(created.id);
+              }}
+              className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-700 hover:border-[#0A84FF] bg-zinc-950/40 hover:bg-[#0A84FF]/10 py-2 text-xs font-semibold text-zinc-400 hover:text-zinc-100 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#0A84FF]" />
+              <span>{t('followspots.addOperator')}</span>
+            </button>
+          )}
         </div>
 
         {/* Privacy Boundary Notice */}

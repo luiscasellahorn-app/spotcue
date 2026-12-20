@@ -498,6 +498,8 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
       targetDisplayMode: 'character',
       defaultTimeMode: 'tc',
       intensityFormat: 'off_full',
+      beamNumericShortcuts: true,
+      customGels: [],
       beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
       stagePositions: DEFAULT_STAGE_POSITIONS.map((p) => ({ ...p })),
       globalWidth: 192,
@@ -779,6 +781,8 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
         targetDisplayMode: 'character',
         defaultTimeMode: 'tc',
         intensityFormat: 'off_full',
+        beamNumericShortcuts: true,
+        customGels: [],
         beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
         stagePositions: DEFAULT_STAGE_POSITIONS.map((p) => ({ ...p })),
         globalWidth: 192,
@@ -1458,6 +1462,18 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
     }
 
     if (activeView === 'followspots') {
+      const handleAddFollowspot = () => {
+        const template = createFollowspotTemplate(
+          (effectiveProject.spots || []).length,
+          ''
+        );
+        updateActiveProject((proj) => ({
+          ...proj,
+          spots: [...(proj.spots || []), template]
+        }));
+        setFocusSpotId(template.id);
+      };
+
       return (
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
           <ModuleHeader
@@ -1465,8 +1481,16 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
             title={t('nav.followspots')}
             subtitle={t('followspots.moduleSubtitle')}
             subTabs={[
-              { value: 'spots', label: t('followspots.tabSpots') },
-              { value: 'crew', label: t('followspots.tabCrew') }
+              {
+                value: 'spots',
+                label: t('followspots.tabSpots'),
+                count: (effectiveProject.spots || []).length
+              },
+              {
+                value: 'crew',
+                label: t('followspots.tabCrew'),
+                count: (workspace.operators || []).length
+              }
             ]}
             activeSubTab={followspotsTab}
             onChangeSubTab={setFollowspotsTab}
@@ -1474,21 +1498,11 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
               followspotsTab === 'spots' && !isReadOnly ? (
                 <button
                   type="button"
-                  onClick={() => {
-                    const template = createFollowspotTemplate(
-                      (effectiveProject.spots || []).length,
-                      ''
-                    );
-                    updateActiveProject((proj) => ({
-                      ...proj,
-                      spots: [...(proj.spots || []), template]
-                    }));
-                    setFocusSpotId(template.id);
-                  }}
+                  onClick={handleAddFollowspot}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-white transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>{t('followspots.addSpot').replace(/^\+\s*/, '')}</span>
+                  <span>{t('followspots.addSpot')}</span>
                 </button>
               ) : followspotsTab === 'crew' ? (
                 <button
@@ -1500,7 +1514,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-white transition-colors"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>{t('followspots.addOperator').replace(/^\+\s*/, '')}</span>
+                  <span>{t('followspots.addOperator')}</span>
                 </button>
               ) : null
             }
@@ -1514,6 +1528,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
                 focusSpotId={focusSpotId}
                 isReadOnly={isReadOnly}
                 onUpdateProject={updateActiveProject}
+                onAddSpot={handleAddFollowspot}
                 onJumpToCrew={() => {
                   const created = handleAddOperator();
                   if (created?.id) setFocusOperatorId(created.id);

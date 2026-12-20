@@ -3,15 +3,18 @@ import { Search, Plus, GripVertical } from 'lucide-react';
 import leeFilters from '../../data/leeFilters.json';
 import roscoFilters from '../../data/roscoFilters.json';
 import { useLang } from '../../i18n/LangContext.jsx';
+import FrameSwatch from './FrameSwatch.jsx';
 
 export default function GelCatalogGrid3Col({
   onAddGel,
   disabled = false,
   loadedFrames = [],
+  customGels = [],
+  onOpenCustomModal,
   compact = false
 }) {
   const { t } = useLang();
-  const [brandFilter, setBrandFilter] = useState('ALL'); // 'ALL' | 'LEE' | 'Rosco'
+  const [brandFilter, setBrandFilter] = useState('ALL'); // 'ALL' | 'LEE' | 'Rosco' | 'Custom'
   const [search, setSearch] = useState('');
 
   const slotByCode = useMemo(() => {
@@ -29,7 +32,9 @@ export default function GelCatalogGrid3Col({
         ? leeFilters
         : brandFilter === 'Rosco'
           ? roscoFilters
-          : [...leeFilters, ...roscoFilters];
+          : brandFilter === 'Custom'
+            ? customGels
+            : [...customGels, ...leeFilters, ...roscoFilters];
 
     if (!q) return base;
     return base.filter(
@@ -38,7 +43,9 @@ export default function GelCatalogGrid3Col({
         g.name.toLowerCase().includes(q) ||
         g.brand.toLowerCase().includes(q)
     );
-  }, [brandFilter, search]);
+  }, [brandFilter, search, customGels]);
+
+  const brandTabs = customGels.length > 0 ? ['ALL', 'LEE', 'Rosco', 'Custom'] : ['ALL', 'LEE', 'Rosco'];
 
   return (
     <div className={compact ? 'space-y-2.5' : 'rounded-xl border border-zinc-800 bg-zinc-900/90 p-4 space-y-3'}>
@@ -48,21 +55,39 @@ export default function GelCatalogGrid3Col({
             {compact ? t('followspots.colorLibraryColumn') : t('followspots.catalogTitle')} ({filteredGels.length})
           </h4>
         </div>
-        <div className="inline-flex rounded bg-zinc-950 border border-zinc-800 p-0.5 text-[11px]">
-          {['ALL', 'LEE', 'Rosco'].map((brand) => (
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <div className="inline-flex rounded bg-zinc-950 border border-zinc-800 p-0.5 text-[11px]">
+            {brandTabs.map((brand) => (
+              <button
+                key={brand}
+                type="button"
+                onClick={() => setBrandFilter(brand)}
+                className={`px-2 py-0.5 rounded font-semibold transition-colors ${
+                  brandFilter === brand
+                    ? 'bg-[#0A84FF] text-white'
+                    : 'text-zinc-400 hover:text-zinc-200'
+                }`}
+              >
+                {brand === 'ALL'
+                  ? t('followspots.allBrands')
+                  : brand === 'Custom'
+                    ? t('followspots.customBrandTab')
+                    : brand}
+              </button>
+            ))}
+          </div>
+
+          {!disabled && onOpenCustomModal && (
             <button
-              key={brand}
               type="button"
-              onClick={() => setBrandFilter(brand)}
-              className={`px-2 py-0.5 rounded font-semibold transition-colors ${
-                brandFilter === brand
-                  ? 'bg-[#0A84FF] text-white'
-                  : 'text-zinc-400 hover:text-zinc-200'
-              }`}
+              onClick={onOpenCustomModal}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[10.5px] font-semibold text-zinc-200"
             >
-              {brand === 'ALL' ? t('followspots.allBrands') : brand}
+              <Plus className="w-3 h-3 text-[#0A84FF]" />
+              <span>{t('followspots.addCustomColorBtn')}</span>
             </button>
-          ))}
+          )}
         </div>
       </div>
 
@@ -97,7 +122,7 @@ export default function GelCatalogGrid3Col({
               }}
               className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 transition-colors ${
                 loadedSlot
-                  ? 'border-[#0A84FF]/40 bg-[#0A84FF]/5'
+                  ? 'border-emerald-500/35 bg-emerald-950/15'
                   : 'border-zinc-800 bg-zinc-950/90 hover:border-zinc-700'
               } ${!disabled ? 'cursor-grab active:cursor-grabbing' : ''}`}
             >
@@ -105,20 +130,19 @@ export default function GelCatalogGrid3Col({
                 {!disabled && (
                   <GripVertical className="w-3 h-3 text-zinc-600 shrink-0" />
                 )}
-                <span
-                  className="w-6 h-6 rounded-full border border-white/25 shrink-0 shadow-inner"
-                  style={{ backgroundColor: gel.hex }}
+                <FrameSwatch
+                  hex={gel.hex}
+                  hex2={gel.hex2 || ''}
+                  refImage={gel.refImage || ''}
+                  sizeClass="w-6 h-6"
                 />
                 <div className="min-w-0 leading-tight">
-                  <div className="flex items-center gap-1">
-                    <span className="font-mono text-[11px] font-bold text-zinc-100">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-mono text-[11px] font-bold text-zinc-100 truncate">
                       {gel.code}
                     </span>
-                    <span className="text-[9px] uppercase font-bold px-1 rounded bg-zinc-800 text-zinc-400">
-                      {gel.brand}
-                    </span>
                     {loadedSlot && (
-                      <span className="text-[9px] font-mono font-bold px-1 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      <span className="text-[9px] font-mono font-bold px-1 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 shrink-0">
                         ✓ {loadedSlot}
                       </span>
                     )}
