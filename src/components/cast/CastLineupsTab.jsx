@@ -15,6 +15,7 @@ import SegmentedControl from '../ui/SegmentedControl';
 import SelectPopover from '../ui/SelectPopover';
 import ToggleSwitch from '../ui/ToggleSwitch';
 import InlineConfirmDelete from '../ui/InlineConfirmDelete';
+import ResetDefaultsButton from '../ui/ResetDefaultsButton.jsx';
 import PerformerPicker from './PerformerPicker';
 import {
   CAST_CATEGORIES,
@@ -617,14 +618,23 @@ export default function CastLineupsTab({
             {/* Section 2: Target Display Mode & Booth Operators */}
             <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
               <div className="lg:col-span-7 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
                   <span className="text-xs font-semibold text-zinc-200">
                     {t('cast.targetDisplayMode')}
                   </span>
-                  <span className="text-[11px] text-zinc-500">
-                    {t('cast.preview')}:{' '}
-                    <span className="text-zinc-200 font-medium">{previewSample}</span>
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-zinc-500">
+                      {t('cast.preview')}:{' '}
+                      <span className="text-zinc-200 font-medium">{previewSample}</span>
+                    </span>
+                    <ResetDefaultsButton
+                      isReadOnly={isReadOnly}
+                      isAtDefaults={(draft.targetDisplayMode || 'both') === 'both'}
+                      onReset={() =>
+                        setDraft((prev) => ({ ...prev, targetDisplayMode: 'both' }))
+                      }
+                    />
+                  </div>
                 </div>
                 <SegmentedControl
                   fullWidth

@@ -10,6 +10,11 @@ import SettingsSection from '../ui/SettingsSection.jsx';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
 import InlineConfirmDelete from '../ui/InlineConfirmDelete.jsx';
 import SettingsApplyBar from '../ui/SettingsApplyBar.jsx';
+import ResetDefaultsButton from '../ui/ResetDefaultsButton.jsx';
+import {
+  resolveDefaultPresets,
+  areCodeLabelListsEqual
+} from '../../utils/defaultPresets.js';
 
 const STANDARD_CREATIVE_ROLES = [
   'Lighting Designer',
@@ -417,41 +422,61 @@ export default function ShowSettingsView({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-zinc-800">
-              <div className="space-y-1.5">
-                <label className="block text-[11px] font-semibold text-zinc-400">
-                  {t('settings.defaultTimeModeLabel')}
-                </label>
-                <SegmentedControl
-                  fullWidth
-                  disabled={isReadOnly}
-                  value={draft.defaultTimeMode}
-                  onChange={(val) =>
-                    setDraft((prev) => ({ ...prev, defaultTimeMode: val }))
+            <div className="pt-3 border-t border-zinc-800 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[10.5px] font-bold uppercase tracking-wider text-zinc-400">
+                  {t('settings.cueFormatDefaultsTitle')}
+                </span>
+                <ResetDefaultsButton
+                  isReadOnly={isReadOnly}
+                  isAtDefaults={
+                    draft.defaultTimeMode === 'tc' && draft.intensityFormat === 'off_full'
                   }
-                  options={[
-                    { value: 'tc', label: 'TC', activeClass: 'bg-emerald-600 text-white shadow-sm' },
-                    { value: 'rel', label: 'REL' }
-                  ]}
+                  onReset={() =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      ...resolveDefaultPresets().showFormats
+                    }))
+                  }
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block text-[11px] font-semibold text-zinc-400">
-                  {t('settings.intensityFormatLabel')}
-                </label>
-                <SegmentedControl
-                  fullWidth
-                  disabled={isReadOnly}
-                  value={draft.intensityFormat}
-                  onChange={(val) =>
-                    setDraft((prev) => ({ ...prev, intensityFormat: val }))
-                  }
-                  options={[
-                    { value: 'off_full', label: t('settings.intensityOffFull') },
-                    { value: 'percent', label: t('settings.intensityPercent') }
-                  ]}
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    {t('settings.defaultTimeModeLabel')}
+                  </label>
+                  <SegmentedControl
+                    fullWidth
+                    disabled={isReadOnly}
+                    value={draft.defaultTimeMode}
+                    onChange={(val) =>
+                      setDraft((prev) => ({ ...prev, defaultTimeMode: val }))
+                    }
+                    options={[
+                      { value: 'tc', label: 'TC', activeClass: 'bg-emerald-600 text-white shadow-sm' },
+                      { value: 'rel', label: 'REL' }
+                    ]}
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    {t('settings.intensityFormatLabel')}
+                  </label>
+                  <SegmentedControl
+                    fullWidth
+                    disabled={isReadOnly}
+                    value={draft.intensityFormat}
+                    onChange={(val) =>
+                      setDraft((prev) => ({ ...prev, intensityFormat: val }))
+                    }
+                    options={[
+                      { value: 'off_full', label: t('settings.intensityOffFull') },
+                      { value: 'percent', label: t('settings.intensityPercent') }
+                    ]}
+                  />
+                </div>
               </div>
             </div>
           </SettingsSection>
@@ -608,6 +633,21 @@ export default function ShowSettingsView({
           <SettingsSection
             title={t('settings.positionsTitle')}
             description={t('settings.dictionariesSubtitle')}
+            headerRight={
+              <ResetDefaultsButton
+                isReadOnly={isReadOnly}
+                isAtDefaults={areCodeLabelListsEqual(
+                  draft.stagePositions,
+                  DEFAULT_STAGE_POSITIONS
+                )}
+                onReset={() =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    stagePositions: resolveDefaultPresets().stagePositions
+                  }))
+                }
+              />
+            }
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-0.5">
               {draft.stagePositions.map((pos, idx) => {
@@ -743,6 +783,21 @@ export default function ShowSettingsView({
           <SettingsSection
             title={t('settings.beamLibraryTitle')}
             description={t('settings.beamLibraryDesc')}
+            headerRight={
+              <ResetDefaultsButton
+                isReadOnly={isReadOnly}
+                isAtDefaults={areCodeLabelListsEqual(
+                  draft.beamSizes.map((b) => resolveBeamSize(b, draft.beamSizes)),
+                  DEFAULT_BEAM_SIZES
+                )}
+                onReset={() =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    beamSizes: resolveDefaultPresets().beamLibrary
+                  }))
+                }
+              />
+            }
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-0.5">
               {draft.beamSizes.map((sz, idx) => {

@@ -15,6 +15,11 @@ import ModuleHeader from '../ui/ModuleHeader.jsx';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
 import ToggleSwitch from '../ui/ToggleSwitch.jsx';
 import SelectPopover from '../ui/SelectPopover.jsx';
+import ResetDefaultsButton from '../ui/ResetDefaultsButton.jsx';
+import {
+  resolveDefaultPresets,
+  DEFAULT_PRINT_VISIBLE_COLS
+} from '../../utils/defaultPresets.js';
 import PrintSheetPreview from './PrintSheetPreview.jsx';
 
 function escapeCsvCell(val) {
@@ -346,6 +351,37 @@ export default function PrintExportView({
   const activeScale = previewZoomMode === 'fit' ? fitScale : 1;
   const scalePct = Math.round(fitScale * 100);
 
+  const isPrintAtDefaults =
+    docType === 'master' &&
+    individualMode === 'compact' &&
+    paperSize === 'a4' &&
+    orientation === 'landscape' &&
+    fontScale === 'normal' &&
+    exportLang === lang &&
+    !includeCoverPage &&
+    !includeTechSheet &&
+    !breakPerSection &&
+    !includeInternalContacts &&
+    selectedMasterSpotIds.length === (project?.spots || []).length &&
+    Object.keys(DEFAULT_PRINT_VISIBLE_COLS).every((k) => Boolean(visiblePrintCols[k]));
+
+  const handleResetPrintDefaults = () => {
+    const p = resolveDefaultPresets().printOptions;
+    setDocType(p.docType);
+    setSelectedMasterSpotIds((project?.spots || []).map((s) => s.id));
+    setSelectedSpotId(project?.spots?.[0]?.id || '');
+    setIndividualMode(p.individualMode);
+    setPaperSize(p.paperSize);
+    setOrientation(p.orientation);
+    setFontScale(p.fontScale);
+    setExportLang(lang);
+    setIncludeCoverPage(p.includeCoverPage);
+    setIncludeTechSheet(p.includeTechSheet);
+    setBreakPerSection(p.breakPerSection);
+    setIncludeInternalContacts(p.includeInternalContacts);
+    setVisiblePrintCols({ ...p.visiblePrintCols });
+  };
+
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-zinc-950 print-only-container">
       <ModuleHeader
@@ -392,6 +428,15 @@ export default function PrintExportView({
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden print-only-container">
         {/* Left Fixed Rail (Hidden when printing) */}
         <aside className="no-print w-full lg:w-[300px] shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800 bg-zinc-900/40 overflow-y-auto p-4 space-y-4 text-xs">
+          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-zinc-800">
+            <span className="text-[10.5px] font-bold uppercase tracking-wider text-zinc-400">
+              {t('settings.printOptionsTitle')}
+            </span>
+            <ResetDefaultsButton
+              isAtDefaults={isPrintAtDefaults}
+              onReset={handleResetPrintDefaults}
+            />
+          </div>
           {/* Individual Spot Selector */}
           {docType === 'individual' && (
             <div className="space-y-3 pb-3 border-b border-zinc-800">

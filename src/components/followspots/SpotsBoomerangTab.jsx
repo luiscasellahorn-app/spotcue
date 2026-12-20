@@ -25,6 +25,15 @@ import BlockApplyFooter from '../ui/BlockApplyFooter.jsx';
 import GelCatalogGrid3Col from './GelCatalogGrid3Col.jsx';
 import FrameSwatch from './FrameSwatch.jsx';
 import SpotTagColorPicker from './SpotTagColorPicker.jsx';
+import ResetDefaultsButton from '../ui/ResetDefaultsButton.jsx';
+import {
+  resolveDefaultPresets,
+  areSwitchesAtDefaults,
+  areSpotCueDefaultsAtDefaults,
+  areColorFramesAtDefaults,
+  areCodeLabelListsEqual
+} from '../../utils/defaultPresets.js';
+import { DEFAULT_BEAM_SIZES } from '../../data/defaults.js';
 
 function computeReorderInsertIndex(fromIdx, targetIdx, pos, minIdx = 0) {
   const rawTarget = pos === 'after' ? targetIdx + 1 : targetIdx;
@@ -1236,7 +1245,7 @@ export default function SpotsBoomerangTab({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-2 flex-wrap shrink-0">
                   <span className="text-[10.5px] font-semibold text-zinc-400">
                     {t('followspots.cuePlacementLabel')}:
                   </span>
@@ -1249,6 +1258,17 @@ export default function SpotsBoomerangTab({
                       { value: 'color', label: t('followspots.placementInColor') },
                       { value: 'separate', label: t('followspots.placementSeparate') }
                     ]}
+                  />
+                  <ResetDefaultsButton
+                    isReadOnly={isReadOnly}
+                    isAtDefaults={areSwitchesAtDefaults(draftSpot)}
+                    onReset={() => {
+                      const p = resolveDefaultPresets().opticalSwitches;
+                      patchDraftSpot({
+                        modifiers: p.modifiers,
+                        modifiersPlacement: p.modifiersPlacement
+                      });
+                    }}
                   />
                 </div>
               </div>
@@ -1351,22 +1371,30 @@ export default function SpotsBoomerangTab({
 
             {/* 3. Default Cue Values */}
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-3">
-              <div className="border-b border-zinc-800 pb-2.5">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-                    {t('followspots.defaultsTitle')} — {draftSpot.name}
-                  </h3>
-                  <CardStatusBadges
-                    isDirty={defaultsDirty}
-                    isReadOnly={isReadOnly}
-                    showSync={spots.length > 1}
-                    isSyncedAll={defaultsSyncedAll}
-                    t={t}
-                  />
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-800 pb-2.5">
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                      {t('followspots.defaultsTitle')} — {draftSpot.name}
+                    </h3>
+                    <CardStatusBadges
+                      isDirty={defaultsDirty}
+                      isReadOnly={isReadOnly}
+                      showSync={spots.length > 1}
+                      isSyncedAll={defaultsSyncedAll}
+                      t={t}
+                    />
+                  </div>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">
+                    {t('followspots.defaultsTip')}
+                  </p>
                 </div>
-                <p className="text-[11px] text-zinc-500 mt-0.5">
-                  {t('followspots.defaultsTip')}
-                </p>
+
+                <ResetDefaultsButton
+                  isReadOnly={isReadOnly}
+                  isAtDefaults={areSpotCueDefaultsAtDefaults(draftSpot)}
+                  onReset={() => patchDraftSpot(resolveDefaultPresets().spotCueDefaults)}
+                />
               </div>
 
               <div
@@ -1489,6 +1517,19 @@ export default function SpotsBoomerangTab({
                     checked={draftFrameShortcuts}
                     onChange={setDraftFrameShortcuts}
                     label={t('followspots.frameNumericShortcutsToggle')}
+                  />
+                  <ResetDefaultsButton
+                    isReadOnly={isReadOnly}
+                    isAtDefaults={areColorFramesAtDefaults(
+                      draftSpot.frames,
+                      draftSpot.defaultColor,
+                      draftFrameShortcuts
+                    )}
+                    onReset={() => {
+                      const p = resolveDefaultPresets().colorFrames;
+                      patchDraftSpot({ frames: p.frames, defaultColor: p.defaultColor });
+                      setDraftFrameShortcuts(p.frameNumericShortcuts);
+                    }}
                   />
                 </div>
               </div>
@@ -1730,6 +1771,23 @@ export default function SpotsBoomerangTab({
                     checked={draftBeamShortcuts}
                     onChange={setDraftBeamShortcuts}
                     label={t('followspots.numericShortcutsToggle')}
+                  />
+                  <ResetDefaultsButton
+                    isReadOnly={isReadOnly}
+                    isAtDefaults={
+                      areCodeLabelListsEqual(
+                        spotBeamSizes.map((b) => resolveBeamSize(b, draftBeamLibrary)),
+                        DEFAULT_BEAM_SIZES
+                      ) &&
+                      String(draftSpot.defaultSize ?? 'Half Body').trim().toLowerCase() ===
+                        'half body' &&
+                      draftBeamShortcuts === true
+                    }
+                    onReset={() => {
+                      const p = resolveDefaultPresets().spotBeamSizes;
+                      patchDraftSpot({ beamSizes: p.beamSizes, defaultSize: p.defaultSize });
+                      setDraftBeamShortcuts(p.beamNumericShortcuts);
+                    }}
                   />
                 </div>
               </div>

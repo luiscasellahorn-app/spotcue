@@ -5,6 +5,8 @@ import SettingsSection from '../ui/SettingsSection.jsx';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
 import ToggleSwitch from '../ui/ToggleSwitch.jsx';
 import SettingsApplyBar from '../ui/SettingsApplyBar.jsx';
+import ResetDefaultsButton from '../ui/ResetDefaultsButton.jsx';
+import { resolveDefaultPresets } from '../../utils/defaultPresets.js';
 
 export default function PreferencesView({
   appPreferences,
@@ -77,6 +79,19 @@ export default function PreferencesView({
           <SettingsSection
             title={t('nav.preferences')}
             description={t('settings.prefsSubtitle')}
+            headerRight={
+              <ResetDefaultsButton
+                isAtDefaults={
+                  draftLang === 'en' && !draftSidebarCollapsed && draftShowTooltips
+                }
+                onReset={() => {
+                  const p = resolveDefaultPresets().appPreferences;
+                  setDraftLang(p.lang);
+                  setDraftSidebarCollapsed(p.sidebarCollapsed);
+                  setDraftShowTooltips(p.showTooltips);
+                }}
+              />
+            }
           >
             {/* Interface Language */}
             <div className="flex flex-wrap items-center justify-between gap-3">

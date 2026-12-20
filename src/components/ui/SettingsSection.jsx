@@ -4,6 +4,7 @@ export default function SettingsSection({
   title,
   description = '',
   badge = null,
+  headerRight = null,
   danger = false,
   children
 }) {
@@ -30,6 +31,11 @@ export default function SettingsSection({
           danger ? 'border-rose-500/30' : 'border-zinc-800'
         } bg-zinc-900 p-4 sm:p-5 space-y-4 text-xs`}
       >
+        {headerRight && (
+          <div className="flex items-center justify-end pb-2.5 border-b border-zinc-800/80">
+            {headerRight}
+          </div>
+        )}
         {children}
       </div>
     </section>
