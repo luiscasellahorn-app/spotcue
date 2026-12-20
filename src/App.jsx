@@ -1574,6 +1574,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
         <PreferencesView
           appPreferences={workspace.appPreferences}
           onUpdatePreferences={handleUpdatePreferences}
+          onSelectView={setActiveView}
         />
       );
     }
@@ -1584,6 +1585,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
           workspace={workspace}
           onRestoreWorkspace={handleRestoreWorkspace}
           onResetDemoWorkspace={handleResetDemoWorkspace}
+          onSelectView={setActiveView}
         />
       );
     }
@@ -1593,6 +1595,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
         <AccountView
           appPreferences={workspace.appPreferences}
           onUpdatePreferences={handleUpdatePreferences}
+          onSelectView={setActiveView}
         />
       );
     }
