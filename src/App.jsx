@@ -14,6 +14,7 @@ import {
   importSpotcueProject,
   hydrateWorkspaceFromIndexedDB
 } from './utils/storage.js';
+import { normalizeProjectCastModel } from './utils/castModel.js';
 import { sanitizeProjectForSpotcueExport } from './utils/privacy.js';
 import {
   extractContent,
@@ -495,6 +496,29 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
       spotDensity: 'compact',
       activeCast: 'Cast A',
       castGroups: ['Cast A', 'Cast B'],
+      casts: [
+        {
+          id: generateId(),
+          name: 'Cast A',
+          category: 'Principal',
+          period: '',
+          notes: '',
+          status: 'available',
+          locked: false,
+          parentCastName: ''
+        },
+        {
+          id: generateId(),
+          name: 'Cast B',
+          category: 'Alternate',
+          period: '',
+          notes: '',
+          status: 'available',
+          locked: false,
+          parentCastName: ''
+        }
+      ],
+      performers: [],
       targetDisplayMode: 'character',
       defaultTimeMode: 'tc',
       intensityFormat: 'off_full',
@@ -791,7 +815,14 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
         globalCols: DEFAULT_GLOBAL_COLS.map((c) => ({ ...c })),
         spotCols: DEFAULT_SPOT_COLS.map((c) => ({ ...c })),
         spots: createdSpots,
-        characters: parsed.characters || [],
+        ...normalizeProjectCastModel(
+          {
+            activeCast: 'Cast A',
+            castGroups: ['Cast A', 'Cast B'],
+            characters: parsed.characters || []
+          },
+          generateId
+        ),
         sections: parsed.sections || [],
         cues: remappedCues,
         versions: [],
@@ -1115,20 +1146,49 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
     });
   };
 
-  const handleAddCharacterToCast = (charName) => {
+  const handleAddCharacterToCast = (charName, performerName = '') => {
     const clean = String(charName || '').trim();
+    const cleanPerf = String(performerName || '').trim();
     if (!clean) return;
     updateActiveProject((proj) => {
-      const exists = (proj.characters || []).some(
+      const existingChar = (proj.characters || []).find(
         (c) => c.name.trim().toLowerCase() === clean.toLowerCase()
       );
-      if (exists) return proj;
+      let nextPerformers = [...(proj.performers || [])];
+      if (
+        cleanPerf &&
+        !nextPerformers.some((p) => p.name.trim().toLowerCase() === cleanPerf.toLowerCase())
+      ) {
+        nextPerformers.push({
+          id: generateId(),
+          name: cleanPerf,
+          role: 'Principal',
+          avatarImage: '',
+          contractTag: '',
+          visualNotes: ''
+        });
+      }
+
+      if (existingChar) {
+        if (!cleanPerf || !proj.activeCast) return proj;
+        return {
+          ...proj,
+          performers: nextPerformers,
+          characters: (proj.characters || []).map((c) =>
+            c.id === existingChar.id
+              ? { ...c, casts: { ...(c.casts || {}), [proj.activeCast]: cleanPerf } }
+              : c
+          )
+        };
+      }
+
       const casts = {};
       (proj.castGroups || []).forEach((g) => {
-        casts[g] = '';
+        casts[g] = g === proj.activeCast ? cleanPerf : '';
       });
       return {
         ...proj,
+        performers: nextPerformers,
         characters: [
           ...(proj.characters || []),
           {
@@ -1136,9 +1196,43 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
             name: clean,
             category: 'Principal',
             visualId: '',
+            photoImage: '',
             casts
           }
         ]
+      };
+    });
+  };
+
+  const handleAssignPerformerFromCue = (charName, performerName) => {
+    const cleanChar = String(charName || '').trim();
+    const cleanPerf = String(performerName || '').trim();
+    if (!cleanChar) return;
+    updateActiveProject((proj) => {
+      const targetCast = proj.activeCast || proj.castGroups?.[0] || 'Cast A';
+      let nextPerformers = [...(proj.performers || [])];
+      if (
+        cleanPerf &&
+        !nextPerformers.some((p) => p.name.trim().toLowerCase() === cleanPerf.toLowerCase())
+      ) {
+        nextPerformers.push({
+          id: generateId(),
+          name: cleanPerf,
+          role: 'Principal',
+          avatarImage: '',
+          contractTag: '',
+          visualNotes: ''
+        });
+      }
+      const nextCharacters = (proj.characters || []).map((c) =>
+        c.name.trim().toLowerCase() === cleanChar.toLowerCase()
+          ? { ...c, casts: { ...(c.casts || {}), [targetCast]: cleanPerf } }
+          : c
+      );
+      return {
+        ...proj,
+        performers: nextPerformers,
+        characters: nextCharacters
       };
     });
   };
@@ -1427,6 +1521,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
             onUpdateCue={handleUpdateCue}
             onUpdateSpotAction={handleUpdateSpotAction}
             onAddCharacterToCast={handleAddCharacterToCast}
+            onAssignPerformerFromCue={handleAssignPerformerFromCue}
             onAddStagePosition={handleAddStagePosition}
             onDeleteCue={handleDeleteCue}
             onDuplicateCue={handleDuplicateCue}
@@ -1464,6 +1559,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
             onBatchSelectSpotCommand={handleBatchSelectSpotCommand}
             onBatchUpdateSpotField={handleBatchUpdateSpotField}
             onAddCharacterToCast={handleAddCharacterToCast}
+            onAssignPerformerFromCue={handleAssignPerformerFromCue}
             onAddStagePosition={handleAddStagePosition}
           />
         </div>

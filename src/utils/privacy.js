@@ -149,6 +149,17 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       spotDensity: project.spotDensity === 'stacked' ? 'stacked' : 'compact',
       activeCast: project.activeCast,
       castGroups: [...(project.castGroups || [])],
+      casts: Array.isArray(project.casts) ? project.casts : [],
+      performers: Array.isArray(project.performers)
+        ? project.performers.map((p) => ({
+            id: String(p?.id || ''),
+            name: String(p?.name || ''),
+            role: String(p?.role || 'Principal'),
+            avatarImage: String(p?.avatarImage || ''),
+            contractTag: String(p?.contractTag || ''),
+            visualNotes: String(p?.visualNotes || '')
+          }))
+        : [],
       targetDisplayMode: project.targetDisplayMode,
       defaultTimeMode: project.defaultTimeMode,
       intensityFormat: project.intensityFormat,
@@ -171,7 +182,10 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       globalCols: project.globalCols || [],
       spotCols: project.spotCols || [],
       spots: cleanSpots,
-      characters: project.characters || [],
+      characters: (project.characters || []).map((ch) => ({
+        ...ch,
+        photoImage: String(ch?.photoImage || '')
+      })),
       sections: (project.sections || []).map((sec) => ({
         ...sec,
         pageBreakBefore: Boolean(sec.pageBreakBefore)

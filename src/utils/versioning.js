@@ -22,6 +22,8 @@ function buildContentObject(project) {
     spotDensity: project.spotDensity === 'stacked' ? 'stacked' : 'compact',
     activeCast: project.activeCast || '',
     castGroups: project.castGroups || [],
+    casts: project.casts || [],
+    performers: project.performers || [],
     targetDisplayMode: project.targetDisplayMode || 'character',
     defaultTimeMode: project.defaultTimeMode || 'tc',
     intensityFormat: project.intensityFormat || 'off_full',

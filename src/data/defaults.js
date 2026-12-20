@@ -688,6 +688,38 @@ export function createDemoWorkspace() {
     spotDensity: 'compact',
     activeCast: 'Cast A',
     castGroups: ['Cast A', 'Cast B'],
+    casts: [
+      {
+        id: generateId(),
+        name: 'Cast A',
+        category: 'Principal',
+        period: 'Contract 2026 · Opening',
+        notes: 'Primary evening company lineup.',
+        status: 'available',
+        locked: false,
+        parentCastName: ''
+      },
+      {
+        id: generateId(),
+        name: 'Cast B',
+        category: 'Alternate',
+        period: 'Contract 2026 · Alternate',
+        notes: 'Matinee & alternate cover lineup.',
+        status: 'available',
+        locked: false,
+        parentCastName: ''
+      }
+    ],
+    performers: [
+      { id: generateId(), name: 'Arthur Pendelton', role: 'Principal', avatarImage: '', contractTag: 'Contract 2026', visualNotes: 'Silver hair, navy tuxedo' },
+      { id: generateId(), name: 'Diego Silva', role: 'Principal', avatarImage: '', contractTag: 'Contract 2026', visualNotes: 'Dark beard, navy tuxedo' },
+      { id: generateId(), name: 'Elena Vance', role: 'Vocalist', avatarImage: '', contractTag: 'Contract 2026', visualNotes: 'Tall, auburn hair' },
+      { id: generateId(), name: 'Sofía Morales', role: 'Vocalist', avatarImage: '', contractTag: 'Contract 2026', visualNotes: 'Dark updo' },
+      { id: generateId(), name: 'Julian Mercer', role: 'Vocalist', avatarImage: '', contractTag: 'Contract 2026', visualNotes: '' },
+      { id: generateId(), name: 'Tomás Herrera', role: 'Vocalist', avatarImage: '', contractTag: 'Contract 2026', visualNotes: '' },
+      { id: generateId(), name: 'Nadia Kim', role: 'Dancer', avatarImage: '', contractTag: 'Contract 2026', visualNotes: '' },
+      { id: generateId(), name: 'Lucas Meyer', role: 'Swing', avatarImage: '', contractTag: 'Swing Cover', visualNotes: 'Covers Solo Dancer & Host' }
+    ],
     targetDisplayMode: 'character',
     defaultTimeMode: 'tc',
     intensityFormat: 'off_full',

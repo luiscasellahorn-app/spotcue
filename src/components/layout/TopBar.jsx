@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Lock, Save, Printer, ChevronDown, Users, ArrowRight } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { sanitizeOperatorForPublic, formatPublicOperatorLabel } from '../../utils/privacy.js';
+import { getAvailableCastNames } from '../../utils/castModel.js';
 import { ProjectAvatar } from '../inputs/CommandIcons.jsx';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
 import SelectPopover from '../ui/SelectPopover.jsx';
@@ -84,7 +85,7 @@ export default function TopBar({
     }))
   ];
 
-  const castGroups = activeProject?.castGroups || ['Cast A'];
+  const castGroups = getAvailableCastNames(activeProject);
   const canEditPreShow = Boolean(activeProject && onUpdateProject && !isReadOnly && !isShowMode && !isPreviewingHistory);
 
   return (

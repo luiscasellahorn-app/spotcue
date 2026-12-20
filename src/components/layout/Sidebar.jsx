@@ -15,6 +15,7 @@ import {
   Lock
 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
+import { getAvailableCastNames } from '../../utils/castModel.js';
 import { ProjectAvatar } from '../inputs/CommandIcons.jsx';
 import SelectPopover from '../ui/SelectPopover.jsx';
 
@@ -61,7 +62,7 @@ export default function Sidebar({
           : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 border border-transparent'
     } ${collapsed ? 'justify-center px-0' : ''}`;
 
-  const castOptions = (activeProject?.castGroups || []).map((cg) => ({
+  const castOptions = getAvailableCastNames(activeProject).map((cg) => ({
     value: cg,
     label: cg
   }));

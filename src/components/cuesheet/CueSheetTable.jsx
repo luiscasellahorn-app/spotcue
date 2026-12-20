@@ -48,6 +48,7 @@ export default function CueSheetTable({
   onUpdateCue,
   onUpdateSpotAction,
   onAddCharacterToCast,
+  onAssignPerformerFromCue,
   onAddStagePosition,
   onDeleteCue,
   onDuplicateCue,
@@ -688,6 +689,7 @@ export default function CueSheetTable({
                             onUpdateCue={onUpdateCue}
                             onUpdateSpotAction={onUpdateSpotAction}
                             onAddCharacterToCast={onAddCharacterToCast}
+                            onAssignPerformerFromCue={onAssignPerformerFromCue}
                             onAddStagePosition={onAddStagePosition}
                             onDeleteCue={onDeleteCue}
                             onDuplicateCue={onDuplicateCue}

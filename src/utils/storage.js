@@ -1,6 +1,7 @@
 // Decoupled Repository Layer (Stage 1: localStorage, ready for IndexedDB / Cloud Sync in Stage 2)
 // No React component may access localStorage directly.
 import { normalizeSpotModifiers } from './tracking.js';
+import { normalizeProjectCastModel } from './castModel.js';
 
 export const SPOTCUE_STORAGE_KEY = 'spotcue_workspace_v1';
 export const CURRENT_SCHEMA_VERSION = 1;
@@ -139,6 +140,8 @@ function migrateSingleProjectState(p, upgradeCols = false) {
     });
   }
 
+  const castModel = normalizeProjectCastModel(p, generateId, sanitizeLogoDataUrl);
+
   return {
     ...p,
     globalWidth: p.globalWidth === 245 || p.globalWidth === 184 ? 192 : p.globalWidth,
@@ -146,6 +149,7 @@ function migrateSingleProjectState(p, upgradeCols = false) {
     stagePositions: nextStagePositions,
     spots: nextSpots,
     spotCols: nextSpotCols,
+    ...castModel,
     tags: Array.isArray(p.tags) ? p.tags : [],
     pinned: Boolean(p.pinned),
     creativeTeam: Array.isArray(p.creativeTeam) ? p.creativeTeam : [],
@@ -174,7 +178,7 @@ function normalizeOperatorRecord(op) {
 
 function migrateWorkspaceLayout(ws) {
   if (!ws || !Array.isArray(ws.projects)) return ws;
-  if (ws.layoutRev === 9) return ws;
+  if (ws.layoutRev === 10) return ws;
 
   const projects = ws.projects.map((p) => {
     const upgraded = migrateSingleProjectState(p, true);
@@ -200,7 +204,7 @@ function migrateWorkspaceLayout(ws) {
 
   return {
     ...ws,
-    layoutRev: 9,
+    layoutRev: 10,
     folders,
     operators,
     appPreferences: {
@@ -489,7 +493,15 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
         ? sp.beamSizes
         : (projectBeamSizes || []).map((b) => ({ ...b }))
     })),
-    characters: Array.isArray(rawProject.characters) ? rawProject.characters : [],
+    ...normalizeProjectCastModel(
+      {
+        ...rawProject,
+        activeCast: String(rawProject.activeCast || castGroups[0]),
+        castGroups
+      },
+      generateId,
+      sanitizeLogoDataUrl
+    ),
     sections: Array.isArray(rawProject.sections) ? rawProject.sections : [],
     cues: Array.isArray(rawProject.cues) ? rawProject.cues : [],
     versions: Array.isArray(rawProject.versions) ? rawProject.versions : [],

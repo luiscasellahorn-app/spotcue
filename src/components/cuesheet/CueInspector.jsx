@@ -136,6 +136,7 @@ export default function CueInspector({
   onBatchSelectSpotCommand,
   onBatchUpdateSpotField,
   onAddCharacterToCast,
+  onAssignPerformerFromCue,
   onAddStagePosition
 }) {
   const { t } = useLang();
@@ -396,6 +397,7 @@ export default function CueInspector({
                         value={targetSum.value}
                         isMixed={targetSum.isMixed}
                         characters={project.characters || []}
+                        performers={project.performers || []}
                         castGroups={project.castGroups || []}
                         activeCast={project.activeCast}
                         targetDisplayMode={project.targetDisplayMode || 'character'}
@@ -404,6 +406,7 @@ export default function CueInspector({
                           onBatchUpdateSpotField(selectedCueIds, spot.id, 'target', val)
                         }
                         onAddCharacterToCast={onAddCharacterToCast}
+                        onAssignPerformerFromCue={onAssignPerformerFromCue}
                       />
                     </div>
                   </div>
@@ -754,12 +757,14 @@ export default function CueInspector({
                         value={action.target || ''}
                         inheritedValue={inherit ? eff.target : ''}
                         characters={project.characters || []}
+                        performers={project.performers || []}
                         castGroups={project.castGroups || []}
                         activeCast={project.activeCast}
                         targetDisplayMode={project.targetDisplayMode || 'character'}
                         disabled={isReadOnly}
                         onChange={(val) => patchField('target', val)}
                         onAddCharacterToCast={onAddCharacterToCast}
+                        onAssignPerformerFromCue={onAssignPerformerFromCue}
                       />
                     </div>
                   </div>

@@ -42,6 +42,7 @@ export default function CueRow({
   onUpdateCue,
   onUpdateSpotAction,
   onAddCharacterToCast,
+  onAssignPerformerFromCue,
   onAddStagePosition,
   onDeleteCue,
   onDuplicateCue,
@@ -557,12 +558,14 @@ export default function CueRow({
                   value={action.target || ''}
                   inheritedValue={inheritTarget || ''}
                   characters={project.characters || []}
+                  performers={project.performers || []}
                   castGroups={project.castGroups || []}
                   activeCast={project.activeCast}
                   targetDisplayMode={project.targetDisplayMode || 'character'}
                   disabled={isReadOnly}
                   onChange={(val) => handleFieldChange(spot.id, 'target', val)}
                   onAddCharacterToCast={onAddCharacterToCast}
+                  onAssignPerformerFromCue={onAssignPerformerFromCue}
                 />
               </div>
               {isCompact && showSpotTime && (
