@@ -43,6 +43,7 @@ export default function AccountView({
   const appSubTabs = onSelectView
     ? [
         { value: 'preferences', label: t('nav.preferences') },
+        { value: 'userDefaults', label: t('settings.userDefaultsTab') },
         { value: 'backups', label: t('nav.backups') },
         { value: 'account', label: t('nav.account') }
       ]

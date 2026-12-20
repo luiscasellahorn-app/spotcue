@@ -53,9 +53,11 @@ export default function ShowSettingsView({
   project,
   allProjects = [],
   isReadOnly,
+  userDefaults = null,
   onUpdateProject
 }) {
   const { t, resolveStagePosition, resolveBeamSize } = useLang();
+  const activePresets = useMemo(() => resolveDefaultPresets(userDefaults), [userDefaults]);
   const fileRef = useRef(null);
 
   const [draft, setDraft] = useState(() => extractDraftFromProject(project));
@@ -430,12 +432,13 @@ export default function ShowSettingsView({
                 <ResetDefaultsButton
                   isReadOnly={isReadOnly}
                   isAtDefaults={
-                    draft.defaultTimeMode === 'tc' && draft.intensityFormat === 'off_full'
+                    draft.defaultTimeMode === activePresets.showFormats.defaultTimeMode &&
+                    draft.intensityFormat === activePresets.showFormats.intensityFormat
                   }
                   onReset={() =>
                     setDraft((prev) => ({
                       ...prev,
-                      ...resolveDefaultPresets().showFormats
+                      ...resolveDefaultPresets(userDefaults).showFormats
                     }))
                   }
                 />
@@ -638,12 +641,12 @@ export default function ShowSettingsView({
                 isReadOnly={isReadOnly}
                 isAtDefaults={areCodeLabelListsEqual(
                   draft.stagePositions,
-                  DEFAULT_STAGE_POSITIONS
+                  activePresets.stagePositions
                 )}
                 onReset={() =>
                   setDraft((prev) => ({
                     ...prev,
-                    stagePositions: resolveDefaultPresets().stagePositions
+                    stagePositions: resolveDefaultPresets(userDefaults).stagePositions
                   }))
                 }
               />
@@ -788,12 +791,12 @@ export default function ShowSettingsView({
                 isReadOnly={isReadOnly}
                 isAtDefaults={areCodeLabelListsEqual(
                   draft.beamSizes.map((b) => resolveBeamSize(b, draft.beamSizes)),
-                  DEFAULT_BEAM_SIZES
+                  activePresets.beamLibrary
                 )}
                 onReset={() =>
                   setDraft((prev) => ({
                     ...prev,
-                    beamSizes: resolveDefaultPresets().beamLibrary
+                    beamSizes: resolveDefaultPresets(userDefaults).beamLibrary
                   }))
                 }
               />

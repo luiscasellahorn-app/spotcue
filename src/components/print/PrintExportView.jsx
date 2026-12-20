@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Printer, FileSpreadsheet, FileJson, ShieldCheck } from 'lucide-react';
 import { useLang, translateWithDict, translateBeamSize } from '../../i18n/LangContext.jsx';
 import {
@@ -57,39 +57,38 @@ export default function PrintExportView({
   trackingByCue = {},
   designerName = '',
   isReadOnly = false,
+  userDefaults = null,
   onUpdateProject,
   onRequestSeal
 }) {
   const { lang, t } = useLang();
+  const defaultPrint = useMemo(
+    () => resolveDefaultPresets(userDefaults).printOptions,
+    [userDefaults]
+  );
 
-  const [docType, setDocType] = useState('master'); // 'master' | 'individual'
+  const [docType, setDocType] = useState(() => defaultPrint.docType);
   const [selectedSpotId, setSelectedSpotId] = useState(() => project?.spots?.[0]?.id || '');
   const [selectedMasterSpotIds, setSelectedMasterSpotIds] = useState(() =>
     (project?.spots || []).map((s) => s.id)
   );
-  const [individualMode, setIndividualMode] = useState('compact'); // 'compact' | 'aligned'
-  const [paperSize, setPaperSize] = useState('a4'); // 'a4' | 'letter'
-  const [orientation, setOrientation] = useState('landscape'); // 'landscape' | 'portrait'
-  const [fontScale, setFontScale] = useState('normal'); // 'compact' | 'normal' | 'large'
+  const [individualMode, setIndividualMode] = useState(() => defaultPrint.individualMode);
+  const [paperSize, setPaperSize] = useState(() => defaultPrint.paperSize);
+  const [orientation, setOrientation] = useState(() => defaultPrint.orientation);
+  const [fontScale, setFontScale] = useState(() => defaultPrint.fontScale);
   const [exportLang, setExportLang] = useState(lang);
   const [previewZoomMode, setPreviewZoomMode] = useState('fit'); // 'fit' | 'actual'
 
   // Print Pro options
-  const [includeCoverPage, setIncludeCoverPage] = useState(false);
-  const [includeTechSheet, setIncludeTechSheet] = useState(false);
-  const [breakPerSection, setBreakPerSection] = useState(false);
-  const [includeInternalContacts, setIncludeInternalContacts] = useState(false);
-  const [visiblePrintCols, setVisiblePrintCols] = useState({
-    time: true,
-    lx: true,
-    trigger: true,
-    notes: true,
-    pos: true,
-    int: true,
-    size: true,
-    color: true,
-    fsNote: true
-  });
+  const [includeCoverPage, setIncludeCoverPage] = useState(() => defaultPrint.includeCoverPage);
+  const [includeTechSheet, setIncludeTechSheet] = useState(() => defaultPrint.includeTechSheet);
+  const [breakPerSection, setBreakPerSection] = useState(() => defaultPrint.breakPerSection);
+  const [includeInternalContacts, setIncludeInternalContacts] = useState(
+    () => defaultPrint.includeInternalContacts
+  );
+  const [visiblePrintCols, setVisiblePrintCols] = useState(() => ({
+    ...defaultPrint.visiblePrintCols
+  }));
 
   const previewViewportRef = useRef(null);
   const previewStackRef = useRef(null);
@@ -352,21 +351,23 @@ export default function PrintExportView({
   const scalePct = Math.round(fitScale * 100);
 
   const isPrintAtDefaults =
-    docType === 'master' &&
-    individualMode === 'compact' &&
-    paperSize === 'a4' &&
-    orientation === 'landscape' &&
-    fontScale === 'normal' &&
+    docType === defaultPrint.docType &&
+    individualMode === defaultPrint.individualMode &&
+    paperSize === defaultPrint.paperSize &&
+    orientation === defaultPrint.orientation &&
+    fontScale === defaultPrint.fontScale &&
     exportLang === lang &&
-    !includeCoverPage &&
-    !includeTechSheet &&
-    !breakPerSection &&
-    !includeInternalContacts &&
+    includeCoverPage === defaultPrint.includeCoverPage &&
+    includeTechSheet === defaultPrint.includeTechSheet &&
+    breakPerSection === defaultPrint.breakPerSection &&
+    includeInternalContacts === defaultPrint.includeInternalContacts &&
     selectedMasterSpotIds.length === (project?.spots || []).length &&
-    Object.keys(DEFAULT_PRINT_VISIBLE_COLS).every((k) => Boolean(visiblePrintCols[k]));
+    Object.keys(DEFAULT_PRINT_VISIBLE_COLS).every(
+      (k) => Boolean(visiblePrintCols[k]) === Boolean(defaultPrint.visiblePrintCols[k])
+    );
 
   const handleResetPrintDefaults = () => {
-    const p = resolveDefaultPresets().printOptions;
+    const p = resolveDefaultPresets(userDefaults).printOptions;
     setDocType(p.docType);
     setSelectedMasterSpotIds((project?.spots || []).map((s) => s.id));
     setSelectedSpotId(project?.spots?.[0]?.id || '');

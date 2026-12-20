@@ -1,9 +1,11 @@
 import {
   DEFAULT_BEAM_SIZES,
   DEFAULT_STAGE_POSITIONS,
-  createDefaultBoomerang
+  createDefaultBoomerang,
+  createFollowspotTemplate
 } from '../data/defaults.js';
 import { DEFAULT_SPOT_MODIFIERS, normalizeSpotModifiers } from './tracking.js';
+import { generateId } from './storage.js';
 
 export const DEFAULT_PRINT_VISIBLE_COLS = Object.freeze({
   time: true,
@@ -17,10 +19,33 @@ export const DEFAULT_PRINT_VISIBLE_COLS = Object.freeze({
   fsNote: true
 });
 
+export function renumberPresetFrames(rawFrames = []) {
+  const list = Array.isArray(rawFrames) && rawFrames.length > 0 ? rawFrames : createDefaultBoomerang();
+  let slotNum = 1;
+  return list.map((f, idx) => {
+    const isOpen = idx === 0 && (String(f?.brand || '').toLowerCase() === 'open' || String(f?.slot || '').toLowerCase() === 'open');
+    const slot = isOpen ? 'Open' : `F${slotNum++}`;
+    return {
+      id: f?.id || generateId(),
+      slot,
+      code: String(f?.code || (isOpen ? 'Open' : slot)),
+      brand: String(f?.brand || (isOpen ? 'Open' : 'Custom')),
+      name: String(f?.name || f?.code || slot),
+      hex: String(f?.hex || '#FFFFFF'),
+      ...(f?.hex2 ? { hex2: String(f.hex2) } : {}),
+      ...(f?.refImage ? { refImage: String(f.refImage) } : {})
+    };
+  });
+}
+
 export function resolveDefaultPresets(userDefaults = null) {
   const ud = userDefaults && typeof userDefaults === 'object' ? userDefaults : {};
 
   return {
+    newShow: {
+      spotCount: Math.max(1, Math.min(6, Number(ud.newShow?.spotCount) || 4)),
+      defaultFolder: String(ud.newShow?.defaultFolder || 'Season 2026').trim() || 'Season 2026'
+    },
     opticalSwitches: {
       modifiersPlacement:
         ud.opticalSwitches?.modifiersPlacement === 'separate' ? 'separate' : 'color',
@@ -35,9 +60,10 @@ export function resolveDefaultPresets(userDefaults = null) {
       defaultModifiers: String(ud.spotCueDefaults?.defaultModifiers || '')
     },
     colorFrames: {
-      frames: Array.isArray(ud.colorFrames?.frames)
-        ? ud.colorFrames.frames.map((f) => ({ ...f }))
-        : createDefaultBoomerang(),
+      frames:
+        Array.isArray(ud.colorFrames?.frames) && ud.colorFrames.frames.length > 0
+          ? renumberPresetFrames(ud.colorFrames.frames)
+          : createDefaultBoomerang(),
       defaultColor: ud.colorFrames?.defaultColor ?? 'Open',
       frameNumericShortcuts:
         ud.colorFrames?.frameNumericShortcuts !== undefined
@@ -45,9 +71,13 @@ export function resolveDefaultPresets(userDefaults = null) {
           : true
     },
     spotBeamSizes: {
-      beamSizes: Array.isArray(ud.spotBeamSizes?.beamSizes)
-        ? ud.spotBeamSizes.beamSizes.map((b) => ({ ...b }))
-        : DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
+      beamSizes:
+        Array.isArray(ud.spotBeamSizes?.beamSizes) && ud.spotBeamSizes.beamSizes.length > 0
+          ? ud.spotBeamSizes.beamSizes.map((b) => ({
+              code: String(b?.code || ''),
+              label: String(b?.label || b?.code || '')
+            }))
+          : DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
       defaultSize: ud.spotBeamSizes?.defaultSize ?? 'Half Body',
       beamNumericShortcuts:
         ud.spotBeamSizes?.beamNumericShortcuts !== undefined
@@ -58,12 +88,20 @@ export function resolveDefaultPresets(userDefaults = null) {
       defaultTimeMode: ud.showFormats?.defaultTimeMode === 'rel' ? 'rel' : 'tc',
       intensityFormat: ud.showFormats?.intensityFormat === 'percent' ? 'percent' : 'off_full'
     },
-    stagePositions: Array.isArray(ud.stagePositions)
-      ? ud.stagePositions.map((p) => ({ ...p }))
-      : DEFAULT_STAGE_POSITIONS.map((p) => ({ ...p })),
-    beamLibrary: Array.isArray(ud.beamLibrary)
-      ? ud.beamLibrary.map((b) => ({ ...b }))
-      : DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
+    stagePositions:
+      Array.isArray(ud.stagePositions) && ud.stagePositions.length > 0
+        ? ud.stagePositions.map((p) => ({
+            code: String(p?.code || ''),
+            label: String(p?.label || p?.code || '')
+          }))
+        : DEFAULT_STAGE_POSITIONS.map((p) => ({ ...p })),
+    beamLibrary:
+      Array.isArray(ud.beamLibrary) && ud.beamLibrary.length > 0
+        ? ud.beamLibrary.map((b) => ({
+            code: String(b?.code || ''),
+            label: String(b?.label || b?.code || '')
+          }))
+        : DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
     castTargetDisplayMode: ud.castTargetDisplayMode || 'both',
     printOptions: {
       docType: ud.printOptions?.docType === 'individual' ? 'individual' : 'master',
@@ -88,6 +126,145 @@ export function resolveDefaultPresets(userDefaults = null) {
           ? Boolean(ud.appPreferences.showTooltips)
           : true
     }
+  };
+}
+
+export function serializePresetsForComparison(presets) {
+  const p = resolveDefaultPresets(presets);
+  return JSON.stringify({
+    newShow: p.newShow,
+    opticalSwitches: p.opticalSwitches,
+    spotCueDefaults: p.spotCueDefaults,
+    colorFrames: {
+      ...p.colorFrames,
+      frames: p.colorFrames.frames.map(({ id: _omit, ...rest }) => rest)
+    },
+    spotBeamSizes: p.spotBeamSizes,
+    showFormats: p.showFormats,
+    stagePositions: p.stagePositions,
+    beamLibrary: p.beamLibrary,
+    castTargetDisplayMode: p.castTargetDisplayMode,
+    printOptions: p.printOptions
+  });
+}
+
+export function arePresetsEqual(a, b) {
+  return serializePresetsForComparison(a) === serializePresetsForComparison(b);
+}
+
+export function isAtFactoryDefaults(presets) {
+  return arePresetsEqual(presets, resolveDefaultPresets(null));
+}
+
+export function stripPresetIdsForStorage(presets) {
+  const p = resolveDefaultPresets(presets);
+  return {
+    newShow: p.newShow,
+    opticalSwitches: p.opticalSwitches,
+    spotCueDefaults: p.spotCueDefaults,
+    colorFrames: {
+      ...p.colorFrames,
+      frames: p.colorFrames.frames.map(({ id: _omit, ...rest }) => rest)
+    },
+    spotBeamSizes: p.spotBeamSizes,
+    showFormats: p.showFormats,
+    stagePositions: p.stagePositions,
+    beamLibrary: p.beamLibrary,
+    castTargetDisplayMode: p.castTargetDisplayMode,
+    printOptions: p.printOptions
+  };
+}
+
+export function extractUserDefaultsFromProject(project, basePresets = resolveDefaultPresets(null)) {
+  const base = resolveDefaultPresets(basePresets);
+  if (!project || typeof project !== 'object') return base;
+  const firstSpot = Array.isArray(project.spots) && project.spots[0] ? project.spots[0] : null;
+
+  const stagePositions =
+    Array.isArray(project.stagePositions) && project.stagePositions.length > 0
+      ? project.stagePositions.map((p) =>
+          typeof p === 'object'
+            ? { code: String(p.code || ''), label: String(p.label || p.code || '') }
+            : { code: String(p), label: String(p) }
+        )
+      : base.stagePositions;
+
+  const beamLibrary =
+    Array.isArray(project.beamSizes) && project.beamSizes.length > 0
+      ? project.beamSizes.map((b) =>
+          typeof b === 'object'
+            ? { code: String(b.code || ''), label: String(b.label || b.code || '') }
+            : { code: String(b).slice(0, 5).toUpperCase(), label: String(b) }
+        )
+      : base.beamLibrary;
+
+  return resolveDefaultPresets({
+    ...base,
+    newShow: {
+      spotCount: Math.max(1, Math.min(6, (project.spots || []).length || base.newShow.spotCount)),
+      defaultFolder: String(project.folder || base.newShow.defaultFolder).trim() || 'Season 2026'
+    },
+    showFormats: {
+      defaultTimeMode: project.defaultTimeMode === 'rel' ? 'rel' : 'tc',
+      intensityFormat: project.intensityFormat === 'percent' ? 'percent' : 'off_full'
+    },
+    castTargetDisplayMode: project.targetDisplayMode || base.castTargetDisplayMode,
+    stagePositions,
+    beamLibrary,
+    opticalSwitches: firstSpot
+      ? {
+          modifiersPlacement: firstSpot.modifiersPlacement === 'separate' ? 'separate' : 'color',
+          modifiers: normalizeSpotModifiers(firstSpot.modifiers)
+        }
+      : base.opticalSwitches,
+    spotCueDefaults: firstSpot
+      ? {
+          defaultIntensity: firstSpot.defaultIntensity ?? '100',
+          defaultSize: firstSpot.defaultSize ?? 'Half Body',
+          defaultColor: firstSpot.defaultColor ?? 'Open',
+          defaultModifiers: String(firstSpot.defaultModifiers || '')
+        }
+      : base.spotCueDefaults,
+    colorFrames: firstSpot
+      ? {
+          frames:
+            Array.isArray(firstSpot.frames) && firstSpot.frames.length > 0
+              ? renumberPresetFrames(firstSpot.frames)
+              : base.colorFrames.frames,
+          defaultColor: firstSpot.defaultColor ?? base.colorFrames.defaultColor,
+          frameNumericShortcuts: project.frameNumericShortcuts !== false
+        }
+      : base.colorFrames,
+    spotBeamSizes: firstSpot
+      ? {
+          beamSizes:
+            Array.isArray(firstSpot.beamSizes) && firstSpot.beamSizes.length > 0
+              ? firstSpot.beamSizes.map((b) =>
+                  typeof b === 'object'
+                    ? { code: String(b.code || ''), label: String(b.label || b.code || '') }
+                    : { code: String(b).slice(0, 5).toUpperCase(), label: String(b) }
+                )
+              : beamLibrary,
+          defaultSize: firstSpot.defaultSize ?? base.spotBeamSizes.defaultSize,
+          beamNumericShortcuts: project.beamNumericShortcuts !== false
+        }
+      : base.spotBeamSizes
+  });
+}
+
+export function buildFollowspotFromPresets(index, operatorId = '', userDefaults = null) {
+  const presets = resolveDefaultPresets(userDefaults);
+  const base = createFollowspotTemplate(index, operatorId);
+  return {
+    ...base,
+    modifiers: presets.opticalSwitches.modifiers.map((m) => ({ ...m })),
+    modifiersPlacement: presets.opticalSwitches.modifiersPlacement,
+    defaultModifiers: presets.spotCueDefaults.defaultModifiers,
+    defaultIntensity: presets.spotCueDefaults.defaultIntensity,
+    defaultSize: presets.spotCueDefaults.defaultSize,
+    defaultColor: presets.spotCueDefaults.defaultColor,
+    beamSizes: presets.spotBeamSizes.beamSizes.map((b) => ({ ...b })),
+    frames: renumberPresetFrames(presets.colorFrames.frames)
   };
 }
 

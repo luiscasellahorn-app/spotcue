@@ -162,11 +162,13 @@ export default function SpotsBoomerangTab({
   operators = [],
   focusSpotId = null,
   isReadOnly,
+  userDefaults = null,
   onUpdateProject,
   onAddSpot,
   onJumpToCrew
 }) {
   const { t, resolveBeamSize } = useLang();
+  const activePresets = useMemo(() => resolveDefaultPresets(userDefaults), [userDefaults]);
   const spots = project.spots || [];
 
   const [selectedSpotId, setSelectedSpotId] = useState(() => focusSpotId || spots[0]?.id || null);
@@ -1260,9 +1262,9 @@ export default function SpotsBoomerangTab({
                   />
                   <ResetDefaultsButton
                     isReadOnly={isReadOnly}
-                    isAtDefaults={areSwitchesAtDefaults(draftSpot)}
+                    isAtDefaults={areSwitchesAtDefaults(draftSpot, activePresets.opticalSwitches)}
                     onReset={() => {
-                      const p = resolveDefaultPresets().opticalSwitches;
+                      const p = resolveDefaultPresets(userDefaults).opticalSwitches;
                       patchDraftSpot({
                         modifiers: p.modifiers,
                         modifiersPlacement: p.modifiersPlacement
@@ -1391,8 +1393,8 @@ export default function SpotsBoomerangTab({
 
                 <ResetDefaultsButton
                   isReadOnly={isReadOnly}
-                  isAtDefaults={areSpotCueDefaultsAtDefaults(draftSpot)}
-                  onReset={() => patchDraftSpot(resolveDefaultPresets().spotCueDefaults)}
+                  isAtDefaults={areSpotCueDefaultsAtDefaults(draftSpot, activePresets.spotCueDefaults)}
+                  onReset={() => patchDraftSpot(resolveDefaultPresets(userDefaults).spotCueDefaults)}
                 />
               </div>
 
@@ -1522,10 +1524,11 @@ export default function SpotsBoomerangTab({
                     isAtDefaults={areColorFramesAtDefaults(
                       draftSpot.frames,
                       draftSpot.defaultColor,
-                      draftFrameShortcuts
+                      draftFrameShortcuts,
+                      activePresets.colorFrames
                     )}
                     onReset={() => {
-                      const p = resolveDefaultPresets().colorFrames;
+                      const p = resolveDefaultPresets(userDefaults).colorFrames;
                       patchDraftSpot({ frames: p.frames, defaultColor: p.defaultColor });
                       setDraftFrameShortcuts(p.frameNumericShortcuts);
                     }}
@@ -1776,14 +1779,17 @@ export default function SpotsBoomerangTab({
                     isAtDefaults={
                       areCodeLabelListsEqual(
                         spotBeamSizes.map((b) => resolveBeamSize(b, draftBeamLibrary)),
-                        DEFAULT_BEAM_SIZES
+                        activePresets.spotBeamSizes.beamSizes
                       ) &&
                       String(draftSpot.defaultSize ?? 'Half Body').trim().toLowerCase() ===
-                        'half body' &&
-                      draftBeamShortcuts === true
+                        String(activePresets.spotBeamSizes.defaultSize || 'Half Body')
+                          .trim()
+                          .toLowerCase() &&
+                      Boolean(draftBeamShortcuts) ===
+                        Boolean(activePresets.spotBeamSizes.beamNumericShortcuts)
                     }
                     onReset={() => {
-                      const p = resolveDefaultPresets().spotBeamSizes;
+                      const p = resolveDefaultPresets(userDefaults).spotBeamSizes;
                       patchDraftSpot({ beamSizes: p.beamSizes, defaultSize: p.defaultSize });
                       setDraftBeamShortcuts(p.beamNumericShortcuts);
                     }}

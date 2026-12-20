@@ -53,8 +53,13 @@ import CastConfigView from './components/cast/CastConfigView.jsx';
 import PrintExportView from './components/print/PrintExportView.jsx';
 import ShowSettingsView from './components/views/ShowSettingsView.jsx';
 import PreferencesView from './components/views/PreferencesView.jsx';
+import UserDefaultsView from './components/views/UserDefaultsView.jsx';
 import BackupsView from './components/views/BackupsView.jsx';
 import AccountView from './components/views/AccountView.jsx';
+import {
+  resolveDefaultPresets,
+  buildFollowspotFromPresets
+} from './utils/defaultPresets.js';
 import { Plus } from 'lucide-react';
 import ModuleHeader from './components/ui/ModuleHeader.jsx';
 import SaveVersionModal from './components/modals/SaveVersionModal.jsx';
@@ -480,14 +485,18 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
   };
 
   const handleCreateProject = ({ title, venue, folder, logoText, logoColor, logoImage = '', spotCount }) => {
-    const spots = Array.from({ length: spotCount }, (_, i) => createFollowspotTemplate(i, ''));
+    const userDef = workspace.appPreferences?.userDefaults || null;
+    const presets = resolveDefaultPresets(userDef);
+    const spots = Array.from({ length: spotCount }, (_, i) =>
+      buildFollowspotFromPresets(i, '', userDef)
+    );
     const secId = generateId();
     const cueId = generateId();
     const now = new Date().toISOString();
 
     const baseProject = {
       id: generateId(),
-      folder,
+      folder: folder || presets.newShow.defaultFolder,
       title,
       venue,
       logoText,
@@ -519,14 +528,14 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
         }
       ],
       performers: [],
-      targetDisplayMode: 'character',
-      defaultTimeMode: 'tc',
-      intensityFormat: 'off_full',
-      beamNumericShortcuts: true,
-      frameNumericShortcuts: true,
+      targetDisplayMode: presets.castTargetDisplayMode,
+      defaultTimeMode: presets.showFormats.defaultTimeMode,
+      intensityFormat: presets.showFormats.intensityFormat,
+      beamNumericShortcuts: presets.spotBeamSizes.beamNumericShortcuts,
+      frameNumericShortcuts: presets.colorFrames.frameNumericShortcuts,
       customGels: [],
-      beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
-      stagePositions: DEFAULT_STAGE_POSITIONS.map((p) => ({ ...p })),
+      beamSizes: presets.beamLibrary.map((b) => ({ ...b })),
+      stagePositions: presets.stagePositions.map((p) => ({ ...p })),
       globalWidth: 192,
       globalCols: DEFAULT_GLOBAL_COLS.map((c) => ({ ...c })),
       spotCols: DEFAULT_SPOT_COLS.map((c) => ({ ...c })),
@@ -539,7 +548,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
           sectionId: secId,
           num: '1',
           flag: 'none',
-          timeMode: 'tc',
+          timeMode: presets.showFormats.defaultTimeMode,
           timecode: '00:00',
           isVisual: false,
           trigger: '',
@@ -1568,9 +1577,10 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
 
     if (activeView === 'followspots') {
       const handleAddFollowspot = () => {
-        const template = createFollowspotTemplate(
+        const template = buildFollowspotFromPresets(
           (effectiveProject.spots || []).length,
-          ''
+          '',
+          workspace.appPreferences?.userDefaults || null
         );
         updateActiveProject((proj) => ({
           ...proj,
@@ -1632,6 +1642,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
                 operators={workspace.operators}
                 focusSpotId={focusSpotId}
                 isReadOnly={isReadOnly}
+                userDefaults={workspace.appPreferences?.userDefaults || null}
                 onUpdateProject={updateActiveProject}
                 onAddSpot={handleAddFollowspot}
                 onJumpToCrew={() => {
@@ -1661,6 +1672,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
           project={effectiveProject}
           operators={workspace.operators}
           isReadOnly={isReadOnly}
+          userDefaults={workspace.appPreferences?.userDefaults || null}
           onUpdateProject={updateActiveProject}
         />
       );
@@ -1691,6 +1703,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
           trackingByCue={trackingByCue}
           designerName={workspace.appPreferences?.designerName || ''}
           isReadOnly={isReadOnly}
+          userDefaults={workspace.appPreferences?.userDefaults || null}
           onUpdateProject={updateActiveProject}
           onRequestSeal={requestSealAndExport}
         />
@@ -1703,6 +1716,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
           project={effectiveProject}
           allProjects={workspace.projects}
           isReadOnly={isReadOnly}
+          userDefaults={workspace.appPreferences?.userDefaults || null}
           onUpdateProject={updateActiveProject}
         />
       );
@@ -1712,6 +1726,17 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
       return (
         <PreferencesView
           appPreferences={workspace.appPreferences}
+          onUpdatePreferences={handleUpdatePreferences}
+          onSelectView={setActiveView}
+        />
+      );
+    }
+
+    if (activeView === 'userDefaults') {
+      return (
+        <UserDefaultsView
+          appPreferences={workspace.appPreferences}
+          activeProject={realActiveProject}
           onUpdatePreferences={handleUpdatePreferences}
           onSelectView={setActiveView}
         />
@@ -1822,6 +1847,12 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
         isOpen={newProjectModalOpen}
         existingProjects={workspace.projects}
         defaultVenue={workspace.appPreferences?.defaultVenue || ''}
+        defaultSpotCount={
+          resolveDefaultPresets(workspace.appPreferences?.userDefaults).newShow.spotCount
+        }
+        defaultFolder={
+          resolveDefaultPresets(workspace.appPreferences?.userDefaults).newShow.defaultFolder
+        }
         onClose={() => setNewProjectModalOpen(false)}
         onCreate={handleCreateProject}
         onSwitchToAiImport={() => {

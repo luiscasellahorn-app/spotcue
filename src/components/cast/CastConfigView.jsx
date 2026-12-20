@@ -55,6 +55,7 @@ export default function CastConfigView({
   project,
   operators = [],
   isReadOnly = false,
+  userDefaults = null,
   onUpdateProject,
 }) {
   const { t } = useLang();
@@ -221,6 +222,7 @@ export default function CastConfigView({
             setSelectedCastName={setSelectedCastName}
             operators={operators}
             isReadOnly={isReadOnly}
+            userDefaults={userDefaults}
             t={t}
           />
         )}

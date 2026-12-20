@@ -16,6 +16,7 @@ import SelectPopover from '../ui/SelectPopover';
 import ToggleSwitch from '../ui/ToggleSwitch';
 import InlineConfirmDelete from '../ui/InlineConfirmDelete';
 import ResetDefaultsButton from '../ui/ResetDefaultsButton.jsx';
+import { resolveDefaultPresets } from '../../utils/defaultPresets.js';
 import PerformerPicker from './PerformerPicker';
 import {
   CAST_CATEGORIES,
@@ -49,8 +50,13 @@ export default function CastLineupsTab({
   setSelectedCastName,
   operators = [],
   isReadOnly = false,
+  userDefaults = null,
   t,
 }) {
+  const activeCastTargetDefault = useMemo(
+    () => resolveDefaultPresets(userDefaults).castTargetDisplayMode,
+    [userDefaults]
+  );
   const [railFilter, setRailFilter] = useState('available');
   const [newCharName, setNewCharName] = useState('');
 
@@ -629,9 +635,12 @@ export default function CastLineupsTab({
                     </span>
                     <ResetDefaultsButton
                       isReadOnly={isReadOnly}
-                      isAtDefaults={(draft.targetDisplayMode || 'both') === 'both'}
+                      isAtDefaults={(draft.targetDisplayMode || 'both') === activeCastTargetDefault}
                       onReset={() =>
-                        setDraft((prev) => ({ ...prev, targetDisplayMode: 'both' }))
+                        setDraft((prev) => ({
+                          ...prev,
+                          targetDisplayMode: activeCastTargetDefault
+                        }))
                       }
                     />
                   </div>

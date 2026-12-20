@@ -200,13 +200,16 @@ export default function Sidebar({
           )}
           {appNav.map((item) => {
             const Icon = item.icon;
+            const isActive =
+              activeView === item.id ||
+              (item.id === 'preferences' && activeView === 'userDefaults');
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => onSelectView(item.id)}
                 title={collapsed || showTooltips ? item.label : undefined}
-                className={navBtnClass(activeView === item.id)}
+                className={navBtnClass(isActive)}
               >
                 <Icon className="w-4 h-4 shrink-0" />
                 {!collapsed && <span className="truncate flex-1 text-left">{item.label}</span>}

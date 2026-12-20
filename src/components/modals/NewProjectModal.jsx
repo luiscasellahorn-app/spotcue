@@ -41,6 +41,8 @@ export default function NewProjectModal({
   isOpen,
   existingProjects = [],
   defaultVenue = '',
+  defaultSpotCount = 4,
+  defaultFolder = 'Season 2026',
   onClose,
   onCreate,
   onSwitchToAiImport
@@ -49,12 +51,12 @@ export default function NewProjectModal({
   const fileRef = useRef(null);
   const [title, setTitle] = useState('');
   const [venue, setVenue] = useState(defaultVenue);
-  const [folder, setFolder] = useState('Season 2026');
+  const [folder, setFolder] = useState(defaultFolder);
   const [logoText, setLogoText] = useState('SC');
   const [logoTouched, setLogoTouched] = useState(false);
   const [logoColor, setLogoColor] = useState(PROJECT_LOGO_COLORS[0]);
   const [logoImage, setLogoImage] = useState('');
-  const [spotCount, setSpotCount] = useState(4);
+  const [spotCount, setSpotCount] = useState(defaultSpotCount);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -65,15 +67,15 @@ export default function NewProjectModal({
       );
       setTitle(defaultTitle);
       setVenue(defaultVenue || '');
-      setFolder('Season 2026');
+      setFolder(defaultFolder || 'Season 2026');
       setLogoText(suggestLogoText(defaultTitle));
       setLogoTouched(false);
       setLogoColor(PROJECT_LOGO_COLORS[0]);
       setLogoImage('');
-      setSpotCount(4);
+      setSpotCount(Math.max(1, Math.min(6, Number(defaultSpotCount) || 4)));
       setError('');
     }
-  }, [isOpen, defaultVenue]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [isOpen, defaultVenue, defaultSpotCount, defaultFolder]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!isOpen) return null;
 
