@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { ShieldAlert, Lock, Plus } from 'lucide-react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { ShieldAlert, Lock, Plus, Camera, X } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { isBirthdayUpcoming } from '../../utils/privacy.js';
+import { resizeProjectLogoFile } from '../../utils/storage.js';
 import { deepClone } from '../../utils/versioning.js';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
 import InlineConfirmDelete from '../ui/InlineConfirmDelete.jsx';
@@ -27,6 +28,8 @@ export default function OperatorsCrewTab({
 }) {
   const { t } = useLang();
   const [selectedId, setSelectedId] = useState(() => focusOperatorId || operators[0]?.id || null);
+  const fileRef = useRef(null);
+  const [avatarError, setAvatarError] = useState('');
 
   useEffect(() => {
     if (focusOperatorId) {
@@ -39,6 +42,7 @@ export default function OperatorsCrewTab({
 
   useEffect(() => {
     setDraftOp(selected ? deepClone(selected) : null);
+    setAvatarError('');
   }, [selected]);
 
   const isDirty = useMemo(
@@ -50,8 +54,24 @@ export default function OperatorsCrewTab({
     setDraftOp((prev) => (prev ? { ...prev, ...patch } : prev));
   };
 
+  const handleAvatarUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !draftOp) return;
+    try {
+      const dataUrl = await resizeProjectLogoFile(file, 128);
+      setAvatarError('');
+      patchDraftOp({ avatarImage: dataUrl });
+    } catch {
+      setAvatarError(t('followspots.photoError'));
+    } finally {
+      e.target.value = '';
+    }
+  };
+
   const getAssignedSpots = (opId) =>
     (activeProject?.spots || []).filter((s) => s.operatorId === opId);
+
+  const activeAssignedSpots = draftOp ? getAssignedSpots(draftOp.id) : [];
 
   return (
     <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden w-full">
@@ -85,17 +105,30 @@ export default function OperatorsCrewTab({
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="text-xs font-bold text-zinc-100 flex items-center gap-1.5 truncate">
-                      <span className="truncate">{op.name || 'New Operator'}</span>
-                      {op.callsign && (
-                        <span className="text-zinc-400 font-normal">"{op.callsign}"</span>
-                      )}
-                      {bdaySoon && <span title={t('followspots.birthdaySoon')}>🎂</span>}
-                    </div>
-                    <div className="text-[11px] text-zinc-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
-                      <span>{op.role}</span>
-                      {op.preferredBooth && <span>· {op.preferredBooth}</span>}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {op.avatarImage ? (
+                      <img
+                        src={op.avatarImage}
+                        alt={op.name}
+                        className="w-7 h-7 rounded-md object-cover border border-zinc-700 shrink-0"
+                      />
+                    ) : (
+                      <span className="w-7 h-7 rounded-md bg-zinc-800 border border-zinc-700 flex items-center justify-center font-mono font-bold text-[10px] text-zinc-200 shrink-0">
+                        {getInitials(op.name)}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-zinc-100 flex items-center gap-1.5 truncate">
+                        <span className="truncate">{op.name || 'New Operator'}</span>
+                        {op.callsign && (
+                          <span className="text-zinc-400 font-normal">"{op.callsign}"</span>
+                        )}
+                        {bdaySoon && <span title={t('followspots.birthdaySoon')}>🎂</span>}
+                      </div>
+                      <div className="text-[11px] text-zinc-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                        <span>{op.role}</span>
+                        {op.preferredBooth && <span>· {op.preferredBooth}</span>}
+                      </div>
                     </div>
                   </div>
 
@@ -142,13 +175,37 @@ export default function OperatorsCrewTab({
         <div className="flex-1 overflow-y-auto p-5">
           {draftOp && (
             <div className="max-w-4xl space-y-5">
-              {/* Operational Card */}
+              {/* 1. Operational Profile Card */}
               <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-4">
-                <div className="flex items-center justify-between gap-3 border-b border-zinc-800 pb-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="w-9 h-9 rounded-lg bg-zinc-800 border border-zinc-700 flex items-center justify-center font-mono font-bold text-xs text-zinc-100 shrink-0">
-                      {getInitials(draftOp.name)}
-                    </span>
+                    <input
+                      ref={fileRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={handleAvatarUpload}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => fileRef.current?.click()}
+                      title={t('followspots.uploadPhotoBtn')}
+                      className="group/avatar relative w-12 h-12 rounded-xl bg-zinc-800 border border-zinc-700 hover:border-[#0A84FF] overflow-hidden flex items-center justify-center font-mono font-bold text-sm text-zinc-100 shrink-0 transition-colors"
+                    >
+                      {draftOp.avatarImage ? (
+                        <img
+                          src={draftOp.avatarImage}
+                          alt={draftOp.name}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <span>{getInitials(draftOp.name)}</span>
+                      )}
+                      <span className="absolute inset-0 bg-black/55 opacity-0 group-hover/avatar:opacity-100 flex items-center justify-center transition-opacity">
+                        <Camera className="w-4 h-4 text-white" />
+                      </span>
+                    </button>
+
                     <div className="min-w-0">
                       <div className="text-sm font-bold text-zinc-100 flex items-center gap-1.5 truncate">
                         <span>{draftOp.name || 'New Operator'}</span>
@@ -157,108 +214,283 @@ export default function OperatorsCrewTab({
                       <div className="text-[11px] text-zinc-400">
                         {draftOp.role} · {draftOp.preferredBooth || '—'}
                       </div>
+                      <div className="flex items-center gap-1.5 mt-1">
+                        <button
+                          type="button"
+                          onClick={() => fileRef.current?.click()}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[10.5px] font-semibold text-zinc-200 transition-colors"
+                        >
+                          <Camera className="w-3 h-3 text-[#0A84FF]" />
+                          <span>{t('followspots.uploadPhotoBtn')}</span>
+                        </button>
+                        {draftOp.avatarImage && (
+                          <button
+                            type="button"
+                            title={t('followspots.removePhotoTitle')}
+                            onClick={() => patchDraftOp({ avatarImage: '' })}
+                            className="inline-flex items-center justify-center w-5 h-5 rounded bg-zinc-950 hover:bg-rose-950/60 border border-zinc-700 hover:border-rose-500/50 text-zinc-400 hover:text-rose-300 transition-colors"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
 
-                  <InlineConfirmDelete
-                    confirmLabel={t('cueSheet.confirm')}
-                    onConfirm={() => onDeleteOperator(draftOp.id)}
-                  />
+                  <div className="flex items-center gap-3 shrink-0">
+                    <div className="hidden sm:block text-right">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                        {t('followspots.operationalProfileTitle')}
+                      </div>
+                      <div className="text-[11px] text-zinc-500">
+                        {t('followspots.operationalProfileTip')}
+                      </div>
+                    </div>
+                    <InlineConfirmDelete
+                      confirmLabel={t('cueSheet.confirm')}
+                      onConfirm={() => onDeleteOperator(draftOp.id)}
+                    />
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                  <div className="space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.fullName')}
-                    </label>
-                    <input
-                      type="text"
-                      value={draftOp.name}
-                      onChange={(e) => patchDraftOp({ name: e.target.value })}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
-                    />
+                {avatarError && (
+                  <div className="rounded-md bg-rose-950/40 border border-rose-500/40 px-3 py-1.5 text-xs text-rose-200">
+                    {avatarError}
+                  </div>
+                )}
+
+                <div className="space-y-3 text-xs">
+                  {/* Row 1: Full Name (5) + Callsign (3) + Role (4) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-5 space-y-1">
+                      <label className="block text-[11px] font-semibold text-zinc-400">
+                        {t('followspots.fullName')}
+                      </label>
+                      <input
+                        type="text"
+                        value={draftOp.name}
+                        onChange={(e) => patchDraftOp({ name: e.target.value })}
+                        className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-3 space-y-1">
+                      <label className="block text-[11px] font-semibold text-zinc-400">
+                        {t('followspots.callsign')}
+                      </label>
+                      <input
+                        type="text"
+                        value={draftOp.callsign || ''}
+                        onChange={(e) => patchDraftOp({ callsign: e.target.value })}
+                        className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
+                      />
+                    </div>
+
+                    <div className="sm:col-span-4 space-y-1">
+                      <label className="block text-[11px] font-semibold text-zinc-400">
+                        {t('followspots.role')}
+                      </label>
+                      <SegmentedControl
+                        fullWidth
+                        size="sm"
+                        value={draftOp.role || 'Principal'}
+                        onChange={(val) => patchDraftOp({ role: val })}
+                        options={[
+                          { value: 'Principal', label: t('followspots.rolePrincipal') },
+                          { value: 'Swing', label: t('followspots.roleSwing') },
+                          { value: 'Freelance', label: t('followspots.roleFreelance') }
+                        ]}
+                      />
+                    </div>
                   </div>
 
-                  <div className="space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.callsign')}
-                    </label>
-                    <input
-                      type="text"
-                      value={draftOp.callsign || ''}
-                      onChange={(e) => patchDraftOp({ callsign: e.target.value })}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
-                    />
-                  </div>
+                  {/* Row 2: Preferred Booth (5) + Assigned in active show (7) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                    <div className="sm:col-span-5 space-y-1">
+                      <label className="block text-[11px] font-semibold text-zinc-400">
+                        {t('followspots.preferredBooth')}
+                      </label>
+                      <input
+                        type="text"
+                        value={draftOp.preferredBooth || ''}
+                        onChange={(e) => patchDraftOp({ preferredBooth: e.target.value })}
+                        className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
+                      />
+                    </div>
 
-                  <div className="space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.preferredBooth')}
-                    </label>
-                    <input
-                      type="text"
-                      value={draftOp.preferredBooth || ''}
-                      onChange={(e) => patchDraftOp({ preferredBooth: e.target.value })}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.role')}
-                    </label>
-                    <SegmentedControl
-                      fullWidth
-                      size="sm"
-                      value={draftOp.role || 'Principal'}
-                      onChange={(val) => patchDraftOp({ role: val })}
-                      options={[
-                        { value: 'Principal', label: t('followspots.rolePrincipal') },
-                        { value: 'Swing', label: t('followspots.roleSwing') },
-                        { value: 'Freelance', label: t('followspots.roleFreelance') }
-                      ]}
-                    />
+                    <div className="sm:col-span-7 space-y-1">
+                      <label className="block text-[11px] font-semibold text-zinc-400">
+                        {t('followspots.assignedToSpots')}
+                      </label>
+                      <div className="min-h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1 flex items-center flex-wrap gap-1.5">
+                        {activeAssignedSpots.length > 0 ? (
+                          activeAssignedSpots.map((sp) => (
+                            <span
+                              key={sp.id}
+                              className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-semibold bg-zinc-900 border border-zinc-700 text-zinc-100"
+                            >
+                              <span
+                                className="w-2 h-2 rounded-full shrink-0"
+                                style={{ backgroundColor: sp.accent }}
+                              />
+                              <span>{sp.name}</span>
+                              {sp.location && (
+                                <span className="text-zinc-400 font-normal">· {sp.location}</span>
+                              )}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="text-[11px] text-zinc-500">
+                            {t('followspots.notAssignedInShow')}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
 
-              {/* Strictly Private Good Vibes / Crew Notes Card */}
-              <div className="rounded-xl border border-amber-500/35 bg-zinc-900 p-4 sm:p-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2">
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                    💬 {t('followspots.goodVibesTitle')}
-                  </h3>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] font-bold text-amber-200">
-                    <Lock className="w-2.5 h-2.5" />
-                    <span>{t('followspots.privateBadge')}</span>
+              {/* 2. Intermediate Card: Contact & In-Venue Location */}
+              <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-3.5">
+                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-800 pb-2.5">
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                      {t('followspots.contactLocationTitle')}
+                    </h3>
+                    <p className="text-[11px] text-zinc-500 mt-0.5">
+                      {t('followspots.contactLocationTip')}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-950 border border-zinc-700 text-[10px] font-semibold text-zinc-300 shrink-0">
+                    <Lock className="w-2.5 h-2.5 text-zinc-400" />
+                    <span>{t('followspots.internalContactBadge')}</span>
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs pb-2 border-b border-zinc-800/80">
+                {/* Direct Contact: Phone, WhatsApp, Email */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div className="space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
-                      📞 {t('followspots.phoneLabel')}
+                      {t('followspots.phoneOnlyLabel')}
                     </label>
                     <input
                       type="tel"
                       value={draftOp.phone || ''}
                       onChange={(e) => patchDraftOp({ phone: e.target.value })}
                       placeholder="+44 7700 900000"
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 font-mono text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-amber-400"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 font-mono text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
                     />
                   </div>
+
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-[11px] font-semibold text-zinc-400">
+                        {t('followspots.whatsappLabel')}
+                      </label>
+                      {draftOp.phone && draftOp.whatsapp !== draftOp.phone && (
+                        <button
+                          type="button"
+                          onClick={() => patchDraftOp({ whatsapp: draftOp.phone })}
+                          className="px-1.5 py-0.2 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[9.5px] font-mono font-semibold text-[#409CFF]"
+                        >
+                          {t('followspots.sameAsPhoneBtn')}
+                        </button>
+                      )}
+                    </div>
+                    <input
+                      type="tel"
+                      value={draftOp.whatsapp || ''}
+                      onChange={(e) => patchDraftOp({ whatsapp: e.target.value })}
+                      placeholder="+44 7700 900000"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 font-mono text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                    />
+                  </div>
+
                   <div className="space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
-                      ✉️ {t('followspots.emailLabel')}
+                      {t('followspots.emailLabel')}
                     </label>
                     <input
                       type="email"
                       value={draftOp.email || ''}
                       onChange={(e) => patchDraftOp({ email: e.target.value })}
                       placeholder="operator@crew.example"
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-amber-400"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
                     />
                   </div>
+                </div>
+
+                {/* In-Venue Location & Comms: Internal Ext, Break Room, Intercom, Radio/Handy */}
+                <div className="border-t border-zinc-800/80 pt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('followspots.venueExtLabel')}
+                    </label>
+                    <input
+                      type="text"
+                      value={draftOp.venueExt || ''}
+                      onChange={(e) => patchDraftOp({ venueExt: e.target.value })}
+                      placeholder={t('followspots.venueExtPlaceholder')}
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 font-mono text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('followspots.breakRoomLabel')}
+                    </label>
+                    <input
+                      type="text"
+                      value={draftOp.breakRoom || ''}
+                      onChange={(e) => patchDraftOp({ breakRoom: e.target.value })}
+                      placeholder={t('followspots.breakRoomPlaceholder')}
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('followspots.crewIntercomLabel')}
+                    </label>
+                    <input
+                      type="text"
+                      value={draftOp.intercomChannel || ''}
+                      onChange={(e) => patchDraftOp({ intercomChannel: e.target.value })}
+                      placeholder={t('followspots.crewIntercomPlaceholder')}
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 font-mono text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('followspots.handyChannelLabel')}
+                    </label>
+                    <input
+                      type="text"
+                      value={draftOp.handyChannel || ''}
+                      onChange={(e) => patchDraftOp({ handyChannel: e.target.value })}
+                      placeholder={t('followspots.handyChannelPlaceholder')}
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 font-mono text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 3. Strictly Private Personal & Good Vibes Card */}
+              <div className="rounded-xl border border-amber-500/35 bg-zinc-900 p-4 sm:p-5 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-800 pb-2">
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-amber-300">
+                      💬 {t('followspots.goodVibesTitle')}
+                    </h3>
+                    <p className="text-[11px] text-zinc-500 mt-0.5">
+                      {t('followspots.goodVibesTip')}
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] font-bold text-amber-200 shrink-0">
+                    <Lock className="w-2.5 h-2.5" />
+                    <span>{t('followspots.privateBadge')}</span>
+                  </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">

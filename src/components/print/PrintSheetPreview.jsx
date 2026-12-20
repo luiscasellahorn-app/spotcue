@@ -456,7 +456,17 @@ export default function PrintSheetPreview({
                     {includeInternalContacts && (
                       <td className="border border-zinc-300 px-2.5 py-1.5 font-mono text-[11px] text-zinc-700">
                         {op
-                          ? [op.phone, op.email].filter(Boolean).join(' · ') || '—'
+                          ? [
+                              op.phone,
+                              op.whatsapp && op.whatsapp !== op.phone ? `WA: ${op.whatsapp}` : '',
+                              op.venueExt ? `Ext: ${op.venueExt}` : '',
+                              op.breakRoom,
+                              op.intercomChannel ? `IC: ${op.intercomChannel}` : '',
+                              op.handyChannel ? `Handy: ${op.handyChannel}` : '',
+                              op.email
+                            ]
+                              .filter(Boolean)
+                              .join(' · ') || '—'
                           : '—'}
                       </td>
                     )}

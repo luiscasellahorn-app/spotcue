@@ -2,12 +2,18 @@
 // Personal fields must NEVER appear in Print, PDF, CSV, .spotcue or future Stage 2 live streams.
 
 export const PRIVATE_OPERATOR_FIELDS = Object.freeze([
+  'avatarImage',
   'birthday',
   'teamSport',
   'drink',
   'vibesNotes',
   'phone',
-  'email'
+  'whatsapp',
+  'email',
+  'venueExt',
+  'breakRoom',
+  'intercomChannel',
+  'handyChannel'
 ]);
 
 /**
@@ -26,7 +32,7 @@ export function sanitizeOperatorForPublic(operator) {
 
 /**
  * Explicit opt-in sanitizer for internal-only Print Cover / Tech Sheet.
- * Never exposes birthday, teamSport, drink, or vibesNotes under any circumstance.
+ * Never exposes avatarImage, birthday, teamSport, drink, or vibesNotes under any circumstance.
  */
 export function sanitizeOperatorForInternalPrint(operator, includeContacts = false) {
   const pub = sanitizeOperatorForPublic(operator);
@@ -34,7 +40,12 @@ export function sanitizeOperatorForInternalPrint(operator, includeContacts = fal
   return {
     ...pub,
     phone: includeContacts ? String(operator.phone || '') : '',
-    email: includeContacts ? String(operator.email || '') : ''
+    whatsapp: includeContacts ? String(operator.whatsapp || '') : '',
+    email: includeContacts ? String(operator.email || '') : '',
+    venueExt: includeContacts ? String(operator.venueExt || '') : '',
+    breakRoom: includeContacts ? String(operator.breakRoom || '') : '',
+    intercomChannel: includeContacts ? String(operator.intercomChannel || '') : '',
+    handyChannel: includeContacts ? String(operator.handyChannel || '') : ''
   };
 }
 

@@ -157,9 +157,24 @@ function migrateSingleProjectState(p, upgradeCols = false) {
   };
 }
 
+function normalizeOperatorRecord(op) {
+  if (!op || typeof op !== 'object') return op;
+  return {
+    ...op,
+    avatarImage: op.avatarImage ? sanitizeLogoDataUrl(op.avatarImage) : '',
+    phone: String(op.phone || ''),
+    whatsapp: String(op.whatsapp || ''),
+    email: String(op.email || ''),
+    venueExt: String(op.venueExt || ''),
+    breakRoom: String(op.breakRoom || ''),
+    intercomChannel: String(op.intercomChannel || ''),
+    handyChannel: String(op.handyChannel || '')
+  };
+}
+
 function migrateWorkspaceLayout(ws) {
   if (!ws || !Array.isArray(ws.projects)) return ws;
-  if (ws.layoutRev === 8) return ws;
+  if (ws.layoutRev === 9) return ws;
 
   const projects = ws.projects.map((p) => {
     const upgraded = migrateSingleProjectState(p, true);
@@ -173,6 +188,10 @@ function migrateWorkspaceLayout(ws) {
     return { ...upgraded, versions };
   });
 
+  const operators = Array.isArray(ws.operators)
+    ? ws.operators.map(normalizeOperatorRecord)
+    : [];
+
   const existingFolders = Array.isArray(ws.folders) ? ws.folders : [];
   const projectFolders = projects
     .map((p) => String(p.folder || '').trim())
@@ -181,8 +200,9 @@ function migrateWorkspaceLayout(ws) {
 
   return {
     ...ws,
-    layoutRev: 8,
+    layoutRev: 9,
     folders,
+    operators,
     appPreferences: {
       ...ws.appPreferences,
       sidebarCollapsed: true
@@ -341,7 +361,12 @@ export function importBackup(jsonText) {
   if (!isValidWorkspaceShape(candidate)) {
     throw new Error('Invalid SpotCue workspace schema');
   }
-  return candidate;
+  return {
+    ...candidate,
+    operators: Array.isArray(candidate.operators)
+      ? candidate.operators.map(normalizeOperatorRecord)
+      : []
+  };
 }
 
 export function importSpotcueProject(jsonText, existingProjects = [], existingOperators = []) {
