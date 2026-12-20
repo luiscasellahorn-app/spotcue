@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Lock, Eye, RotateCcw, Save } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
+import { formatDisplayDateTime } from '../../utils/dates.js';
 import ModuleHeader from '../ui/ModuleHeader.jsx';
 
 export default function VersionsView({
@@ -11,7 +12,7 @@ export default function VersionsView({
   onPreviewVersion,
   onRestoreVersion
 }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const [confirmRestoreId, setConfirmRestoreId] = useState(null);
 
   if (!project) return null;
@@ -58,9 +59,9 @@ export default function VersionsView({
             versions.map((ver) => {
               const isCurrent = ver.id === project.currentVersionId;
               const isPreviewing = ver.id === previewVersionId;
-              const dateStr = new Date(ver.date).toLocaleString();
+              const dateStr = formatDisplayDateTime(ver.date, lang);
               const exportedStr = ver.exportedAt
-                ? new Date(ver.exportedAt).toLocaleString()
+                ? formatDisplayDateTime(ver.exportedAt, lang)
                 : null;
 
               return (

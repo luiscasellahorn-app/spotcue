@@ -7,6 +7,7 @@ import {
   sanitizeOperatorForInternalPrint,
   sanitizeCreativeTeamForExport,
 } from '../../utils/privacy.js';
+import { formatDisplayDate } from '../../utils/dates.js';
 
 const DEFAULT_VISIBLE_COLS = {
   time: true,
@@ -146,10 +147,7 @@ export default function PrintSheetPreview({
   const minPageHeightClass =
     orientation === 'landscape' ? 'min-h-[680px]' : 'min-h-[980px]';
 
-  const todayStr = new Date().toLocaleDateString(
-    exportLang === 'es' ? 'es-ES' : 'en-US',
-    { year: 'numeric', month: 'short', day: 'numeric' }
-  );
+  const todayStr = formatDisplayDate(new Date(), exportLang);
 
   // Paginate cues into discrete pages
   const cuePages = useMemo(() => {

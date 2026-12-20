@@ -4,9 +4,10 @@ import SelectPopover from '../ui/SelectPopover';
 import InlineConfirmDelete from '../ui/InlineConfirmDelete';
 import BlockApplyFooter from '../ui/BlockApplyFooter';
 import CardStatusBadges from '../ui/CardStatusBadges';
+import DatePickerField from '../ui/DatePickerField';
 import { PerformerAvatar } from './PerformerPicker';
-import { PERFORMER_ROLES, getInitials } from '../../utils/castModel';
-import { generateId, resizeProjectLogoFile } from '../../utils/storage';
+import { PERFORMER_ROLES, mergeUniqueStrings, getInitials } from '../../utils/castModel';
+import { resizeProjectLogoFile } from '../../utils/storage';
 
 function getRoleLabel(role, t) {
   switch (role) {
@@ -30,6 +31,8 @@ function buildProfileSlice(p) {
     name: p?.name || '',
     role: p?.role || 'Principal',
     contractTag: p?.contractTag || '',
+    startDate: p?.startDate || '',
+    endDate: p?.endDate || '',
     visualNotes: p?.visualNotes || '',
     avatarImage: p?.avatarImage || '',
   };
@@ -39,22 +42,36 @@ export default function PerformersDirectoryTab({
   project,
   selectedPerformerId,
   setSelectedPerformerId,
+  focusNewNameToken = 0,
+  onAddPerformer,
   isReadOnly = false,
   onUpdateProject,
   t,
 }) {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
-  const [newPerformerName, setNewPerformerName] = useState('');
   const [photoError, setPhotoError] = useState('');
-  const [railDupError, setRailDupError] = useState('');
-  const [profileDupError, setProfileDupError] = useState('');
+  const [profileNameError, setProfileNameError] = useState('');
+  const [dateError, setDateError] = useState('');
   const fileInputRef = useRef(null);
+  const nameInputRef = useRef(null);
+  const lastFocusTokenRef = useRef(focusNewNameToken);
 
   const performers = project?.performers || [];
   const characters = project?.characters || [];
   const casts = project?.casts || [];
   const activeCast = project?.activeCast || '';
+
+  const performerRoleList = useMemo(
+    () =>
+      mergeUniqueStrings(
+        Array.isArray(project?.performerRoles) && project.performerRoles.length > 0
+          ? project.performerRoles
+          : PERFORMER_ROLES,
+        performers.map((p) => p.role)
+      ),
+    [project?.performerRoles, performers]
+  );
 
   const filteredPerformers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -85,6 +102,8 @@ export default function PerformersDirectoryTab({
       selectedPerformer?.name,
       selectedPerformer?.role,
       selectedPerformer?.contractTag,
+      selectedPerformer?.startDate,
+      selectedPerformer?.endDate,
       selectedPerformer?.visualNotes,
       selectedPerformer?.avatarImage,
     ]
@@ -97,9 +116,20 @@ export default function PerformersDirectoryTab({
 
   useEffect(() => {
     setProfileDraft(committedProfile);
-    setProfileDupError('');
+    setProfileNameError('');
+    setDateError('');
     setPhotoError('');
   }, [selectedPerformer?.id, committedProfileKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (focusNewNameToken > lastFocusTokenRef.current) {
+      lastFocusTokenRef.current = focusNewNameToken;
+      setTimeout(() => {
+        nameInputRef.current?.focus();
+        nameInputRef.current?.select();
+      }, 20);
+    }
+  }, [focusNewNameToken]);
 
   const profileDirty = useMemo(
     () => Boolean(selectedPerformer) && JSON.stringify(profileDraft) !== committedProfileKey,
@@ -119,30 +149,25 @@ export default function PerformersDirectoryTab({
     return results;
   }, [selectedPerformer, characters, casts]);
 
-  // --- Immediate Rail Actions (Add / Delete) ---
-  const handleAddPerformer = () => {
-    const clean = newPerformerName.trim();
-    if (!clean || isReadOnly) return;
-    if (performers.some((p) => p.name.toLowerCase() === clean.toLowerCase())) {
-      setRailDupError(t('cast.duplicateNameError'));
-      return;
-    }
-    setRailDupError('');
-    const next = {
-      id: generateId(),
-      name: clean,
-      role: roleFilter !== 'ALL' ? roleFilter : 'Principal',
-      avatarImage: '',
-      contractTag: '',
-      visualNotes: '',
-    };
-    onUpdateProject((proj) => ({
-      ...proj,
-      performers: [...(proj.performers || []), next],
-    }));
-    setSelectedPerformerId(next.id);
-    setNewPerformerName('');
-  };
+  // Inherited contract dates from the performer's primary cast (prefers activeCast, then available cast with dates)
+  const inheritedCast = useMemo(() => {
+    if (!selectedPerformer) return null;
+    const assignedCasts = [];
+    const seen = new Set();
+    assignedEntries.forEach(({ cast }) => {
+      if (cast && !seen.has(cast.name)) {
+        seen.add(cast.name);
+        assignedCasts.push(cast);
+      }
+    });
+    if (assignedCasts.length === 0) return null;
+    return (
+      assignedCasts.find((c) => c.name === activeCast && (c.startDate || c.endDate)) ||
+      assignedCasts.find((c) => c.status !== 'archived' && (c.startDate || c.endDate)) ||
+      assignedCasts.find((c) => c.startDate || c.endDate) ||
+      null
+    );
+  }, [selectedPerformer, assignedEntries, activeCast]);
 
   const handleDeletePerformer = () => {
     if (!selectedPerformer || isReadOnly) return;
@@ -168,7 +193,20 @@ export default function PerformersDirectoryTab({
     setSelectedPerformerId(remaining[0]?.id || null);
   };
 
-  // --- Card 1 Apply / Discard ---
+  const handleCreatePerformerRole = (rawRole) => {
+    const clean = String(rawRole || '').trim();
+    if (!clean || isReadOnly) return;
+    onUpdateProject((proj) => ({
+      ...proj,
+      performerRoles: mergeUniqueStrings(
+        proj.performerRoles?.length ? proj.performerRoles : PERFORMER_ROLES,
+        [clean]
+      ),
+    }));
+    setProfileDraft((prev) => ({ ...prev, role: clean }));
+  };
+
+  // --- Card 1 Apply / Discard (with explicit visual validation) ---
   const handleUploadPhoto = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -185,17 +223,36 @@ export default function PerformersDirectoryTab({
   const applyProfileCard = () => {
     if (!selectedPerformer || isReadOnly || !profileDirty) return;
     const oldName = selectedPerformer.name;
-    const trimmedName = profileDraft.name.trim() || oldName;
+    const trimmedName = profileDraft.name.trim();
+
+    if (!trimmedName) {
+      setProfileNameError(t('validation.nameRequired'));
+      nameInputRef.current?.focus();
+      return;
+    }
+
     const dup = performers.some(
       (p) =>
         p.id !== selectedPerformer.id &&
         p.name.trim().toLowerCase() === trimmedName.toLowerCase()
     );
     if (dup) {
-      setProfileDupError(t('cast.duplicateNameError'));
+      setProfileNameError(t('validation.duplicateName'));
+      nameInputRef.current?.focus();
       return;
     }
-    setProfileDupError('');
+
+    if (
+      profileDraft.startDate &&
+      profileDraft.endDate &&
+      profileDraft.endDate < profileDraft.startDate
+    ) {
+      setDateError(t('validation.invalidDateRange'));
+      return;
+    }
+
+    setProfileNameError('');
+    setDateError('');
 
     onUpdateProject((proj) => ({
       ...proj,
@@ -206,6 +263,8 @@ export default function PerformersDirectoryTab({
               name: trimmedName,
               role: profileDraft.role || 'Principal',
               contractTag: profileDraft.contractTag || '',
+              startDate: profileDraft.startDate || '',
+              endDate: profileDraft.endDate || '',
               visualNotes: profileDraft.visualNotes || '',
               avatarImage: profileDraft.avatarImage || '',
             }
@@ -230,18 +289,23 @@ export default function PerformersDirectoryTab({
 
   const discardProfileCard = () => {
     setProfileDraft(committedProfile);
-    setProfileDupError('');
+    setProfileNameError('');
+    setDateError('');
     setPhotoError('');
   };
 
   const roleOptions = useMemo(
     () =>
-      PERFORMER_ROLES.map((r) => ({
+      performerRoleList.map((r) => ({
         value: r,
         label: getRoleLabel(r, t),
       })),
-    [t]
+    [performerRoleList, t]
   );
+
+  const inheritedHint = inheritedCast
+    ? t('cast.inheritedFromCast', { cast: inheritedCast.name })
+    : '';
 
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden">
@@ -302,40 +366,18 @@ export default function PerformersDirectoryTab({
               </button>
             );
           })}
-        </div>
 
-        {!isReadOnly && (
-          <div className="p-2.5 border-t border-zinc-800/80 space-y-1.5 bg-zinc-950/80">
-            <div className="flex items-center gap-1.5">
-              <input
-                type="text"
-                value={newPerformerName}
-                onChange={(e) => {
-                  setRailDupError('');
-                  setNewPerformerName(e.target.value);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddPerformer();
-                  }
-                }}
-                placeholder={t('cast.newPerformerPlaceholder')}
-                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#0A84FF]"
-              />
-              <button
-                type="button"
-                disabled={!newPerformerName.trim()}
-                onClick={handleAddPerformer}
-                title={t('cast.addPerformer')}
-                className="p-1.5 rounded-md bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 disabled:opacity-40 transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
-            </div>
-            {railDupError && <p className="text-[10px] text-rose-400">{railDupError}</p>}
-          </div>
-        )}
+          {!isReadOnly && onAddPerformer && (
+            <button
+              type="button"
+              onClick={() => onAddPerformer(roleFilter !== 'ALL' ? roleFilter : 'Principal')}
+              className="w-full mt-1 flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-700 hover:border-[#0A84FF] bg-zinc-950/40 hover:bg-[#0A84FF]/10 py-2 text-xs font-semibold text-zinc-400 hover:text-zinc-100 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#0A84FF]" />
+              <span>{t('cast.addPerformer')}</span>
+            </button>
+          )}
+        </div>
       </aside>
 
       {/* Right Detail Pane */}
@@ -423,29 +465,39 @@ export default function PerformersDirectoryTab({
 
                 {/* Fields */}
                 <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 w-full text-xs">
-                  <div className="md:col-span-5 space-y-1">
+                  <div className="md:col-span-6 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('cast.performerNameLabel')}
                     </label>
                     <input
+                      ref={nameInputRef}
                       type="text"
                       disabled={isReadOnly}
                       value={profileDraft.name}
                       onChange={(e) => {
-                        setProfileDupError('');
+                        setProfileNameError('');
                         setProfileDraft((prev) => ({ ...prev, name: e.target.value }));
                       }}
-                      className="w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
+                      className={`w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border text-xs text-zinc-100 focus:outline-none disabled:opacity-50 ${
+                        profileNameError
+                          ? 'border-rose-500 focus:border-rose-400'
+                          : 'border-zinc-800 focus:border-[#0A84FF]'
+                      }`}
                     />
-                    {profileDupError && (
-                      <p className="text-[10.5px] text-rose-400">{profileDupError}</p>
+                    {profileNameError && (
+                      <p className="text-[11px] text-rose-400">{profileNameError}</p>
                     )}
                   </div>
-                  <div className="md:col-span-3 space-y-1">
+
+                  <div className="md:col-span-6 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('cast.performerRoleLabel')}
                     </label>
                     <SelectPopover
+                      searchable
+                      searchPlaceholder={t('cast.searchOrCreateRole')}
+                      createOptionLabel={t('cast.createRoleLabel')}
+                      onCreateOption={!isReadOnly ? handleCreatePerformerRole : null}
                       size="sm"
                       disabled={isReadOnly}
                       value={profileDraft.role || 'Principal'}
@@ -455,6 +507,8 @@ export default function PerformersDirectoryTab({
                       options={roleOptions}
                     />
                   </div>
+
+                  {/* Contract Tag + Inherited Start / End Dates */}
                   <div className="md:col-span-4 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('cast.performerContractLabel')}
@@ -470,6 +524,45 @@ export default function PerformersDirectoryTab({
                       className="w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
                     />
                   </div>
+
+                  <div className="md:col-span-4 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('cast.contractStartLabel')}
+                    </label>
+                    <DatePickerField
+                      disabled={isReadOnly}
+                      clearable
+                      value={profileDraft.startDate}
+                      inheritedValue={inheritedCast?.startDate || ''}
+                      inheritedHint={inheritedHint}
+                      onChange={(val) => {
+                        setDateError('');
+                        setProfileDraft((prev) => ({ ...prev, startDate: val }));
+                      }}
+                      placeholder="—"
+                    />
+                  </div>
+
+                  <div className="md:col-span-4 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('cast.contractEndLabel')}
+                    </label>
+                    <DatePickerField
+                      disabled={isReadOnly}
+                      clearable
+                      error={Boolean(dateError)}
+                      value={profileDraft.endDate}
+                      inheritedValue={inheritedCast?.endDate || ''}
+                      inheritedHint={inheritedCast?.endDate ? inheritedHint : ''}
+                      onChange={(val) => {
+                        setDateError('');
+                        setProfileDraft((prev) => ({ ...prev, endDate: val }));
+                      }}
+                      placeholder={t('cast.endDatePlaceholder')}
+                    />
+                    {dateError && <p className="text-[11px] text-rose-400">{dateError}</p>}
+                  </div>
+
                   <div className="md:col-span-12 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('cast.performerNotesLabel')}

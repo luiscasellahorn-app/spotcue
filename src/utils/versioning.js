@@ -24,6 +24,9 @@ function buildContentObject(project) {
     castGroups: project.castGroups || [],
     casts: project.casts || [],
     performers: project.performers || [],
+    castCategories: project.castCategories || [],
+    characterCategories: project.characterCategories || [],
+    performerRoles: project.performerRoles || [],
     targetDisplayMode: project.targetDisplayMode || 'character',
     defaultTimeMode: project.defaultTimeMode || 'tc',
     intensityFormat: project.intensityFormat || 'off_full',
@@ -40,6 +43,21 @@ function buildContentObject(project) {
     sections: project.sections || [],
     cues: project.cues || []
   };
+}
+
+function markActiveCastSealed(project, versionLabel) {
+  if (!project || !Array.isArray(project.casts) || !project.activeCast) return project;
+  let changed = false;
+  const nextCasts = project.casts.map((c) => {
+    if (c.name === project.activeCast) {
+      if (!c.locked || c.sealedInVersion !== versionLabel) {
+        changed = true;
+        return { ...c, locked: true, sealedInVersion: versionLabel };
+      }
+    }
+    return c;
+  });
+  return changed ? { ...project, casts: nextCasts } : project;
 }
 
 /**
@@ -144,16 +162,18 @@ export function applyAutoSeal(project, { tag = '', notes = '' } = {}) {
     const idx = versions.findIndex((v) => v.id === project.currentVersionId);
     if (idx !== -1) {
       const target = versions[idx];
+      const withSealedCast = markActiveCastSealed(project, target.label);
       const sealedVersion = {
         ...target,
         isSealed: true,
         exportedAt: target.exportedAt || now,
-        tag: tag ? tag : target.tag
+        tag: tag ? tag : target.tag,
+        snapshot: extractContent(withSealedCast)
       };
       versions[idx] = sealedVersion;
       return {
         sealedProject: {
-          ...project,
+          ...withSealedCast,
           versions,
           updatedAt: now
         },
@@ -164,6 +184,7 @@ export function applyAutoSeal(project, { tag = '', notes = '' } = {}) {
 
   // Dirty or draft with no versions: create new minor revision and seal immediately
   const nextNums = getNextVersionNumbers(versions, 'minor');
+  const withSealedCast = markActiveCastSealed(project, nextNums.label);
   const sealedVersion = {
     id: generateId(),
     major: nextNums.major,
@@ -174,12 +195,12 @@ export function applyAutoSeal(project, { tag = '', notes = '' } = {}) {
     notes: notes || 'Auto-sealed on export',
     isSealed: true,
     exportedAt: now,
-    snapshot: extractContent(project)
+    snapshot: extractContent(withSealedCast)
   };
 
   return {
     sealedProject: {
-      ...project,
+      ...withSealedCast,
       versions: [sealedVersion, ...versions],
       currentVersion: sealedVersion.label,
       currentVersionId: sealedVersion.id,

@@ -7,6 +7,7 @@ import { deepClone } from '../../utils/versioning.js';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
 import InlineConfirmDelete from '../ui/InlineConfirmDelete.jsx';
 import SettingsApplyBar from '../ui/SettingsApplyBar.jsx';
+import DatePickerField from '../ui/DatePickerField.jsx';
 
 function getInitials(name) {
   const parts = String(name || '')
@@ -29,7 +30,9 @@ export default function OperatorsCrewTab({
   const { t } = useLang();
   const [selectedId, setSelectedId] = useState(() => focusOperatorId || operators[0]?.id || null);
   const fileRef = useRef(null);
+  const nameInputRef = useRef(null);
   const [avatarError, setAvatarError] = useState('');
+  const [opNameError, setOpNameError] = useState('');
 
   useEffect(() => {
     if (focusOperatorId) {
@@ -43,6 +46,7 @@ export default function OperatorsCrewTab({
   useEffect(() => {
     setDraftOp(selected ? deepClone(selected) : null);
     setAvatarError('');
+    setOpNameError('');
   }, [selected]);
 
   const isDirty = useMemo(
@@ -52,6 +56,18 @@ export default function OperatorsCrewTab({
 
   const patchDraftOp = (patch) => {
     setDraftOp((prev) => (prev ? { ...prev, ...patch } : prev));
+  };
+
+  const handleApplyOperator = () => {
+    if (!draftOp || !selected) return;
+    const trimmedName = String(draftOp.name || '').trim();
+    if (!trimmedName) {
+      setOpNameError(t('validation.nameRequired'));
+      nameInputRef.current?.focus();
+      return;
+    }
+    setOpNameError('');
+    onUpdateOperator(selected.id, { ...draftOp, name: trimmedName });
   };
 
   const handleAvatarUpload = async (e) => {
@@ -267,11 +283,22 @@ export default function OperatorsCrewTab({
                           {t('followspots.fullName')}
                         </label>
                         <input
+                          ref={nameInputRef}
                           type="text"
                           value={draftOp.name}
-                          onChange={(e) => patchDraftOp({ name: e.target.value })}
-                          className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
+                          onChange={(e) => {
+                            setOpNameError('');
+                            patchDraftOp({ name: e.target.value });
+                          }}
+                          className={`w-full h-[31px] bg-zinc-950 border rounded-md px-2.5 text-zinc-100 focus:outline-none ${
+                            opNameError
+                              ? 'border-rose-500 focus:border-rose-400'
+                              : 'border-zinc-800 focus:border-[#0A84FF]'
+                          }`}
                         />
+                        {opNameError && (
+                          <p className="text-[11px] text-rose-400">{opNameError}</p>
+                        )}
                       </div>
 
                       <div className="sm:col-span-3 space-y-1">
@@ -499,11 +526,12 @@ export default function OperatorsCrewTab({
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       🎂 {t('followspots.birthday')}
                     </label>
-                    <input
-                      type="date"
+                    <DatePickerField
+                      tone="amber"
+                      clearable
                       value={draftOp.birthday || ''}
-                      onChange={(e) => patchDraftOp({ birthday: e.target.value })}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 font-mono text-xs text-zinc-100 focus:outline-none focus:border-amber-400"
+                      onChange={(val) => patchDraftOp({ birthday: val })}
+                      placeholder="—"
                     />
                   </div>
 
@@ -515,7 +543,7 @@ export default function OperatorsCrewTab({
                       type="text"
                       value={draftOp.teamSport || ''}
                       onChange={(e) => patchDraftOp({ teamSport: e.target.value })}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-amber-400"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 focus:outline-none focus:border-amber-400"
                     />
                   </div>
 
@@ -527,7 +555,7 @@ export default function OperatorsCrewTab({
                       type="text"
                       value={draftOp.drink || ''}
                       onChange={(e) => patchDraftOp({ drink: e.target.value })}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-amber-400"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 focus:outline-none focus:border-amber-400"
                     />
                   </div>
                 </div>
@@ -552,8 +580,12 @@ export default function OperatorsCrewTab({
         {draftOp && selected && (
           <SettingsApplyBar
             isDirty={isDirty}
-            onApply={() => onUpdateOperator(selected.id, draftOp)}
-            onDiscard={() => setDraftOp(deepClone(selected))}
+            error={opNameError}
+            onApply={handleApplyOperator}
+            onDiscard={() => {
+              setOpNameError('');
+              setDraftOp(deepClone(selected));
+            }}
           />
         )}
       </div>

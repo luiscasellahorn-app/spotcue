@@ -23,6 +23,7 @@ import {
 import { useLang } from '../../i18n/LangContext.jsx';
 import { computeIsDirty } from '../../utils/versioning.js';
 import { estimateSizeKB } from '../../utils/storage.js';
+import { formatDisplayDate } from '../../utils/dates.js';
 import { ProjectAvatar } from '../inputs/CommandIcons.jsx';
 import ModuleHeader from '../ui/ModuleHeader.jsx';
 import SelectPopover from '../ui/SelectPopover.jsx';
@@ -45,7 +46,7 @@ export default function ProjectsLibraryView({
   onDuplicateProject,
   onExportProjectSpotcue
 }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const [selectedFolder, setSelectedFolder] = useState('ALL'); // 'ALL' | 'FAV' | folderPath
   const [selectedTag, setSelectedTag] = useState('ALL');
   const [search, setSearch] = useState('');
@@ -894,7 +895,7 @@ export default function ProjectsLibraryView({
                         </span>
                         <span className="ml-auto text-[10px] text-zinc-500">
                           {t('projects.updated')}{' '}
-                          {new Date(proj.updatedAt).toLocaleDateString()}
+                          {formatDisplayDate(proj.updatedAt, lang)}
                         </span>
                       </div>
                     </div>

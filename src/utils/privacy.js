@@ -150,7 +150,19 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       spotDensity: project.spotDensity === 'stacked' ? 'stacked' : 'compact',
       activeCast: project.activeCast,
       castGroups: [...(project.castGroups || [])],
-      casts: Array.isArray(project.casts) ? project.casts : [],
+      casts: Array.isArray(project.casts)
+        ? project.casts.map((c) => ({
+            ...c,
+            startDate: String(c?.startDate || ''),
+            endDate: String(c?.endDate || ''),
+            sealedInVersion: String(c?.sealedInVersion || '')
+          }))
+        : [],
+      castCategories: Array.isArray(project.castCategories) ? [...project.castCategories] : [],
+      characterCategories: Array.isArray(project.characterCategories)
+        ? [...project.characterCategories]
+        : [],
+      performerRoles: Array.isArray(project.performerRoles) ? [...project.performerRoles] : [],
       performers: Array.isArray(project.performers)
         ? project.performers.map((p) => ({
             id: String(p?.id || ''),
@@ -158,6 +170,8 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
             role: String(p?.role || 'Principal'),
             avatarImage: String(p?.avatarImage || ''),
             contractTag: String(p?.contractTag || ''),
+            startDate: String(p?.startDate || ''),
+            endDate: String(p?.endDate || ''),
             visualNotes: String(p?.visualNotes || '')
           }))
         : [],

@@ -354,10 +354,29 @@ export default function SpotsBoomerangTab({
     return spots.every((sp) => sig(sp) === first);
   }, [spots, committedBeamLibrary, resolveBeamSize]);
 
+  const [techNameError, setTechNameError] = useState('');
+
+  useEffect(() => {
+    setTechNameError('');
+  }, [baseSpot?.id, project?.id]);
+
   // --- Per-Block Apply / ApplyAll / Discard Handlers (preserving other blocks' unapplied drafts) ---
   const applyTechBlock = () => {
     if (!draftSpot || !baseSpot || isReadOnly) return;
-    const slice = techSlice(draftSpot);
+    const trimmedName = String(draftSpot.name || '').trim();
+    if (!trimmedName) {
+      setTechNameError(t('validation.nameRequired'));
+      return;
+    }
+    const dup = spots.some(
+      (s) => s.id !== baseSpot.id && String(s.name || '').trim().toLowerCase() === trimmedName.toLowerCase()
+    );
+    if (dup) {
+      setTechNameError(t('validation.duplicateName'));
+      return;
+    }
+    setTechNameError('');
+    const slice = { ...techSlice(draftSpot), name: trimmedName };
     onUpdateProject((proj) => ({
       ...proj,
       spots: (proj.spots || []).map((s) => (s.id === baseSpot.id ? { ...s, ...slice } : s))
@@ -366,6 +385,7 @@ export default function SpotsBoomerangTab({
 
   const discardTechBlock = () => {
     if (!baseNorm) return;
+    setTechNameError('');
     patchDraftSpot(techSlice(baseNorm));
   };
 
@@ -1031,9 +1051,19 @@ export default function SpotsBoomerangTab({
                       type="text"
                       disabled={isReadOnly}
                       value={draftSpot.name}
-                      onChange={(e) => patchDraftSpot({ name: e.target.value })}
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
+                      onChange={(e) => {
+                        setTechNameError('');
+                        patchDraftSpot({ name: e.target.value });
+                      }}
+                      className={`w-full h-[31px] bg-zinc-950 border rounded-md px-2.5 text-zinc-100 focus:outline-none ${
+                        techNameError
+                          ? 'border-rose-500 focus:border-rose-400'
+                          : 'border-zinc-800 focus:border-[#0A84FF]'
+                      }`}
                     />
+                    {techNameError && (
+                      <p className="text-[10.5px] text-rose-400 leading-tight">{techNameError}</p>
+                    )}
                   </div>
 
                   <div className="sm:col-span-3 space-y-1">

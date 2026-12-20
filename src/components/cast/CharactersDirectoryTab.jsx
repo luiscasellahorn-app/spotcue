@@ -6,7 +6,7 @@ import InlineConfirmDelete from '../ui/InlineConfirmDelete';
 import BlockApplyFooter from '../ui/BlockApplyFooter';
 import CardStatusBadges from '../ui/CardStatusBadges';
 import PerformerPicker from './PerformerPicker';
-import { CHARACTER_CATEGORIES, getInitials } from '../../utils/castModel';
+import { CHARACTER_CATEGORIES, mergeUniqueStrings, getInitials } from '../../utils/castModel';
 import { generateId, resizeProjectLogoFile } from '../../utils/storage';
 
 function getCharCategoryLabel(cat, t) {
@@ -45,25 +45,38 @@ export default function CharactersDirectoryTab({
   project,
   selectedCharId,
   setSelectedCharId,
+  focusNewNameToken = 0,
+  onAddCharacter,
   isReadOnly = false,
   onUpdateProject,
   t,
 }) {
   const [search, setSearch] = useState('');
   const [catFilter, setCatFilter] = useState('ALL');
-  const [newCharName, setNewCharName] = useState('');
   const [showArchivedCasts, setShowArchivedCasts] = useState(false);
   const [photoError, setPhotoError] = useState('');
-  const [railDupError, setRailDupError] = useState('');
-  const [sheetDupError, setSheetDupError] = useState('');
+  const [sheetNameError, setSheetNameError] = useState('');
   const [deleteStep, setDeleteStep] = useState(false);
   const fileInputRef = useRef(null);
+  const nameInputRef = useRef(null);
+  const lastFocusTokenRef = useRef(focusNewNameToken);
 
   const characters = project?.characters || [];
   const casts = project?.casts || [];
   const performers = project?.performers || [];
   const cues = project?.cues || [];
   const activeCast = project?.activeCast || '';
+
+  const charCategoryList = useMemo(
+    () =>
+      mergeUniqueStrings(
+        Array.isArray(project?.characterCategories) && project.characterCategories.length > 0
+          ? project.characterCategories
+          : CHARACTER_CATEGORIES,
+        characters.map((ch) => ch.category)
+      ),
+    [project?.characterCategories, characters]
+  );
 
   const filteredChars = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -101,10 +114,20 @@ export default function CharactersDirectoryTab({
 
   useEffect(() => {
     setSheetDraft(committedSheet);
-    setSheetDupError('');
+    setSheetNameError('');
     setPhotoError('');
     setDeleteStep(false);
   }, [selectedChar?.id, committedSheetKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (focusNewNameToken > lastFocusTokenRef.current) {
+      lastFocusTokenRef.current = focusNewNameToken;
+      setTimeout(() => {
+        nameInputRef.current?.focus();
+        nameInputRef.current?.select();
+      }, 20);
+    }
+  }, [focusNewNameToken]);
 
   const sheetDirty = useMemo(
     () => Boolean(selectedChar) && JSON.stringify(sheetDraft) !== committedSheetKey,
@@ -141,31 +164,6 @@ export default function CharactersDirectoryTab({
     return count;
   }, [cues, selectedChar]);
 
-  // --- Immediate Rail Actions (Add / Delete) ---
-  const handleAddCharacter = () => {
-    const clean = newCharName.trim();
-    if (!clean || isReadOnly) return;
-    if (characters.some((c) => c.name.toLowerCase() === clean.toLowerCase())) {
-      setRailDupError(t('cast.duplicateNameError'));
-      return;
-    }
-    setRailDupError('');
-    const nextChar = {
-      id: generateId(),
-      name: clean,
-      category: catFilter !== 'ALL' ? catFilter : 'Principal',
-      visualId: '',
-      photoImage: '',
-      casts: {},
-    };
-    onUpdateProject((proj) => ({
-      ...proj,
-      characters: [...(proj.characters || []), nextChar],
-    }));
-    setSelectedCharId(nextChar.id);
-    setNewCharName('');
-  };
-
   const handleDeleteChar = (mode) => {
     if (!selectedChar || isReadOnly) return;
     const charId = selectedChar.id;
@@ -198,7 +196,20 @@ export default function CharactersDirectoryTab({
     setSelectedCharId(remaining[0]?.id || null);
   };
 
-  // --- Card 1 Apply / Discard ---
+  const handleCreateCharCategory = (rawCat) => {
+    const clean = String(rawCat || '').trim();
+    if (!clean || isReadOnly) return;
+    onUpdateProject((proj) => ({
+      ...proj,
+      characterCategories: mergeUniqueStrings(
+        proj.characterCategories?.length ? proj.characterCategories : CHARACTER_CATEGORIES,
+        [clean]
+      ),
+    }));
+    setSheetDraft((prev) => ({ ...prev, category: clean }));
+  };
+
+  // --- Card 1 Apply / Discard (with explicit visual validation) ---
   const handleUploadPhoto = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -215,15 +226,23 @@ export default function CharactersDirectoryTab({
   const applySheetCard = () => {
     if (!selectedChar || isReadOnly || !sheetDirty) return;
     const oldName = selectedChar.name;
-    const trimmedName = sheetDraft.name.trim() || oldName;
+    const trimmedName = sheetDraft.name.trim();
+
+    if (!trimmedName) {
+      setSheetNameError(t('validation.nameRequired'));
+      nameInputRef.current?.focus();
+      return;
+    }
+
     const dup = characters.some(
       (c) => c.id !== selectedChar.id && c.name.trim().toLowerCase() === trimmedName.toLowerCase()
     );
     if (dup) {
-      setSheetDupError(t('cast.duplicateNameError'));
+      setSheetNameError(t('validation.duplicateName'));
+      nameInputRef.current?.focus();
       return;
     }
-    setSheetDupError('');
+    setSheetNameError('');
 
     onUpdateProject((proj) => {
       let nextCues = proj.cues || [];
@@ -263,7 +282,7 @@ export default function CharactersDirectoryTab({
 
   const discardSheetCard = () => {
     setSheetDraft(committedSheet);
-    setSheetDupError('');
+    setSheetNameError('');
     setPhotoError('');
   };
 
@@ -283,6 +302,8 @@ export default function CharactersDirectoryTab({
             role: 'Principal',
             avatarImage: '',
             contractTag: '',
+            startDate: '',
+            endDate: '',
             visualNotes: '',
           },
         ],
@@ -318,11 +339,11 @@ export default function CharactersDirectoryTab({
 
   const categoryOptions = useMemo(
     () =>
-      CHARACTER_CATEGORIES.map((c) => ({
+      charCategoryList.map((c) => ({
         value: c,
         label: getCharCategoryLabel(c, t),
       })),
-    [t]
+    [charCategoryList, t]
   );
 
   return (
@@ -399,40 +420,18 @@ export default function CharactersDirectoryTab({
               </button>
             );
           })}
-        </div>
 
-        {!isReadOnly && (
-          <div className="p-2.5 border-t border-zinc-800/80 space-y-1.5 bg-zinc-950/80">
-            <div className="flex items-center gap-1.5">
-              <input
-                type="text"
-                value={newCharName}
-                onChange={(e) => {
-                  setRailDupError('');
-                  setNewCharName(e.target.value);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddCharacter();
-                  }
-                }}
-                placeholder={t('cast.newCharPlaceholder')}
-                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#0A84FF]"
-              />
-              <button
-                type="button"
-                disabled={!newCharName.trim()}
-                onClick={handleAddCharacter}
-                title={t('cast.addChar')}
-                className="p-1.5 rounded-md bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-200 disabled:opacity-40 transition-colors"
-              >
-                <Plus className="w-4 h-4" />
-              </button>
-            </div>
-            {railDupError && <p className="text-[10px] text-rose-400">{railDupError}</p>}
-          </div>
-        )}
+          {!isReadOnly && onAddCharacter && (
+            <button
+              type="button"
+              onClick={() => onAddCharacter(catFilter !== 'ALL' ? catFilter : 'Principal')}
+              className="w-full mt-1 flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-zinc-700 hover:border-[#0A84FF] bg-zinc-950/40 hover:bg-[#0A84FF]/10 py-2 text-xs font-semibold text-zinc-400 hover:text-zinc-100 transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#0A84FF]" />
+              <span>{t('cast.addChar')}</span>
+            </button>
+          )}
+        </div>
       </aside>
 
       {/* Right Detail Pane */}
@@ -558,17 +557,22 @@ export default function CharactersDirectoryTab({
                       {t('cast.charNameLabel')}
                     </label>
                     <input
+                      ref={nameInputRef}
                       type="text"
                       disabled={isReadOnly}
                       value={sheetDraft.name}
                       onChange={(e) => {
-                        setSheetDupError('');
+                        setSheetNameError('');
                         setSheetDraft((prev) => ({ ...prev, name: e.target.value }));
                       }}
-                      className="w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
+                      className={`w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border text-xs text-zinc-100 focus:outline-none disabled:opacity-50 ${
+                        sheetNameError
+                          ? 'border-rose-500 focus:border-rose-400'
+                          : 'border-zinc-800 focus:border-[#0A84FF]'
+                      }`}
                     />
-                    {sheetDupError && (
-                      <p className="text-[10.5px] text-rose-400">{sheetDupError}</p>
+                    {sheetNameError && (
+                      <p className="text-[11px] text-rose-400">{sheetNameError}</p>
                     )}
                   </div>
                   <div className="md:col-span-5 space-y-1">
@@ -576,6 +580,10 @@ export default function CharactersDirectoryTab({
                       {t('cast.charCategoryLabel')}
                     </label>
                     <SelectPopover
+                      searchable
+                      searchPlaceholder={t('cast.searchOrCreateCat')}
+                      createOptionLabel={t('cast.createCategoryLabel')}
+                      onCreateOption={!isReadOnly ? handleCreateCharCategory : null}
                       size="sm"
                       disabled={isReadOnly}
                       value={sheetDraft.category || 'Principal'}

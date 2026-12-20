@@ -2,6 +2,28 @@ export const CAST_CATEGORIES = ['Principal', 'Alternate', 'Swing', 'Upcoming'];
 export const PERFORMER_ROLES = ['Principal', 'Vocalist', 'Dancer', 'Swing', 'Musician'];
 export const CHARACTER_CATEGORIES = ['Principal', 'Ensemble', 'Musician', 'Scenic / Prop'];
 
+export const DEFAULT_CAST_CATEGORIES = CAST_CATEGORIES;
+export const DEFAULT_PERFORMER_ROLES = PERFORMER_ROLES;
+export const DEFAULT_CHARACTER_CATEGORIES = CHARACTER_CATEGORIES;
+
+export function mergeUniqueStrings(baseList = [], ...extraLists) {
+  const seen = new Set();
+  const result = [];
+  const pushItem = (raw) => {
+    const clean = String(raw || '').trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(clean);
+  };
+  (Array.isArray(baseList) ? baseList : []).forEach(pushItem);
+  extraLists.forEach((list) => {
+    (Array.isArray(list) ? list : []).forEach(pushItem);
+  });
+  return result;
+}
+
 export function getInitials(name, fallback = '??') {
   const parts = String(name || '')
     .trim()
@@ -44,12 +66,11 @@ export function normalizeProjectCastModel(
       casts.push({
         id: String(c.id || generateIdFn()),
         name,
-        category: CAST_CATEGORIES.includes(c.category)
-          ? c.category
-          : idx === 0
-            ? 'Principal'
-            : 'Alternate',
+        category: String(c.category || (idx === 0 ? 'Principal' : 'Alternate')).trim() || 'Principal',
         period: String(c.period || ''),
+        startDate: String(c.startDate || ''),
+        endDate: String(c.endDate || ''),
+        sealedInVersion: String(c.sealedInVersion || ''),
         notes: String(c.notes || ''),
         status: c.status === 'archived' ? 'archived' : 'available',
         locked: Boolean(c.locked),
@@ -67,6 +88,9 @@ export function normalizeProjectCastModel(
       name: clean,
       category: idx === 0 && casts.length === 0 ? 'Principal' : 'Alternate',
       period: '',
+      startDate: '',
+      endDate: '',
+      sealedInVersion: '',
       notes: '',
       status: 'available',
       locked: false,
@@ -80,6 +104,9 @@ export function normalizeProjectCastModel(
       name: 'Cast A',
       category: 'Principal',
       period: '',
+      startDate: '',
+      endDate: '',
+      sealedInVersion: '',
       notes: '',
       status: 'available',
       locked: false,
@@ -87,13 +114,14 @@ export function normalizeProjectCastModel(
     });
   }
 
-  const castGroups = casts.map((c) => c.name);
+  const castGroups = casts.filter((c) => c.status !== 'archived').map((c) => c.name);
+  const effectiveCastGroups = castGroups.length > 0 ? castGroups : casts.map((c) => c.name);
 
   const characters = Array.isArray(project.characters)
     ? project.characters.map((ch) => ({
         id: String(ch?.id || generateIdFn()),
         name: String(ch?.name || '').trim(),
-        category: CHARACTER_CATEGORIES.includes(ch?.category) ? ch.category : 'Principal',
+        category: String(ch?.category || 'Principal').trim() || 'Principal',
         visualId: String(ch?.visualId || ''),
         photoImage: ch?.photoImage ? sanitizeImgFn(ch.photoImage) : '',
         casts:
@@ -116,9 +144,11 @@ export function normalizeProjectCastModel(
       performers.push({
         id: String(p.id || generateIdFn()),
         name: cleanName,
-        role: PERFORMER_ROLES.includes(p.role) ? p.role : 'Principal',
+        role: String(p.role || 'Principal').trim() || 'Principal',
         avatarImage: p.avatarImage ? sanitizeImgFn(p.avatarImage) : '',
         contractTag: String(p.contractTag || ''),
+        startDate: String(p.startDate || ''),
+        endDate: String(p.endDate || ''),
         visualNotes: String(p.visualNotes || '')
       });
     });
@@ -136,21 +166,46 @@ export function normalizeProjectCastModel(
         role: 'Principal',
         avatarImage: '',
         contractTag: '',
+        startDate: '',
+        endDate: '',
         visualNotes: ''
       });
     });
   });
 
-  const activeCastValid = castGroups.some((g) => g === project.activeCast);
-  const firstAvailable = casts.find((c) => c.status !== 'archived')?.name || castGroups[0];
+  const castCategories = mergeUniqueStrings(
+    Array.isArray(project.castCategories) && project.castCategories.length > 0
+      ? project.castCategories
+      : CAST_CATEGORIES,
+    casts.map((c) => c.category)
+  );
+  const characterCategories = mergeUniqueStrings(
+    Array.isArray(project.characterCategories) && project.characterCategories.length > 0
+      ? project.characterCategories
+      : CHARACTER_CATEGORIES,
+    characters.map((ch) => ch.category)
+  );
+  const performerRoles = mergeUniqueStrings(
+    Array.isArray(project.performerRoles) && project.performerRoles.length > 0
+      ? project.performerRoles
+      : PERFORMER_ROLES,
+    performers.map((p) => p.role)
+  );
+
+  const allCastNames = casts.map((c) => c.name);
+  const activeCastValid = allCastNames.some((g) => g === project.activeCast);
+  const firstAvailable = casts.find((c) => c.status !== 'archived')?.name || allCastNames[0];
   const activeCast = activeCastValid ? project.activeCast : firstAvailable;
 
   return {
     casts,
-    castGroups,
+    castGroups: effectiveCastGroups,
     characters,
     performers,
-    activeCast
+    activeCast,
+    castCategories,
+    characterCategories,
+    performerRoles
   };
 }
 
