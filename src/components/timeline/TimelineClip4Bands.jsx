@@ -163,7 +163,10 @@ export default function TimelineClip4Bands({
       intChanged: !prev || norm(seg.intensity) !== norm(prev.intensity),
       posChanged: !prev || norm(seg.pos) !== norm(prev.pos),
       sizeChanged: !prev || norm(seg.size) !== norm(prev.size),
-      colorChanged: !prev || norm(seg.color) !== norm(prev.color)
+      colorChanged:
+        !prev ||
+        norm(seg.color) !== norm(prev.color) ||
+        norm(seg.modifiers) !== norm(prev.modifiers)
     };
   });
 
@@ -297,7 +300,10 @@ export default function TimelineClip4Bands({
 
             const beamRes = seg.size ? resolveBeamSize(seg.size, project.beamSizes || []) : null;
             const beamShort = beamRes?.code || '';
-            const frameLbl = seg.color ? formatFrameLabel(spot, seg.color) : '';
+            const frameLbl =
+              seg.color || seg.modifiers
+                ? formatFrameLabel(spot, seg.color, seg.modifiers || '')
+                : '';
 
             return (
               <div

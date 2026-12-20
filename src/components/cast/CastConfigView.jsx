@@ -1,17 +1,34 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Copy, X, Plus, Search, Trash2, AlertTriangle } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { generateId } from '../../utils/storage.js';
 import { formatTargetDisplay } from '../../utils/tracking.js';
+import { deepClone } from '../../utils/versioning.js';
 import { sanitizeOperatorForPublic, formatPublicOperatorLabel } from '../../utils/privacy.js';
 import ModuleHeader from '../ui/ModuleHeader.jsx';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
 import SelectPopover from '../ui/SelectPopover.jsx';
+import SettingsApplyBar from '../ui/SettingsApplyBar.jsx';
 
 const CATEGORIES = ['Principal', 'Ensemble', 'Musician', 'Scenic / Prop'];
 
+function extractCastDraft(project) {
+  return {
+    activeCast: project?.activeCast || 'Cast A',
+    castGroups: deepClone(project?.castGroups || ['Cast A']),
+    targetDisplayMode: project?.targetDisplayMode || 'character',
+    characters: deepClone(project?.characters || []),
+    spotOperators: Object.fromEntries(
+      (project?.spots || []).map((s) => [s.id, s.operatorId || ''])
+    ),
+    pendingRenames: {},
+    pendingDeleteTargets: []
+  };
+}
+
 export default function CastConfigView({ project, operators = [], isReadOnly, onUpdateProject }) {
   const { t } = useLang();
+  const [draft, setDraft] = useState(() => extractCastDraft(project));
   const [newCastName, setNewCastName] = useState('');
   const [editingCastIdx, setEditingCastIdx] = useState(null);
   const [castRenameDraft, setCastRenameDraft] = useState('');
@@ -25,8 +42,21 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
   const [renameError, setRenameError] = useState('');
   const [confirmDeleteCharId, setConfirmDeleteCharId] = useState(null);
 
-  const castGroups = project.castGroups || ['Cast A'];
-  const characters = project.characters || [];
+  useEffect(() => {
+    setDraft(extractCastDraft(project));
+    setRenameError('');
+    setConfirmDeleteCast(null);
+    setConfirmDeleteCharId(null);
+  }, [project?.id, project?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const baseSnapshot = useMemo(() => extractCastDraft(project), [project]);
+  const isDirty = useMemo(
+    () => Boolean(project) && JSON.stringify(draft) !== JSON.stringify(baseSnapshot),
+    [project, draft, baseSnapshot]
+  );
+
+  const castGroups = draft.castGroups || ['Cast A'];
+  const characters = draft.characters || [];
 
   // Map cue usage and covering followspots per normalized character name
   const usageByNormName = useMemo(() => {
@@ -71,16 +101,16 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
     });
   }, [characters, categoryFilter, search]);
 
-  // Cast Group Operations
+  // Cast Group Operations (Buffered)
   const handleAddCastGroup = (e) => {
     e.preventDefault();
     if (isReadOnly) return;
     const clean = newCastName.trim();
     if (!clean || castGroups.some((g) => g.toLowerCase() === clean.toLowerCase())) return;
-    onUpdateProject((proj) => ({
-      ...proj,
-      castGroups: [...(proj.castGroups || []), clean],
-      characters: (proj.characters || []).map((ch) => ({
+    setDraft((prev) => ({
+      ...prev,
+      castGroups: [...(prev.castGroups || []), clean],
+      characters: (prev.characters || []).map((ch) => ({
         ...ch,
         casts: { ...(ch.casts || {}), [clean]: '' }
       }))
@@ -96,10 +126,10 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
       copyName = `${sourceName} Copy ${n}`;
       n += 1;
     }
-    onUpdateProject((proj) => ({
-      ...proj,
-      castGroups: [...(proj.castGroups || []), copyName],
-      characters: (proj.characters || []).map((ch) => ({
+    setDraft((prev) => ({
+      ...prev,
+      castGroups: [...(prev.castGroups || []), copyName],
+      characters: (prev.characters || []).map((ch) => ({
         ...ch,
         casts: { ...(ch.casts || {}), [copyName]: ch.casts?.[sourceName] || '' }
       }))
@@ -112,11 +142,11 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
     if (!nextName || nextName === oldName) return;
     if (castGroups.some((g) => g !== oldName && g.toLowerCase() === nextName.toLowerCase())) return;
 
-    onUpdateProject((proj) => ({
-      ...proj,
-      activeCast: proj.activeCast === oldName ? nextName : proj.activeCast,
-      castGroups: (proj.castGroups || []).map((g) => (g === oldName ? nextName : g)),
-      characters: (proj.characters || []).map((ch) => {
+    setDraft((prev) => ({
+      ...prev,
+      activeCast: prev.activeCast === oldName ? nextName : prev.activeCast,
+      castGroups: (prev.castGroups || []).map((g) => (g === oldName ? nextName : g)),
+      characters: (prev.characters || []).map((ch) => {
         const nextCasts = { ...(ch.casts || {}) };
         nextCasts[nextName] = nextCasts[oldName] || '';
         delete nextCasts[oldName];
@@ -127,14 +157,14 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
 
   const handleDeleteCastGroup = (castName) => {
     if (castGroups.length <= 1) return;
-    onUpdateProject((proj) => {
-      const nextGroups = (proj.castGroups || []).filter((g) => g !== castName);
-      const nextActive = proj.activeCast === castName ? nextGroups[0] : proj.activeCast;
+    setDraft((prev) => {
+      const nextGroups = (prev.castGroups || []).filter((g) => g !== castName);
+      const nextActive = prev.activeCast === castName ? nextGroups[0] : prev.activeCast;
       return {
-        ...proj,
+        ...prev,
         castGroups: nextGroups,
         activeCast: nextActive,
-        characters: (proj.characters || []).map((ch) => {
+        characters: (prev.characters || []).map((ch) => {
           const nextCasts = { ...(ch.casts || {}) };
           delete nextCasts[castName];
           return { ...ch, casts: nextCasts };
@@ -144,7 +174,7 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
     setConfirmDeleteCast(null);
   };
 
-  // Character Operations
+  // Character Operations (Buffered)
   const handleAddCharacter = (e) => {
     e.preventDefault();
     if (isReadOnly) return;
@@ -158,10 +188,10 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
     castGroups.forEach((g) => {
       casts[g] = '';
     });
-    onUpdateProject((proj) => ({
-      ...proj,
+    setDraft((prev) => ({
+      ...prev,
       characters: [
-        ...(proj.characters || []),
+        ...(prev.characters || []),
         {
           id: generateId(),
           name: clean,
@@ -175,9 +205,6 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
     setRenameError('');
   };
 
-  /**
-   * Cascade rename: updates character.name AND all matching SpotAction.target in project cues
-   */
   const commitCharacterRename = (charObj) => {
     setEditingCharNameId(null);
     const nextName = charNameDraft.trim();
@@ -193,56 +220,85 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
     setRenameError('');
 
     const oldNorm = charObj.name.trim().toLowerCase();
-    onUpdateProject((proj) => ({
-      ...proj,
-      characters: (proj.characters || []).map((c) =>
+    setDraft((prev) => ({
+      ...prev,
+      characters: (prev.characters || []).map((c) =>
         c.id === charObj.id ? { ...c, name: nextName } : c
       ),
-      cues: (proj.cues || []).map((cue) => {
-        let changed = false;
-        const nextSpots = {};
-        for (const [sid, act] of Object.entries(cue.spots || {})) {
-          if (act?.target && act.target.trim().toLowerCase() === oldNorm) {
-            changed = true;
-            nextSpots[sid] = { ...act, target: nextName };
-          } else {
-            nextSpots[sid] = act;
-          }
-        }
-        return changed ? { ...cue, spots: nextSpots } : cue;
-      })
+      pendingRenames: {
+        ...(prev.pendingRenames || {}),
+        [oldNorm]: nextName
+      }
     }));
   };
 
   const handleDeleteCharacter = (charObj, removeFromCues) => {
     const oldNorm = charObj.name.trim().toLowerCase();
-    onUpdateProject((proj) => ({
-      ...proj,
-      characters: (proj.characters || []).filter((c) => c.id !== charObj.id),
-      cues: removeFromCues
+    setDraft((prev) => ({
+      ...prev,
+      characters: (prev.characters || []).filter((c) => c.id !== charObj.id),
+      pendingDeleteTargets: removeFromCues
+        ? Array.from(new Set([...(prev.pendingDeleteTargets || []), oldNorm]))
+        : prev.pendingDeleteTargets
+    }));
+    setConfirmDeleteCharId(null);
+  };
+
+  const handleApplyChanges = () => {
+    if (isReadOnly || !isDirty) return;
+    const renames = draft.pendingRenames || {};
+    const deletes = new Set(draft.pendingDeleteTargets || []);
+    const hasCueMutations = Object.keys(renames).length > 0 || deletes.size > 0;
+
+    onUpdateProject((proj) => {
+      const nextCues = hasCueMutations
         ? (proj.cues || []).map((cue) => {
             let changed = false;
             const nextSpots = {};
             for (const [sid, act] of Object.entries(cue.spots || {})) {
-              if (act?.target && act.target.trim().toLowerCase() === oldNorm) {
+              const norm = act?.target ? act.target.trim().toLowerCase() : '';
+              if (norm && deletes.has(norm)) {
                 changed = true;
                 nextSpots[sid] = { ...act, target: '' };
+              } else if (norm && renames[norm]) {
+                changed = true;
+                nextSpots[sid] = { ...act, target: renames[norm] };
               } else {
                 nextSpots[sid] = act;
               }
             }
             return changed ? { ...cue, spots: nextSpots } : cue;
           })
-        : proj.cues
-    }));
+        : proj.cues;
+
+      return {
+        ...proj,
+        activeCast: draft.activeCast,
+        castGroups: deepClone(draft.castGroups),
+        targetDisplayMode: draft.targetDisplayMode,
+        characters: deepClone(draft.characters),
+        spots: (proj.spots || []).map((s) =>
+          Object.prototype.hasOwnProperty.call(draft.spotOperators, s.id)
+            ? { ...s, operatorId: draft.spotOperators[s.id] }
+            : s
+        ),
+        cues: nextCues
+      };
+    });
+  };
+
+  const handleDiscardChanges = () => {
+    setDraft(baseSnapshot);
+    setRenameError('');
+    setConfirmDeleteCast(null);
     setConfirmDeleteCharId(null);
   };
 
   const previewTarget = characters[0]?.name || 'LS1';
   const modeExamples = {
-    character: formatTargetDisplay(previewTarget, characters, project.activeCast, 'character', t('cast.unassignedActor')).display,
-    actor: formatTargetDisplay(previewTarget, characters, project.activeCast, 'actor', t('cast.unassignedActor')).display,
-    both: formatTargetDisplay(previewTarget, characters, project.activeCast, 'both', t('cast.unassignedActor')).display
+    character: formatTargetDisplay(previewTarget, characters, draft.activeCast, 'character', t('cast.unassignedActor')).display,
+    actor: formatTargetDisplay(previewTarget, characters, draft.activeCast, 'actor', t('cast.unassignedActor')).display,
+    both: formatTargetDisplay(previewTarget, characters, draft.activeCast, 'both', t('cast.unassignedActor')).display
   };
 
   const categoryOptions = CATEGORIES.map((cat) => ({
@@ -306,7 +362,7 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
 
             <div className="flex flex-wrap items-center gap-2">
               {castGroups.map((cg, idx) => {
-                const isActive = project.activeCast === cg;
+                const isActive = draft.activeCast === cg;
                 const isEditing = editingCastIdx === idx;
                 return (
                   <div
@@ -334,7 +390,7 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
                       <button
                         type="button"
                         onClick={() =>
-                          !isReadOnly && onUpdateProject((p) => ({ ...p, activeCast: cg }))
+                          !isReadOnly && setDraft((p) => ({ ...p, activeCast: cg }))
                         }
                         onDoubleClick={() => {
                           if (!isReadOnly) {
@@ -399,9 +455,9 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
               fullWidth
               size="sm"
               disabled={isReadOnly}
-              value={project.targetDisplayMode || 'character'}
+              value={draft.targetDisplayMode || 'character'}
               onChange={(val) =>
-                onUpdateProject((p) => ({ ...p, targetDisplayMode: val }))
+                setDraft((p) => ({ ...p, targetDisplayMode: val }))
               }
               options={[
                 { value: 'character', label: t('cast.modeCharacter') },
@@ -412,7 +468,7 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
             <div className="text-[11px] text-zinc-400 bg-zinc-950 border border-zinc-800/80 rounded px-2.5 py-1.5 truncate">
               <span className="text-zinc-500 mr-1.5">{t('cast.preview')}:</span>
               <span className="font-semibold text-zinc-100">
-                {modeExamples[project.targetDisplayMode || 'character']}
+                {modeExamples[draft.targetDisplayMode || 'character']}
               </span>
             </div>
           </div>
@@ -436,13 +492,14 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
                     size="sm"
                     className="flex-1 min-w-0"
                     disabled={isReadOnly}
-                    value={spot.operatorId || ''}
+                    value={draft.spotOperators?.[spot.id] || ''}
                     onChange={(val) =>
-                      onUpdateProject((proj) => ({
-                        ...proj,
-                        spots: (proj.spots || []).map((s) =>
-                          s.id === spot.id ? { ...s, operatorId: val } : s
-                        )
+                      setDraft((prev) => ({
+                        ...prev,
+                        spotOperators: {
+                          ...(prev.spotOperators || {}),
+                          [spot.id]: val
+                        }
                       }))
                     }
                     options={operatorOptions}
@@ -537,7 +594,7 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
                   <th key={cg} className="px-3 py-2.5">
                     <span className="inline-flex items-center gap-1.5">
                       <span>{cg}</span>
-                      {project.activeCast === cg && (
+                      {draft.activeCast === cg && (
                         <span className="w-2 h-2 rounded-full bg-[#0A84FF]" />
                       )}
                     </span>
@@ -553,7 +610,7 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
                 const usage = usageByNormName.get(ch.name.trim().toLowerCase());
                 const cueCount = usage?.cueCount || 0;
                 const spotBadges = usage ? Array.from(usage.spots.values()) : [];
-                const activeActorEmpty = !String(ch.casts?.[project.activeCast] || '').trim();
+                const activeActorEmpty = !String(ch.casts?.[draft.activeCast] || '').trim();
 
                 return (
                   <tr key={ch.id} className="hover:bg-zinc-950/40">
@@ -592,7 +649,7 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
                             <div className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-[10px] font-medium text-amber-300">
                               <AlertTriangle className="w-2.5 h-2.5" />
                               <span>
-                                {t('cast.unassignedActiveTag', { cast: project.activeCast })}
+                                {t('cast.unassignedActiveTag', { cast: draft.activeCast })}
                               </span>
                             </div>
                           )}
@@ -608,9 +665,9 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
                         disabled={isReadOnly}
                         value={ch.category}
                         onChange={(val) =>
-                          onUpdateProject((proj) => ({
-                            ...proj,
-                            characters: proj.characters.map((c) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            characters: prev.characters.map((c) =>
                               c.id === ch.id ? { ...c, category: val } : c
                             )
                           }))
@@ -622,7 +679,7 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
                     {/* Dynamic Cast Columns */}
                     {castGroups.map((cg) => {
                       const val = ch.casts?.[cg] || '';
-                      const isActiveCol = project.activeCast === cg;
+                      const isActiveCol = draft.activeCast === cg;
                       const showAmber = isActiveCol && !val.trim();
                       return (
                         <td key={cg} className="px-3 py-2 align-top min-w-[150px]">
@@ -631,9 +688,9 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
                             disabled={isReadOnly}
                             value={val}
                             onChange={(e) =>
-                              onUpdateProject((proj) => ({
-                                ...proj,
-                                characters: proj.characters.map((c) =>
+                              setDraft((prev) => ({
+                                ...prev,
+                                characters: prev.characters.map((c) =>
                                   c.id === ch.id
                                     ? {
                                         ...c,
@@ -661,9 +718,9 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
                         disabled={isReadOnly}
                         value={ch.visualId || ''}
                         onChange={(e) =>
-                          onUpdateProject((proj) => ({
-                            ...proj,
-                            characters: proj.characters.map((c) =>
+                          setDraft((prev) => ({
+                            ...prev,
+                            characters: prev.characters.map((c) =>
                               c.id === ch.id ? { ...c, visualId: e.target.value } : c
                             )
                           }))
@@ -743,6 +800,13 @@ export default function CastConfigView({ project, operators = [], isReadOnly, on
         </div>
         </div>
       </div>
+
+      <SettingsApplyBar
+        isDirty={isDirty}
+        isReadOnly={isReadOnly}
+        onApply={handleApplyChanges}
+        onDiscard={handleDiscardChanges}
+      />
     </div>
   );
 }

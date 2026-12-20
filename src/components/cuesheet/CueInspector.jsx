@@ -2,7 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { X, ChevronLeft, ChevronRight, Eye, Flag, Layers } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { isBirthdayUpcoming } from '../../utils/privacy.js';
-import { applyCommandAutoRules, promoteTrackedEdit } from '../../utils/tracking.js';
+import {
+  applyCommandAutoRules,
+  promoteTrackedEdit,
+  getCueControllableModifiers
+} from '../../utils/tracking.js';
 import { hexToRgba } from './CueRow.jsx';
 import CommandCombobox from '../inputs/CommandCombobox.jsx';
 import CharacterCombobox from '../inputs/CharacterCombobox.jsx';
@@ -12,7 +16,8 @@ import {
   PosCombobox,
   IntensityCombobox,
   SizeCombobox,
-  ColorFrameCombobox
+  ColorFrameCombobox,
+  ModifiersCombobox
 } from '../inputs/SpotFieldPopovers.jsx';
 
 function summarizeMixed(values = []) {
@@ -338,7 +343,11 @@ export default function CueInspector({
               const timeSum = readField('time', false);
               const sizeSum = readField('size', true);
               const colorSum = readField('color', true);
+              const modSum = readField('modifiers', true);
               const noteSum = readField('spotNotes', false);
+              const hasSeparateMods =
+                spot.modifiersPlacement === 'separate' &&
+                getCueControllableModifiers(spot).length > 0;
 
               return (
                 <div
@@ -437,7 +446,7 @@ export default function CueInspector({
                     </div>
                   </div>
 
-                  {/* Line 3: 50/50 [ Size | Color ] */}
+                  {/* Line 3: 50/50 [ Size | Color (+ Modifiers) ] */}
                   <div className="grid grid-cols-2 gap-1">
                     <SizeCombobox
                       value={sizeSum.value}
@@ -450,15 +459,38 @@ export default function CueInspector({
                         onBatchUpdateSpotField(selectedCueIds, spot.id, 'size', val)
                       }
                     />
-                    <ColorFrameCombobox
-                      value={colorSum.value}
-                      isMixed={colorSum.isMixed}
-                      spot={spot}
-                      disabled={isReadOnly}
-                      onChange={(val) =>
-                        onBatchUpdateSpotField(selectedCueIds, spot.id, 'color', val)
-                      }
-                    />
+                    <div className="flex items-center gap-0.5 min-w-0">
+                      <div className="flex-1 min-w-0">
+                        <ColorFrameCombobox
+                          value={colorSum.value}
+                          isMixed={colorSum.isMixed}
+                          modifiersValue={modSum.value}
+                          isModifiersMixed={modSum.isMixed}
+                          spot={spot}
+                          numericShortcuts={project.frameNumericShortcuts !== false}
+                          disabled={isReadOnly}
+                          onChange={(val) =>
+                            onBatchUpdateSpotField(selectedCueIds, spot.id, 'color', val)
+                          }
+                          onChangeModifiers={(val) =>
+                            onBatchUpdateSpotField(selectedCueIds, spot.id, 'modifiers', val)
+                          }
+                        />
+                      </div>
+                      {hasSeparateMods && (
+                        <div className="w-[54px] shrink-0">
+                          <ModifiersCombobox
+                            value={modSum.value}
+                            isMixed={modSum.isMixed}
+                            spot={spot}
+                            disabled={isReadOnly}
+                            onChange={(val) =>
+                              onBatchUpdateSpotField(selectedCueIds, spot.id, 'modifiers', val)
+                            }
+                          />
+                        </div>
+                      )}
+                    </div>
                   </div>
 
                   <BatchTextField
@@ -763,7 +795,7 @@ export default function CueInspector({
                     </div>
                   </div>
 
-                  {/* Line 3: 50/50 [ Size | Color ] */}
+                  {/* Line 3: 50/50 [ Size | Color (+ Modifiers) ] */}
                   <div className="grid grid-cols-2 gap-1">
                     <SizeCombobox
                       value={action.size || ''}
@@ -774,13 +806,43 @@ export default function CueInspector({
                       disabled={isReadOnly}
                       onChange={(val) => patchField('size', val)}
                     />
-                    <ColorFrameCombobox
-                      value={action.color || ''}
-                      inheritedValue={inherit ? eff.color : ''}
-                      spot={spot}
-                      disabled={isReadOnly}
-                      onChange={(val) => patchField('color', val)}
-                    />
+                    {(() => {
+                      const hasSeparateMods =
+                        spot.modifiersPlacement === 'separate' &&
+                        getCueControllableModifiers(spot).length > 0;
+                      const inheritMods =
+                        inherit && String(action.modifiers || '').toUpperCase() !== 'NONE'
+                          ? eff.modifiers || ''
+                          : '';
+                      return (
+                        <div className="flex items-center gap-0.5 min-w-0">
+                          <div className="flex-1 min-w-0">
+                            <ColorFrameCombobox
+                              value={action.color || ''}
+                              inheritedValue={inherit ? eff.color : ''}
+                              modifiersValue={action.modifiers || ''}
+                              inheritedModifiers={inheritMods}
+                              spot={spot}
+                              numericShortcuts={project.frameNumericShortcuts !== false}
+                              disabled={isReadOnly}
+                              onChange={(val) => patchField('color', val)}
+                              onChangeModifiers={(val) => patchField('modifiers', val)}
+                            />
+                          </div>
+                          {hasSeparateMods && (
+                            <div className="w-[54px] shrink-0">
+                              <ModifiersCombobox
+                                value={action.modifiers || ''}
+                                inheritedValue={inheritMods}
+                                spot={spot}
+                                disabled={isReadOnly}
+                                onChange={(val) => patchField('modifiers', val)}
+                              />
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                   </div>
 
                   <input

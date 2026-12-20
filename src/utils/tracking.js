@@ -97,6 +97,77 @@ export const COMMANDS_META = {
   }
 };
 
+export const DEFAULT_SPOT_MODIFIERS = Object.freeze([
+  { id: 'cto', code: 'CTO', name: 'CTO', hex: '#FFD29D', enabled: false, mode: 'cue' },
+  { id: 'frost', code: 'FROST', name: 'Frost', hex: '#CBD5E1', enabled: false, mode: 'cue' }
+]);
+
+export function normalizeSpotModifiers(raw) {
+  const list = Array.isArray(raw) ? raw : [];
+  const byId = new Map();
+  list.forEach((m) => {
+    if (!m || typeof m !== 'object') return;
+    const code = String(m.code || '').trim().toUpperCase().slice(0, 6);
+    if (!code) return;
+    const id = String(m.id || code.toLowerCase());
+    byId.set(id, {
+      id,
+      code,
+      name: String(m.name || code).trim() || code,
+      hex: String(m.hex || '#E2E8F0').trim() || '#E2E8F0',
+      enabled: Boolean(m.enabled),
+      mode: m.mode === 'fixed_on' ? 'fixed_on' : 'cue'
+    });
+  });
+
+  const result = [];
+  DEFAULT_SPOT_MODIFIERS.forEach((def) => {
+    if (byId.has(def.id)) {
+      result.push(byId.get(def.id));
+      byId.delete(def.id);
+    } else {
+      result.push({ ...def });
+    }
+  });
+  byId.forEach((val) => result.push(val));
+  return result;
+}
+
+export function getCueControllableModifiers(spot) {
+  return normalizeSpotModifiers(spot?.modifiers).filter((m) => m.enabled && m.mode === 'cue');
+}
+
+export function getFixedOnModifiers(spot) {
+  return normalizeSpotModifiers(spot?.modifiers).filter((m) => m.enabled && m.mode === 'fixed_on');
+}
+
+export function parseModifiersString(str) {
+  const raw = String(str || '').trim();
+  if (!raw || raw.toUpperCase() === 'NONE') return [];
+  const seen = new Set();
+  const out = [];
+  raw.split(',').forEach((part) => {
+    const clean = part.trim().toUpperCase();
+    if (clean && clean !== 'NONE' && !seen.has(clean)) {
+      seen.add(clean);
+      out.push(clean);
+    }
+  });
+  return out;
+}
+
+export function serializeModifiersList(codes = [], explicitOff = false) {
+  const clean = Array.from(
+    new Set(
+      (codes || [])
+        .map((c) => String(c || '').trim().toUpperCase())
+        .filter((c) => Boolean(c) && c !== 'NONE')
+    )
+  );
+  if (clean.length === 0) return explicitOff ? 'NONE' : '';
+  return clean.join(',');
+}
+
 export function createEmptySpotAction() {
   return {
     cmd: '',
@@ -105,6 +176,7 @@ export function createEmptySpotAction() {
     intensity: '',
     size: '',
     color: '',
+    modifiers: '',
     time: '',
     spotNotes: ''
   };
@@ -132,7 +204,14 @@ export function getSpotAutoDefaults(spot, intensityFormat = 'off_full') {
     }
   }
 
-  return { intensity, size, color };
+  const cueMods = getCueControllableModifiers(spot);
+  const cueModCodes = new Set(cueMods.map((m) => m.code));
+  const defModList = parseModifiersString(spot?.defaultModifiers || '').filter((c) =>
+    cueModCodes.has(c)
+  );
+  const modifiers = serializeModifiersList(defModList, false);
+
+  return { intensity, size, color, modifiers };
 }
 
 /**
@@ -170,6 +249,9 @@ export function applyCommandAutoRules(
       if (!next.color && !trackedCell?.wasActiveBefore && defaults.color) {
         next.color = defaults.color;
       }
+      if (!next.modifiers && !trackedCell?.wasActiveBefore && defaults.modifiers) {
+        next.modifiers = defaults.modifiers;
+      }
       if (!next.time || parseDurationSeconds(next.time) === 0) {
         next.time = '2s';
       }
@@ -185,6 +267,9 @@ export function applyCommandAutoRules(
       }
       if (!next.color && !trackedCell?.wasActiveBefore && defaults.color) {
         next.color = defaults.color;
+      }
+      if (!next.modifiers && !trackedCell?.wasActiveBefore && defaults.modifiers) {
+        next.modifiers = defaults.modifiers;
       }
       break;
     }
@@ -208,6 +293,9 @@ export function applyCommandAutoRules(
       }
       if (!next.color && !trackedCell?.wasActiveBefore && defaults.color) {
         next.color = defaults.color;
+      }
+      if (!next.modifiers && !trackedCell?.wasActiveBefore && defaults.modifiers) {
+        next.modifiers = defaults.modifiers;
       }
       break;
     }
@@ -240,7 +328,7 @@ export function applyCommandAutoRules(
 export function promoteTrackedEdit(prevAction = {}, patch = {}, trackedCell = null) {
   const base = { ...createEmptySpotAction(), ...prevAction, ...patch };
   if (!base.cmd && trackedCell?.isTracked) {
-    const technicalKeys = ['target', 'pos', 'intensity', 'size', 'color', 'time'];
+    const technicalKeys = ['target', 'pos', 'intensity', 'size', 'color', 'modifiers', 'time'];
     const editedTechnical = technicalKeys.some(
       (k) => Object.prototype.hasOwnProperty.call(patch, k) && String(patch[k] ?? '').trim() !== ''
     );
@@ -302,14 +390,19 @@ export function findFrameForCode(spot, colorCode) {
   return (spot.frames || []).find((f) => f.code.trim().toLowerCase() === normalized) || null;
 }
 
-export function formatFrameLabel(spot, colorCode) {
-  if (!colorCode) return '';
+export function formatFrameLabel(spot, colorCode, modifiersStr = '') {
+  const mods = parseModifiersString(modifiersStr);
+  const modSuffix = mods.length > 0 ? mods.map((m) => `+${m}`).join(' ') : '';
+  if (!colorCode) return modSuffix;
   const frame = findFrameForCode(spot, colorCode);
-  if (!frame) return colorCode;
-  if (frame.slot.trim().toLowerCase() === frame.code.trim().toLowerCase()) {
-    return frame.slot;
+  let base = colorCode;
+  if (frame) {
+    base =
+      frame.slot.trim().toLowerCase() === frame.code.trim().toLowerCase()
+        ? frame.slot
+        : `${frame.slot} · ${frame.code}`;
   }
-  return `${frame.slot} · ${frame.code}`;
+  return modSuffix ? `${base} ${modSuffix}` : base;
 }
 
 /**
@@ -330,7 +423,8 @@ export function computeProjectTracking(project) {
       intensity: '',
       intensityNum: 0,
       size: '',
-      color: ''
+      color: '',
+      modifiers: ''
     };
   }
 
@@ -347,13 +441,21 @@ export function computeProjectTracking(project) {
       const isTracked = !cmd && wasActiveBefore;
       const isExiting = Boolean(meta?.turnsOff);
 
+      const resolveMods = (rawActionMods, fallbackMods) => {
+        if (String(rawActionMods || '').trim().toUpperCase() === 'NONE') return '';
+        const list = parseModifiersString(rawActionMods);
+        if (list.length > 0) return list.join(',');
+        return fallbackMods || '';
+      };
+
       let effective = {
         target: prev.target,
         pos: prev.pos,
         intensity: prev.intensity,
         intensityNum: prev.intensityNum,
         size: prev.size,
-        color: prev.color
+        color: prev.color,
+        modifiers: prev.modifiers
       };
 
       let isActiveInCue = false;
@@ -375,7 +477,8 @@ export function computeProjectTracking(project) {
           intensity: effIntStr,
           intensityNum: effIntNum,
           size: action.size || prev.size || '',
-          color: action.color || prev.color || ''
+          color: action.color || prev.color || '',
+          modifiers: resolveMods(action.modifiers, prev.modifiers)
         };
 
         runningBySpot[spot.id] = {
@@ -390,7 +493,8 @@ export function computeProjectTracking(project) {
           intensity: action.intensity || formatIntensityValue(0, intensityFormat),
           intensityNum: 0,
           size: action.size || prev.size || '',
-          color: action.color || prev.color || ''
+          color: action.color || prev.color || '',
+          modifiers: resolveMods(action.modifiers, prev.modifiers)
         };
         runningBySpot[spot.id] = {
           active: false,
@@ -399,7 +503,8 @@ export function computeProjectTracking(project) {
           intensity: '',
           intensityNum: 0,
           size: '',
-          color: ''
+          color: '',
+          modifiers: ''
         };
         isActiveInCue = false;
       } else if (isStandby) {
@@ -410,7 +515,8 @@ export function computeProjectTracking(project) {
           intensity: wasActiveBefore ? prev.intensity : '',
           intensityNum: wasActiveBefore ? prev.intensityNum : 0,
           size: action.size || (wasActiveBefore ? prev.size : ''),
-          color: action.color || (wasActiveBefore ? prev.color : '')
+          color: action.color || (wasActiveBefore ? prev.color : ''),
+          modifiers: resolveMods(action.modifiers, wasActiveBefore ? prev.modifiers : '')
         };
         isActiveInCue = wasActiveBefore;
       } else if (isTracked) {

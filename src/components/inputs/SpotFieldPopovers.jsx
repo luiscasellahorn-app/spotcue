@@ -6,7 +6,12 @@ import {
   parseIntensityNumeric,
   getIntensityThermalClass
 } from '../../utils/intensity.js';
-import { findFrameForCode } from '../../utils/tracking.js';
+import {
+  findFrameForCode,
+  getCueControllableModifiers,
+  parseModifiersString,
+  serializeModifiersList
+} from '../../utils/tracking.js';
 import { useLang } from '../../i18n/LangContext.jsx';
 import FrameSwatch from '../followspots/FrameSwatch.jsx';
 
@@ -589,16 +594,21 @@ export function SizeCombobox({
 }
 
 /**
- * FRAME / COLOR selector fed strictly by spot.frames.
- * Supports inline smart typing: 0 -> Open, 1/F1 -> F1, 201/L201 -> L201, rejecting non-existent values.
+ * FRAME / COLOR selector fed strictly by spot.frames (+ optional integrated optical switches).
+ * Supports inline smart typing: 0 -> Open, 1/F1 -> F1, 201/L201 -> L201, or modifier code (e.g. CTO).
  */
 export function ColorFrameCombobox({
   value = '',
   isMixed = false,
   inheritedValue = '',
+  modifiersValue = '',
+  isModifiersMixed = false,
+  inheritedModifiers = '',
   spot,
+  numericShortcuts = true,
   disabled = false,
-  onChange
+  onChange,
+  onChangeModifiers
 }) {
   const { t } = useLang();
   const [open, setOpen] = useState(false);
@@ -608,9 +618,40 @@ export function ColorFrameCombobox({
   const inputRef = useRef(null);
 
   const frames = spot?.frames || [];
+  const cueModifiers = useMemo(() => getCueControllableModifiers(spot), [spot]);
+  const showModifiersInColor =
+    spot?.modifiersPlacement !== 'separate' &&
+    cueModifiers.length > 0 &&
+    typeof onChangeModifiers === 'function';
+
   const activeCode = value || inheritedValue || '';
   const isInherited = !value && Boolean(inheritedValue);
   const matchedFrame = findFrameForCode(spot, activeCode);
+
+  const isExplicitNone = String(modifiersValue || '').trim().toUpperCase() === 'NONE';
+  const isModInherited = !modifiersValue && Boolean(inheritedModifiers);
+  const cueModCodeSet = useMemo(() => new Set(cueModifiers.map((m) => m.code)), [cueModifiers]);
+  const activeModCodes = useMemo(() => {
+    if (isExplicitNone) return [];
+    const list = parseModifiersString(modifiersValue || (isModInherited ? inheritedModifiers : ''));
+    return cueModCodeSet.size > 0 ? list.filter((c) => cueModCodeSet.has(c)) : list;
+  }, [isExplicitNone, modifiersValue, isModInherited, inheritedModifiers, cueModCodeSet]);
+
+  const modByCode = useMemo(
+    () => new Map(cueModifiers.map((m) => [m.code, m])),
+    [cueModifiers]
+  );
+
+  const toggleModifierCode = (code) => {
+    if (!onChangeModifiers || disabled) return;
+    const upper = String(code || '').trim().toUpperCase();
+    const exists = activeModCodes.includes(upper);
+    const nextList = exists
+      ? activeModCodes.filter((c) => c !== upper)
+      : [...activeModCodes, upper];
+    const shouldBeExplicitNone = nextList.length === 0 && Boolean(inheritedModifiers);
+    onChangeModifiers(serializeModifiersList(nextList, shouldBeExplicitNone));
+  };
 
   const filteredFrames = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -623,9 +664,11 @@ export function ColorFrameCombobox({
       const codeDigits = codeL.replace(/^[a-z]+/i, '');
       let score = 0;
 
-      if ((q === '0' || 'open'.startsWith(q)) && (slotL === 'open' || frame.brand === 'Open')) {
+      if (numericShortcuts && q === '0' && (slotL === 'open' || frame.brand === 'Open')) {
         score = 100;
-      } else if (/^\d+$/.test(q) && slotL === `f${q}`) {
+      } else if ('open'.startsWith(q) && (slotL === 'open' || frame.brand === 'Open')) {
+        score = 100;
+      } else if (numericShortcuts && /^\d+$/.test(q) && slotL === `f${q}`) {
         score = 95;
       } else if (slotL === q) {
         score = 95;
@@ -649,7 +692,7 @@ export function ColorFrameCombobox({
     });
     scored.sort((a, b) => b.score - a.score || a.idx - b.idx);
     return scored.map((s) => s.frame);
-  }, [frames, query]);
+  }, [frames, query, numericShortcuts]);
 
   useOutsideClose(ref, open, () => {
     if (query.trim() && filteredFrames.length > 0) {
@@ -675,6 +718,12 @@ export function ColorFrameCombobox({
     matchedFrame &&
     matchedFrame.code.trim().toLowerCase() !== matchedFrame.slot.trim().toLowerCase();
 
+  const visibleModBadges = showModifiersInColor ? activeModCodes : [];
+  const firstModObj = visibleModBadges.length > 0 ? modByCode.get(visibleModBadges[0]) : null;
+  const anyInherited =
+    (isInherited && !value) ||
+    (!modifiersValue && Boolean(inheritedModifiers) && visibleModBadges.length > 0 && !activeCode);
+
   return (
     <div ref={ref} className="relative w-full text-left">
       {!open ? (
@@ -688,13 +737,13 @@ export function ColorFrameCombobox({
               : 'bg-zinc-950/85 border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
           }`}
         >
-          {isMixed ? (
+          {isMixed || (showModifiersInColor && isModifiersMixed && !activeCode) ? (
             <span className="text-amber-300/90 italic font-sans text-[10.5px] font-medium truncate">
               {t('cueSheet.mixedValues')}
             </span>
           ) : matchedFrame ? (
             <span
-              className={`flex items-center gap-1.5 min-w-0 truncate ${
+              className={`flex items-center gap-1 min-w-0 truncate ${
                 isInherited ? 'opacity-70 italic' : ''
               }`}
             >
@@ -715,15 +764,34 @@ export function ColorFrameCombobox({
                   </span>
                 )}
               </span>
+              {visibleModBadges.map((mc) => (
+                <span
+                  key={mc}
+                  className="px-1 rounded bg-amber-500/15 border border-amber-400/35 text-[9px] font-mono font-bold text-amber-200 leading-[14px] shrink-0"
+                >
+                  +{mc}
+                </span>
+              ))}
             </span>
-          ) : activeCode ? (
+          ) : activeCode || visibleModBadges.length > 0 ? (
             <span
-              className={`flex items-center min-w-0 truncate ${
-                isInherited ? 'text-zinc-400 italic' : 'text-zinc-300'
+              className={`flex items-center gap-1 min-w-0 truncate ${
+                anyInherited ? 'text-zinc-400 italic' : 'text-zinc-300'
               }`}
             >
-              {isInherited && <TrackPrefix />}
-              <span className="truncate">{activeCode}</span>
+              {anyInherited && <TrackPrefix />}
+              {!activeCode && firstModObj && (
+                <FrameSwatch hex={firstModObj.hex} sizeClass="w-2.5 h-2.5" />
+              )}
+              {activeCode && <span className="truncate">{activeCode}</span>}
+              {visibleModBadges.map((mc) => (
+                <span
+                  key={mc}
+                  className="px-1 rounded bg-amber-500/15 border border-amber-400/35 text-[9px] font-mono font-bold text-amber-200 leading-[14px] shrink-0"
+                >
+                  +{mc}
+                </span>
+              ))}
             </span>
           ) : (
             <span className="text-zinc-600 truncate">FRAME</span>
@@ -752,6 +820,12 @@ export function ColorFrameCombobox({
               }
             } else if (e.key === 'Enter') {
               e.preventDefault();
+              const qNorm = query.trim().toUpperCase();
+              if (showModifiersInColor && cueModCodeSet.has(qNorm)) {
+                toggleModifierCode(qNorm);
+                setQuery('');
+                return;
+              }
               if (filteredFrames[activeIdx]) {
                 onChange(filteredFrames[activeIdx].code);
               }
@@ -771,14 +845,22 @@ export function ColorFrameCombobox({
               setOpen(false);
             }
           }}
-          placeholder={isMixed ? t('cueSheet.mixedValues') : matchedFrame ? matchedFrame.slot : '0 / F1 / 201'}
+          placeholder={
+            isMixed
+              ? t('cueSheet.mixedValues')
+              : matchedFrame
+                ? matchedFrame.slot
+                : numericShortcuts
+                  ? '0 / F1 / 201'
+                  : 'F1 / 201'
+          }
           className="w-full h-[24px] px-1.5 rounded border border-[#0A84FF] bg-zinc-900 text-left font-mono text-[10.5px] text-zinc-100 placeholder-zinc-500 focus:outline-none"
         />
       )}
 
       {open && (
         <div className="absolute right-0 top-full mt-1 w-max min-w-[225px] max-w-[320px] z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
-          <div className="max-h-60 overflow-y-auto py-1">
+          <div className="max-h-56 overflow-y-auto py-1">
             {frames.length === 0 ? (
               <div className="px-3 py-2 text-xs text-zinc-500">{t('cueSheet.noFramesLoaded')}</div>
             ) : filteredFrames.length === 0 ? (
@@ -788,6 +870,10 @@ export function ColorFrameCombobox({
                 const isSelected = !isMixed && frame.code === value;
                 const showItemCode =
                   frame.code.trim().toLowerCase() !== frame.slot.trim().toLowerCase();
+                const numKey =
+                  frame.brand === 'Open' || frame.slot === 'Open'
+                    ? '0'
+                    : frame.slot.replace(/^F/i, '');
                 return (
                   <button
                     key={frame.id}
@@ -803,6 +889,11 @@ export function ColorFrameCombobox({
                       idx === activeIdx ? 'bg-zinc-800' : 'hover:bg-zinc-800/70'
                     } ${isSelected ? 'ring-1 ring-inset ring-[#0A84FF]/40' : ''}`}
                   >
+                    {numericShortcuts && (
+                      <span className="w-4 h-4 rounded bg-zinc-950 border border-zinc-700/80 font-mono text-[10px] font-bold text-zinc-400 flex items-center justify-center shrink-0">
+                        {numKey}
+                      </span>
+                    )}
                     <FrameSwatch
                       hex={frame.hex}
                       hex2={frame.hex2 || ''}
@@ -825,12 +916,175 @@ export function ColorFrameCombobox({
               })
             )}
           </div>
+
+          {showModifiersInColor && (
+            <div className="border-t border-zinc-800 bg-zinc-950/65 px-2.5 py-2 space-y-1.5">
+              <div className="text-[9.5px] font-bold uppercase tracking-wider text-zinc-500">
+                {t('followspots.opticalSwitchesTitle')}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {cueModifiers.map((m) => {
+                  const isOn = activeModCodes.includes(m.code);
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        toggleModifierCode(m.code);
+                      }}
+                      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[10.5px] font-mono font-bold transition-colors ${
+                        isOn
+                          ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
+                          : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:text-zinc-200 hover:border-zinc-500'
+                      }`}
+                    >
+                      <span
+                        className="w-2 h-2 rounded-full border border-white/25 shrink-0"
+                        style={{ backgroundColor: m.hex }}
+                      />
+                      <span>+{m.code}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {(value || isMixed || (showModifiersInColor && (activeModCodes.length > 0 || isExplicitNone))) && (
+            <ClearFooterButton
+              label={t('cueSheet.clearField')}
+              onClear={() => {
+                onChange('');
+                if (showModifiersInColor) onChangeModifiers('');
+                setQuery('');
+                setOpen(false);
+              }}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Dedicated Optical Switches selector when spot.modifiersPlacement === 'separate'.
+ */
+export function ModifiersCombobox({
+  value = '',
+  isMixed = false,
+  inheritedValue = '',
+  spot,
+  disabled = false,
+  onChange
+}) {
+  const { t } = useLang();
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useOutsideClose(ref, open, () => setOpen(false));
+
+  const cueModifiers = useMemo(() => getCueControllableModifiers(spot), [spot]);
+  const cueModCodeSet = useMemo(() => new Set(cueModifiers.map((m) => m.code)), [cueModifiers]);
+  const isExplicitNone = String(value || '').trim().toUpperCase() === 'NONE';
+  const isInherited = !value && Boolean(inheritedValue);
+
+  const activeCodes = useMemo(() => {
+    if (isExplicitNone) return [];
+    const list = parseModifiersString(value || (isInherited ? inheritedValue : ''));
+    return cueModCodeSet.size > 0 ? list.filter((c) => cueModCodeSet.has(c)) : list;
+  }, [isExplicitNone, value, isInherited, inheritedValue, cueModCodeSet]);
+
+  const toggleCode = (code) => {
+    if (disabled) return;
+    const upper = String(code || '').trim().toUpperCase();
+    const exists = activeCodes.includes(upper);
+    const nextList = exists
+      ? activeCodes.filter((c) => c !== upper)
+      : [...activeCodes, upper];
+    const shouldBeExplicitNone = nextList.length === 0 && Boolean(inheritedValue);
+    onChange(serializeModifiersList(nextList, shouldBeExplicitNone));
+  };
+
+  return (
+    <div ref={ref} className="relative w-full text-left">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={() => !disabled && setOpen((v) => !v)}
+        className={`w-full h-[24px] px-1.5 rounded border text-left font-mono text-[10.5px] truncate flex items-center justify-between gap-0.5 transition-colors ${
+          disabled
+            ? 'bg-zinc-950/55 border-transparent cursor-default'
+            : 'bg-zinc-950/85 border-transparent hover:bg-zinc-950 hover:border-zinc-700/70'
+        }`}
+      >
+        <span
+          className={`flex-1 flex items-center justify-start gap-1 min-w-0 truncate ${
+            isMixed
+              ? 'text-amber-300/90 italic font-sans font-medium'
+              : isInherited
+                ? 'text-amber-200/70 italic'
+                : activeCodes.length > 0
+                  ? 'text-amber-200 font-bold'
+                  : 'text-zinc-600'
+          }`}
+        >
+          {!isMixed && isInherited && activeCodes.length > 0 && <TrackPrefix />}
+          <span className="truncate">
+            {isMixed
+              ? t('cueSheet.mixedValues')
+              : activeCodes.length > 0
+                ? activeCodes.map((c) => `+${c}`).join(' ')
+                : 'OPT'}
+          </span>
+        </span>
+        {!disabled && <ChevronDown className="w-2.5 h-2.5 text-zinc-500 shrink-0" />}
+      </button>
+
+      {open && (
+        <div className="absolute right-0 top-full mt-1 w-max min-w-[175px] max-w-[260px] z-50 bg-zinc-900 border border-zinc-700 rounded-lg shadow-2xl overflow-hidden">
+          <div className="py-1 max-h-56 overflow-y-auto">
+            {cueModifiers.map((m) => {
+              const isOn = activeCodes.includes(m.code);
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    toggleCode(m.code);
+                  }}
+                  className={`w-full px-2.5 py-1.5 text-left flex items-center justify-between gap-2 text-xs hover:bg-zinc-800/70 ${
+                    isOn ? 'bg-amber-500/10' : ''
+                  }`}
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <span
+                      className="w-2.5 h-2.5 rounded-full border border-white/25 shrink-0"
+                      style={{ backgroundColor: m.hex }}
+                    />
+                    <span className="font-mono font-bold text-zinc-100">+{m.code}</span>
+                    <span className="text-[11px] text-zinc-400 truncate">{m.name}</span>
+                  </span>
+                  <span
+                    className={`w-3.5 h-3.5 rounded border flex items-center justify-center text-[9px] font-bold ${
+                      isOn
+                        ? 'bg-amber-500 border-amber-400 text-zinc-950'
+                        : 'border-zinc-600 text-transparent'
+                    }`}
+                  >
+                    ✓
+                  </span>
+                </button>
+              );
+            })}
+          </div>
           {(value || isMixed) && (
             <ClearFooterButton
               label={t('cueSheet.clearField')}
               onClear={() => {
                 onChange('');
-                setQuery('');
                 setOpen(false);
               }}
             />

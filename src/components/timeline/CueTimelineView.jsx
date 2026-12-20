@@ -302,6 +302,7 @@ export default function CueTimelineView({
                   intensityNum: eff.intensityNum,
                   size: eff.size,
                   color: eff.color,
+                  modifiers: eff.modifiers || '',
                   hex,
                   time: cell.action.time
                 }
@@ -317,6 +318,7 @@ export default function CueTimelineView({
               intensityNum: eff.intensityNum,
               size: eff.size,
               color: eff.color,
+              modifiers: eff.modifiers || '',
               hex,
               time: cell.action.time
             });

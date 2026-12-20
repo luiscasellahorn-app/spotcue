@@ -1,7 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { GripVertical, Eye, Flag, Trash2, Copy } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
-import { applyCommandAutoRules, promoteTrackedEdit } from '../../utils/tracking.js';
+import {
+  applyCommandAutoRules,
+  promoteTrackedEdit,
+  getCueControllableModifiers
+} from '../../utils/tracking.js';
 import CommandCombobox from '../inputs/CommandCombobox.jsx';
 import CharacterCombobox from '../inputs/CharacterCombobox.jsx';
 import StepperTimeInput from '../inputs/StepperTimeInput.jsx';
@@ -10,7 +14,8 @@ import {
   PosCombobox,
   IntensityCombobox,
   SizeCombobox,
-  ColorFrameCombobox
+  ColorFrameCombobox,
+  ModifiersCombobox
 } from '../inputs/SpotFieldPopovers.jsx';
 
 export function hexToRgba(hex, alpha = 0.045) {
@@ -195,18 +200,47 @@ export default function CueRow({
             />
           </div>
         );
-      case 'color':
+      case 'color': {
+        const hasSeparateMods =
+          spot.modifiersPlacement === 'separate' && getCueControllableModifiers(spot).length > 0;
+        const inheritMods =
+          inherit && String(action.modifiers || '').toUpperCase() !== 'NONE'
+            ? eff.modifiers || ''
+            : '';
         return (
-          <div key="color" className={isCompact ? 'flex-[1.35] min-w-[78px]' : 'flex-[1.2] min-w-[82px]'}>
-            <ColorFrameCombobox
-              value={action.color || ''}
-              inheritedValue={inherit ? eff.color : ''}
-              spot={spot}
-              disabled={isReadOnly}
-              onChange={(val) => handleFieldChange(spot.id, 'color', val)}
-            />
+          <div
+            key="color"
+            className={`${
+              isCompact ? 'flex-[1.35] min-w-[78px]' : 'flex-[1.2] min-w-[82px]'
+            } flex items-center gap-0.5`}
+          >
+            <div className="flex-1 min-w-0">
+              <ColorFrameCombobox
+                value={action.color || ''}
+                inheritedValue={inherit ? eff.color : ''}
+                modifiersValue={action.modifiers || ''}
+                inheritedModifiers={inheritMods}
+                spot={spot}
+                numericShortcuts={project.frameNumericShortcuts !== false}
+                disabled={isReadOnly}
+                onChange={(val) => handleFieldChange(spot.id, 'color', val)}
+                onChangeModifiers={(val) => handleFieldChange(spot.id, 'modifiers', val)}
+              />
+            </div>
+            {hasSeparateMods && (
+              <div className="w-[54px] shrink-0">
+                <ModifiersCombobox
+                  value={action.modifiers || ''}
+                  inheritedValue={inheritMods}
+                  spot={spot}
+                  disabled={isReadOnly}
+                  onChange={(val) => handleFieldChange(spot.id, 'modifiers', val)}
+                />
+              </div>
+            )}
           </div>
         );
+      }
       default:
         return null;
     }

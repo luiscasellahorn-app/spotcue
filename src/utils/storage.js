@@ -1,5 +1,6 @@
 // Decoupled Repository Layer (Stage 1: localStorage, ready for IndexedDB / Cloud Sync in Stage 2)
 // No React component may access localStorage directly.
+import { normalizeSpotModifiers } from './tracking.js';
 
 export const SPOTCUE_STORAGE_KEY = 'spotcue_workspace_v1';
 export const CURRENT_SCHEMA_VERSION = 1;
@@ -115,7 +116,12 @@ function migrateSingleProjectState(p, upgradeCols = false) {
           throwDistance: s.throwDistance !== undefined ? s.throwDistance : '',
           beamAngle: s.beamAngle !== undefined ? s.beamAngle : '',
           trimHeight: s.trimHeight !== undefined ? s.trimHeight : '',
+          powerCircuit: s.powerCircuit !== undefined ? s.powerCircuit : '',
+          dmxAddress: s.dmxAddress !== undefined ? s.dmxAddress : '',
           intercomChannel: s.intercomChannel !== undefined ? s.intercomChannel : '',
+          modifiers: normalizeSpotModifiers(s.modifiers),
+          modifiersPlacement: s.modifiersPlacement === 'separate' ? 'separate' : 'color',
+          defaultModifiers: s.defaultModifiers !== undefined ? String(s.defaultModifiers) : '',
           beamSizes:
             spotBeams.length > 0
               ? spotBeams
@@ -146,13 +152,14 @@ function migrateSingleProjectState(p, upgradeCols = false) {
     intercomInfo: typeof p.intercomInfo === 'string' ? p.intercomInfo : '',
     houseNotes: typeof p.houseNotes === 'string' ? p.houseNotes : '',
     beamNumericShortcuts: p.beamNumericShortcuts !== false,
+    frameNumericShortcuts: p.frameNumericShortcuts !== false,
     customGels: Array.isArray(p.customGels) ? p.customGels : []
   };
 }
 
 function migrateWorkspaceLayout(ws) {
   if (!ws || !Array.isArray(ws.projects)) return ws;
-  if (ws.layoutRev === 7) return ws;
+  if (ws.layoutRev === 8) return ws;
 
   const projects = ws.projects.map((p) => {
     const upgraded = migrateSingleProjectState(p, true);
@@ -174,7 +181,7 @@ function migrateWorkspaceLayout(ws) {
 
   return {
     ...ws,
-    layoutRev: 7,
+    layoutRev: 8,
     folders,
     appPreferences: {
       ...ws.appPreferences,
@@ -385,9 +392,14 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
       throwDistance: String(s.throwDistance || ''),
       beamAngle: String(s.beamAngle || ''),
       trimHeight: String(s.trimHeight || ''),
+      powerCircuit: String(s.powerCircuit || ''),
+      dmxAddress: String(s.dmxAddress || ''),
       intercomChannel: String(s.intercomChannel || ''),
       operatorId,
       boothNotes: String(s.boothNotes || ''),
+      modifiers: normalizeSpotModifiers(s.modifiers),
+      modifiersPlacement: s.modifiersPlacement === 'separate' ? 'separate' : 'color',
+      defaultModifiers: String(s.defaultModifiers || ''),
       defaultIntensity: s.defaultIntensity ?? '100',
       defaultSize: s.defaultSize ?? 'Half Body',
       defaultColor: s.defaultColor ?? 'Open',
@@ -431,6 +443,7 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
     defaultTimeMode: rawProject.defaultTimeMode === 'rel' ? 'rel' : 'tc',
     intensityFormat: rawProject.intensityFormat === 'percent' ? 'percent' : 'off_full',
     beamNumericShortcuts: rawProject.beamNumericShortcuts !== false,
+    frameNumericShortcuts: rawProject.frameNumericShortcuts !== false,
     customGels: Array.isArray(rawProject.customGels)
       ? rawProject.customGels.map((g) => ({
           ...g,

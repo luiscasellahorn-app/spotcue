@@ -142,8 +142,13 @@ export default function ShowModeView({
               );
 
               const colorCode = action.color || eff.color || '';
+              const modStr =
+                String(action.modifiers || '').toUpperCase() === 'NONE'
+                  ? ''
+                  : action.modifiers || eff.modifiers || '';
               const frameObj = findFrameForCode(spot, colorCode);
-              const frameStr = colorCode ? formatFrameLabel(spot, colorCode) : '';
+              const frameStr =
+                colorCode || modStr ? formatFrameLabel(spot, colorCode, modStr) : '';
               const sizeStr = action.size || eff.size || '';
               const posStr = action.pos || eff.pos || '';
               const intStr = action.intensity || eff.intensity || '';

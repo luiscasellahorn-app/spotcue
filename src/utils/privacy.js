@@ -89,8 +89,13 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       throwDistance: spot.throwDistance || '',
       beamAngle: spot.beamAngle || '',
       trimHeight: spot.trimHeight || '',
+      powerCircuit: spot.powerCircuit || '',
+      dmxAddress: spot.dmxAddress || '',
       intercomChannel: spot.intercomChannel || '',
       boothNotes: spot.boothNotes || '',
+      modifiers: Array.isArray(spot.modifiers) ? spot.modifiers : undefined,
+      modifiersPlacement: spot.modifiersPlacement === 'separate' ? 'separate' : 'color',
+      defaultModifiers: String(spot.defaultModifiers || ''),
       defaultIntensity: spot.defaultIntensity ?? '100',
       defaultSize: spot.defaultSize ?? 'Half Body',
       defaultColor: spot.defaultColor ?? 'Open',
@@ -137,6 +142,7 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       defaultTimeMode: project.defaultTimeMode,
       intensityFormat: project.intensityFormat,
       beamNumericShortcuts: project.beamNumericShortcuts !== false,
+      frameNumericShortcuts: project.frameNumericShortcuts !== false,
       customGels: Array.isArray(project.customGels)
         ? project.customGels.map((g) => ({
             id: String(g?.id || ''),

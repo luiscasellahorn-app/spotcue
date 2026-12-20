@@ -559,6 +559,31 @@ export default function PrintSheetPreview({
                     {spot.lensSetup ? (
                       <div className="text-[10px] font-mono text-zinc-600">{spot.lensSetup}</div>
                     ) : null}
+                    {(spot.powerCircuit || spot.dmxAddress) && (
+                      <div className="text-[9px] font-mono text-zinc-500 mt-0.5">
+                        {[
+                          spot.powerCircuit ? `Pwr: ${spot.powerCircuit}` : '',
+                          spot.dmxAddress ? `DMX: ${spot.dmxAddress}` : ''
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </div>
+                    )}
+                    {Array.isArray(spot.modifiers) && spot.modifiers.some((m) => m.enabled) && (
+                      <div className="flex flex-wrap gap-1 mt-0.5">
+                        {spot.modifiers
+                          .filter((m) => m.enabled)
+                          .map((m) => (
+                            <span
+                              key={m.id}
+                              className="px-1 rounded border border-zinc-300 bg-zinc-100 text-[8.5px] font-mono font-bold text-zinc-700"
+                            >
+                              {m.code}
+                              {m.mode === 'fixed_on' ? ' (ON)' : ''}
+                            </span>
+                          ))}
+                      </div>
+                    )}
                   </td>
                   <td className="border border-zinc-300 px-2 py-1.5 font-mono">
                     {spot.throwDistance || '—'}
@@ -1005,6 +1030,10 @@ export default function PrintSheetPreview({
                         const activeInt = act.intensity || (inherit ? eff.intensity : '');
                         const activeSizeRaw = act.size || (inherit ? eff.size : '');
                         const activeColorCode = act.color || (inherit ? eff.color : '');
+                        const activeModStr =
+                          String(act.modifiers || '').toUpperCase() === 'NONE'
+                            ? ''
+                            : act.modifiers || (inherit ? eff.modifiers : '');
                         const hex = resolveColorHex(spot, activeColorCode);
 
                         const detailTokens = [];
@@ -1038,12 +1067,12 @@ export default function PrintSheetPreview({
                                     </span>
                                   )}
                                 </div>
-                                {(detailTokens.length > 0 || (cols.color && activeColorCode)) && (
+                                {(detailTokens.length > 0 || (cols.color && (activeColorCode || activeModStr))) && (
                                   <div className="text-[9px] text-zinc-600 mt-0.5 flex items-center gap-1.5 flex-wrap">
                                     {detailTokens.length > 0 && (
                                       <span>{detailTokens.join(' · ')}</span>
                                     )}
-                                    {cols.color && activeColorCode && (
+                                    {cols.color && (activeColorCode || activeModStr) && (
                                       <span className="inline-flex items-center gap-0.5">
                                         {hex && (
                                           <span
@@ -1051,7 +1080,7 @@ export default function PrintSheetPreview({
                                             style={{ backgroundColor: hex }}
                                           />
                                         )}
-                                        {formatFrameLabel(spot, activeColorCode)}
+                                        {formatFrameLabel(spot, activeColorCode, activeModStr)}
                                       </span>
                                     )}
                                   </div>
@@ -1088,6 +1117,10 @@ export default function PrintSheetPreview({
                         const activeInt = act.intensity || (inherit ? eff.intensity : '');
                         const activeSizeRaw = act.size || (inherit ? eff.size : '');
                         const activeColorCode = act.color || (inherit ? eff.color : '');
+                        const activeModStr =
+                          String(act.modifiers || '').toUpperCase() === 'NONE'
+                            ? ''
+                            : act.modifiers || (inherit ? eff.modifiers : '');
                         const hex = activeSpot
                           ? resolveColorHex(activeSpot, activeColorCode)
                           : null;
@@ -1164,8 +1197,8 @@ export default function PrintSheetPreview({
                                         style={{ backgroundColor: hex }}
                                       />
                                     )}
-                                    {activeColorCode
-                                      ? formatFrameLabel(activeSpot, activeColorCode)
+                                    {activeColorCode || activeModStr
+                                      ? formatFrameLabel(activeSpot, activeColorCode || 'Open', activeModStr)
                                       : 'Open'}
                                   </span>
                                 ) : (

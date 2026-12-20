@@ -1,18 +1,25 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   GripVertical,
   Plus,
-  Copy,
-  Check,
   Star
 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { generateId } from '../../utils/storage.js';
 import { isBirthdayUpcoming } from '../../utils/privacy.js';
 import { formatIntensityValue } from '../../utils/intensity.js';
+import {
+  normalizeSpotModifiers,
+  getCueControllableModifiers,
+  parseModifiersString,
+  serializeModifiersList
+} from '../../utils/tracking.js';
+import { deepClone } from '../../utils/versioning.js';
 import SelectPopover from '../ui/SelectPopover.jsx';
 import ToggleSwitch from '../ui/ToggleSwitch.jsx';
+import SegmentedControl from '../ui/SegmentedControl.jsx';
 import InlineConfirmDelete from '../ui/InlineConfirmDelete.jsx';
+import BlockApplyFooter from '../ui/BlockApplyFooter.jsx';
 import GelCatalogGrid3Col from './GelCatalogGrid3Col.jsx';
 import FrameSwatch from './FrameSwatch.jsx';
 import SpotTagColorPicker from './SpotTagColorPicker.jsx';
@@ -20,7 +27,7 @@ import CustomFilterModal from './CustomFilterModal.jsx';
 
 function renumberBoomerangSlots(frames) {
   let fNum = 1;
-  return frames.map((frame, idx) => {
+  return (frames || []).map((frame, idx) => {
     if (idx === 0 && (frame.brand === 'Open' || frame.slot === 'Open')) {
       return { ...frame, slot: 'Open' };
     }
@@ -29,6 +36,70 @@ function renumberBoomerangSlots(frames) {
     return { ...frame, slot };
   });
 }
+
+function buildNormalizedSpotDraft(spot, fallbackBeams = []) {
+  if (!spot) return null;
+  const cloned = deepClone(spot);
+  cloned.powerCircuit = cloned.powerCircuit || '';
+  cloned.dmxAddress = cloned.dmxAddress || '';
+  cloned.intercomChannel = cloned.intercomChannel || '';
+  cloned.boothNotes = cloned.boothNotes || '';
+  cloned.modifiers = normalizeSpotModifiers(cloned.modifiers);
+  cloned.modifiersPlacement = cloned.modifiersPlacement === 'separate' ? 'separate' : 'color';
+  cloned.defaultModifiers = String(cloned.defaultModifiers || '');
+  cloned.beamSizes =
+    Array.isArray(cloned.beamSizes) && cloned.beamSizes.length > 0
+      ? cloned.beamSizes
+      : deepClone(fallbackBeams || []);
+  cloned.frames = Array.isArray(cloned.frames) ? cloned.frames : [];
+  return cloned;
+}
+
+const techSlice = (sp) => ({
+  name: sp?.name || '',
+  location: sp?.location || '',
+  fixtureModel: sp?.fixtureModel || '',
+  accent: sp?.accent || '#A855F7',
+  lensSetup: sp?.lensSetup || '',
+  throwDistance: sp?.throwDistance || '',
+  trimHeight: sp?.trimHeight || '',
+  beamAngle: sp?.beamAngle || '',
+  operatorId: sp?.operatorId || '',
+  powerCircuit: sp?.powerCircuit || '',
+  dmxAddress: sp?.dmxAddress || '',
+  intercomChannel: sp?.intercomChannel || '',
+  boothNotes: sp?.boothNotes || ''
+});
+
+const switchesSlice = (sp) => ({
+  modifiers: normalizeSpotModifiers(sp?.modifiers).map((m) => ({
+    id: m.id,
+    code: m.code,
+    name: m.name,
+    hex: m.hex,
+    enabled: Boolean(m.enabled),
+    mode: m.mode === 'fixed_on' ? 'fixed_on' : 'cue'
+  })),
+  modifiersPlacement: sp?.modifiersPlacement === 'separate' ? 'separate' : 'color'
+});
+
+const defaultsSlice = (sp) => ({
+  defaultIntensity: sp?.defaultIntensity ?? '100',
+  defaultSize: sp?.defaultSize ?? 'Half Body',
+  defaultColor: sp?.defaultColor ?? 'Open',
+  defaultModifiers: String(sp?.defaultModifiers || '')
+});
+
+const framesSlice = (sp) =>
+  (sp?.frames || []).map((f) => ({
+    slot: f.slot || '',
+    code: f.code || '',
+    brand: f.brand || '',
+    name: f.name || '',
+    hex: f.hex || '',
+    hex2: f.hex2 || '',
+    refImage: f.refImage || ''
+  }));
 
 export default function SpotsBoomerangTab({
   project,
@@ -50,34 +121,193 @@ export default function SpotsBoomerangTab({
     }
   }, [focusSpotId]);
 
+  const baseSpot = spots.find((s) => s.id === selectedSpotId) || spots[0] || null;
+  const opById = new Map(operators.map((o) => [o.id, o]));
+
+  const committedBeamLibrary = project.beamSizes || [];
+  const committedBeamShortcuts = project.beamNumericShortcuts !== false;
+  const committedFrameShortcuts = project.frameNumericShortcuts !== false;
+  const committedCustomGels = project.customGels || [];
+
+  // Buffered per-spot & project-library draft state
+  const [draftSpot, setDraftSpot] = useState(() =>
+    buildNormalizedSpotDraft(baseSpot, committedBeamLibrary)
+  );
+  const [draftBeamLibrary, setDraftBeamLibrary] = useState(() => deepClone(committedBeamLibrary));
+  const [draftBeamShortcuts, setDraftBeamShortcuts] = useState(committedBeamShortcuts);
+  const [draftFrameShortcuts, setDraftFrameShortcuts] = useState(committedFrameShortcuts);
+  const [draftCustomGels, setDraftCustomGels] = useState(() => deepClone(committedCustomGels));
+
+  const prevProjectIdRef = useRef(project?.id);
+  const prevSpotIdRef = useRef(baseSpot?.id);
+  const prevBaseNormRef = useRef(buildNormalizedSpotDraft(baseSpot, committedBeamLibrary));
+  const prevExtrasRef = useRef({
+    beamLib: deepClone(committedBeamLibrary),
+    beamShortcuts: committedBeamShortcuts,
+    frameShortcuts: committedFrameShortcuts,
+    customGels: deepClone(committedCustomGels)
+  });
+
+  useEffect(() => {
+    const nextBase = buildNormalizedSpotDraft(baseSpot, committedBeamLibrary);
+    const prevBase = prevBaseNormRef.current;
+    const switchedEntity =
+      project?.id !== prevProjectIdRef.current || baseSpot?.id !== prevSpotIdRef.current;
+
+    if (switchedEntity || !prevBase || !nextBase) {
+      setDraftSpot(nextBase);
+      setDraftBeamLibrary(deepClone(committedBeamLibrary));
+      setDraftBeamShortcuts(committedBeamShortcuts);
+      setDraftFrameShortcuts(committedFrameShortcuts);
+      setDraftCustomGels(deepClone(committedCustomGels));
+    } else {
+      setDraftSpot((prevDraft) => {
+        if (!prevDraft) return nextBase;
+        let nextDraft = prevDraft;
+        if (JSON.stringify(techSlice(prevBase)) !== JSON.stringify(techSlice(nextBase))) {
+          nextDraft = { ...nextDraft, ...techSlice(nextBase) };
+        }
+        if (JSON.stringify(switchesSlice(prevBase)) !== JSON.stringify(switchesSlice(nextBase))) {
+          nextDraft = { ...nextDraft, ...switchesSlice(nextBase) };
+        }
+        if (JSON.stringify(defaultsSlice(prevBase)) !== JSON.stringify(defaultsSlice(nextBase))) {
+          nextDraft = { ...nextDraft, ...defaultsSlice(nextBase) };
+        }
+        if (
+          JSON.stringify(framesSlice(prevBase)) !== JSON.stringify(framesSlice(nextBase)) ||
+          prevBase.defaultColor !== nextBase.defaultColor
+        ) {
+          nextDraft = {
+            ...nextDraft,
+            frames: deepClone(nextBase.frames || []),
+            defaultColor: nextBase.defaultColor
+          };
+        }
+        if (
+          JSON.stringify(prevBase.beamSizes) !== JSON.stringify(nextBase.beamSizes) ||
+          prevBase.defaultSize !== nextBase.defaultSize
+        ) {
+          nextDraft = {
+            ...nextDraft,
+            beamSizes: deepClone(nextBase.beamSizes || []),
+            defaultSize: nextBase.defaultSize
+          };
+        }
+        return nextDraft;
+      });
+
+      const prevEx = prevExtrasRef.current;
+      if (JSON.stringify(prevEx.beamLib) !== JSON.stringify(committedBeamLibrary)) {
+        setDraftBeamLibrary(deepClone(committedBeamLibrary));
+      }
+      if (prevEx.beamShortcuts !== committedBeamShortcuts) {
+        setDraftBeamShortcuts(committedBeamShortcuts);
+      }
+      if (prevEx.frameShortcuts !== committedFrameShortcuts) {
+        setDraftFrameShortcuts(committedFrameShortcuts);
+      }
+      if (JSON.stringify(prevEx.customGels) !== JSON.stringify(committedCustomGels)) {
+        setDraftCustomGels(deepClone(committedCustomGels));
+      }
+    }
+
+    prevProjectIdRef.current = project?.id;
+    prevSpotIdRef.current = baseSpot?.id;
+    prevBaseNormRef.current = nextBase;
+    prevExtrasRef.current = {
+      beamLib: deepClone(committedBeamLibrary),
+      beamShortcuts: committedBeamShortcuts,
+      frameShortcuts: committedFrameShortcuts,
+      customGels: deepClone(committedCustomGels)
+    };
+  }, [project?.id, baseSpot?.id, project?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const [newBeamCode, setNewBeamCode] = useState('');
   const [newBeamLabel, setNewBeamLabel] = useState('');
+  const [newFuncCode, setNewFuncCode] = useState('');
+  const [newFuncName, setNewFuncName] = useState('');
+  const [newFuncHex, setNewFuncHex] = useState('#A5F3FC');
   const [customModalOpen, setCustomModalOpen] = useState(false);
-  const [confirmCopyAll, setConfirmCopyAll] = useState(false);
-  const [copiedFeedback, setCopiedFeedback] = useState(false);
-  const [beamCopiedFeedback, setBeamCopiedFeedback] = useState(false);
-  const [defaultsAppliedFeedback, setDefaultsAppliedFeedback] = useState(false);
   const [dragSpotId, setDragSpotId] = useState(null);
   const [dragBeamIdx, setDragBeamIdx] = useState(null);
   const [dragFrameIdx, setDragFrameIdx] = useState(null);
   const [dropZoneActive, setDropZoneActive] = useState(null); // 'boomerang' | 'beams' | null
 
-  const selectedSpot = spots.find((s) => s.id === selectedSpotId) || spots[0] || null;
-  const opById = new Map(operators.map((o) => [o.id, o]));
+  const patchDraftSpot = (patch) => {
+    if (isReadOnly) return;
+    setDraftSpot((prev) => (prev ? { ...prev, ...patch } : prev));
+  };
 
-  const showBeamLibrary = project.beamSizes || [];
-  const beamNumericShortcuts = project.beamNumericShortcuts !== false;
-  const customGels = project.customGels || [];
+  const baseNorm = useMemo(
+    () => buildNormalizedSpotDraft(baseSpot, committedBeamLibrary),
+    [baseSpot, committedBeamLibrary]
+  );
 
-  const spotBeamSizes = useMemo(() => {
-    if (!selectedSpot) return showBeamLibrary;
-    return Array.isArray(selectedSpot.beamSizes) && selectedSpot.beamSizes.length > 0
-      ? selectedSpot.beamSizes
-      : showBeamLibrary;
-  }, [selectedSpot, showBeamLibrary]);
+  // Per-block Dirty flags
+  const techDirty = useMemo(
+    () =>
+      Boolean(draftSpot && baseNorm) &&
+      JSON.stringify(techSlice(draftSpot)) !== JSON.stringify(techSlice(baseNorm)),
+    [draftSpot, baseNorm]
+  );
 
-  // Live Sync Status across all followspots
-  const boomerangSynced = useMemo(() => {
+  const switchesDirty = useMemo(
+    () =>
+      Boolean(draftSpot && baseNorm) &&
+      JSON.stringify(switchesSlice(draftSpot)) !== JSON.stringify(switchesSlice(baseNorm)),
+    [draftSpot, baseNorm]
+  );
+
+  const defaultsDirty = useMemo(
+    () =>
+      Boolean(draftSpot && baseNorm) &&
+      JSON.stringify(defaultsSlice(draftSpot)) !== JSON.stringify(defaultsSlice(baseNorm)),
+    [draftSpot, baseNorm]
+  );
+
+  const framesDirty = useMemo(() => {
+    if (!draftSpot || !baseNorm) return false;
+    return (
+      JSON.stringify(framesSlice(draftSpot)) !== JSON.stringify(framesSlice(baseNorm)) ||
+      draftSpot.defaultColor !== baseNorm.defaultColor ||
+      draftFrameShortcuts !== committedFrameShortcuts ||
+      JSON.stringify(draftCustomGels) !== JSON.stringify(committedCustomGels)
+    );
+  }, [draftSpot, baseNorm, draftFrameShortcuts, committedFrameShortcuts, draftCustomGels, committedCustomGels]);
+
+  const beamsSliceNorm = (sp, lib) => {
+    const list = Array.isArray(sp?.beamSizes) && sp.beamSizes.length > 0 ? sp.beamSizes : lib;
+    return list.map((b) => {
+      const r = resolveBeamSize(b, lib);
+      return `${r.code.trim().toLowerCase()}|${r.label.trim().toLowerCase()}`;
+    });
+  };
+
+  const beamsDirty = useMemo(() => {
+    if (!draftSpot || !baseNorm) return false;
+    return (
+      JSON.stringify(beamsSliceNorm(draftSpot, draftBeamLibrary)) !==
+        JSON.stringify(beamsSliceNorm(baseNorm, committedBeamLibrary)) ||
+      draftSpot.defaultSize !== baseNorm.defaultSize ||
+      draftBeamShortcuts !== committedBeamShortcuts ||
+      JSON.stringify(draftBeamLibrary) !== JSON.stringify(committedBeamLibrary)
+    );
+  }, [draftSpot, baseNorm, draftBeamLibrary, committedBeamLibrary, draftBeamShortcuts, committedBeamShortcuts]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Persistent Data-Driven Sync Status across all followspots (never uses disappearing timeouts)
+  const switchesSyncedAll = useMemo(() => {
+    if (spots.length <= 1) return true;
+    const first = JSON.stringify(switchesSlice(spots[0]));
+    return spots.every((sp) => JSON.stringify(switchesSlice(sp)) === first);
+  }, [spots]);
+
+  const defaultsSyncedAll = useMemo(() => {
+    if (spots.length <= 1) return true;
+    const first = JSON.stringify(defaultsSlice(spots[0]));
+    return spots.every((sp) => JSON.stringify(defaultsSlice(sp)) === first);
+  }, [spots]);
+
+  const boomerangSyncedAll = useMemo(() => {
     if (spots.length <= 1) return true;
     const sig = (sp) =>
       (sp.frames || [])
@@ -87,30 +317,159 @@ export default function SpotsBoomerangTab({
     return spots.every((sp) => sig(sp) === first);
   }, [spots]);
 
-  const beamsSynced = useMemo(() => {
+  const beamsSyncedAll = useMemo(() => {
     if (spots.length <= 1) return true;
     const sig = (sp) => {
-      const list = Array.isArray(sp.beamSizes) && sp.beamSizes.length > 0 ? sp.beamSizes : showBeamLibrary;
-      return list
-        .map((b) => resolveBeamSize(b, showBeamLibrary).code.trim().toLowerCase())
-        .join(',');
+      const list =
+        Array.isArray(sp.beamSizes) && sp.beamSizes.length > 0 ? sp.beamSizes : committedBeamLibrary;
+      return list.map((b) => resolveBeamSize(b, committedBeamLibrary).code.trim().toLowerCase()).join(',');
     };
     const first = sig(spots[0]);
     return spots.every((sp) => sig(sp) === first);
-  }, [spots, showBeamLibrary, resolveBeamSize]);
+  }, [spots, committedBeamLibrary, resolveBeamSize]);
 
+  // --- Per-Block Apply / ApplyAll / Discard Handlers (preserving other blocks' unapplied drafts) ---
+  const applyTechBlock = () => {
+    if (!draftSpot || !baseSpot || isReadOnly) return;
+    const slice = techSlice(draftSpot);
+    onUpdateProject((proj) => ({
+      ...proj,
+      spots: (proj.spots || []).map((s) => (s.id === baseSpot.id ? { ...s, ...slice } : s))
+    }));
+  };
+
+  const discardTechBlock = () => {
+    if (!baseNorm) return;
+    patchDraftSpot(techSlice(baseNorm));
+  };
+
+  const applySwitchesBlock = (toAll = false) => {
+    if (!draftSpot || !baseSpot || isReadOnly) return;
+    const slice = switchesSlice(draftSpot);
+    onUpdateProject((proj) => ({
+      ...proj,
+      spots: (proj.spots || []).map((s) =>
+        toAll || s.id === baseSpot.id
+          ? { ...s, modifiers: deepClone(slice.modifiers), modifiersPlacement: slice.modifiersPlacement }
+          : s
+      )
+    }));
+  };
+
+  const discardSwitchesBlock = () => {
+    if (!baseNorm) return;
+    patchDraftSpot(switchesSlice(baseNorm));
+  };
+
+  const applyDefaultsBlock = (toAll = false) => {
+    if (!draftSpot || !baseSpot || isReadOnly) return;
+    const slice = defaultsSlice(draftSpot);
+    onUpdateProject((proj) => ({
+      ...proj,
+      spots: (proj.spots || []).map((s) =>
+        toAll || s.id === baseSpot.id ? { ...s, ...slice } : s
+      )
+    }));
+  };
+
+  const discardDefaultsBlock = () => {
+    if (!baseNorm) return;
+    patchDraftSpot(defaultsSlice(baseNorm));
+  };
+
+  const applyFramesBlock = (toAll = false) => {
+    if (!draftSpot || !baseSpot || isReadOnly) return;
+    const sourceFrames = deepClone(draftSpot.frames || []);
+    const validCodes = new Set(sourceFrames.map((f) => String(f.code || '').trim().toLowerCase()));
+    const fallbackColor = sourceFrames[0]?.code || 'Open';
+    const nextCustomGels = deepClone(draftCustomGels);
+
+    onUpdateProject((proj) => ({
+      ...proj,
+      frameNumericShortcuts: draftFrameShortcuts,
+      customGels: nextCustomGels,
+      spots: (proj.spots || []).map((s) => {
+        if (!toAll && s.id !== baseSpot.id) return s;
+        if (s.id === baseSpot.id) {
+          return {
+            ...s,
+            frames: sourceFrames,
+            defaultColor: draftSpot.defaultColor
+          };
+        }
+        return {
+          ...s,
+          frames: sourceFrames.map((f) => ({ ...f, id: generateId() })),
+          defaultColor: validCodes.has(String(s.defaultColor || '').trim().toLowerCase())
+            ? s.defaultColor
+            : fallbackColor
+        };
+      })
+    }));
+  };
+
+  const discardFramesBlock = () => {
+    if (!baseNorm) return;
+    patchDraftSpot({
+      frames: deepClone(baseNorm.frames || []),
+      defaultColor: baseNorm.defaultColor
+    });
+    setDraftFrameShortcuts(committedFrameShortcuts);
+    setDraftCustomGels(deepClone(committedCustomGels));
+  };
+
+  const applyBeamsBlock = (toAll = false) => {
+    if (!draftSpot || !baseSpot || isReadOnly) return;
+    const nextLib = deepClone(draftBeamLibrary);
+    const sourceSizes = (draftSpot.beamSizes || []).map((b) => ({
+      code: String(b.code || ''),
+      label: String(b.label || b.code || '')
+    }));
+    const validCodes = new Set(
+      sourceSizes.map((b) => resolveBeamSize(b, nextLib).code.toLowerCase())
+    );
+    const fallbackVal = sourceSizes[0] ? resolveBeamSize(sourceSizes[0], nextLib).value : 'Half Body';
+
+    onUpdateProject((proj) => ({
+      ...proj,
+      beamSizes: nextLib,
+      beamNumericShortcuts: draftBeamShortcuts,
+      spots: (proj.spots || []).map((sp) => {
+        if (!toAll && sp.id !== baseSpot.id) return sp;
+        if (sp.id === baseSpot.id) {
+          return {
+            ...sp,
+            beamSizes: sourceSizes,
+            defaultSize: draftSpot.defaultSize
+          };
+        }
+        const spDefaultCode = resolveBeamSize(sp.defaultSize || '', nextLib).code.toLowerCase();
+        const nextDefault = validCodes.has(spDefaultCode) ? sp.defaultSize : fallbackVal;
+        return {
+          ...sp,
+          beamSizes: sourceSizes.map((b) => ({ ...b })),
+          defaultSize: sourceSizes.length === 1 ? fallbackVal : nextDefault
+        };
+      })
+    }));
+  };
+
+  const discardBeamsBlock = () => {
+    if (!baseNorm) return;
+    patchDraftSpot({
+      beamSizes: deepClone(baseNorm.beamSizes || []),
+      defaultSize: baseNorm.defaultSize
+    });
+    setDraftBeamLibrary(deepClone(committedBeamLibrary));
+    setDraftBeamShortcuts(committedBeamShortcuts);
+  };
+
+  // --- Left Rail Immediate Actions (Add / Delete / Reorder Followspots) ---
   const countCuesForSpot = (spotId) =>
     (project.cues || []).filter((c) => {
       const act = c.spots?.[spotId];
       return act && (act.cmd || act.target || act.pos || act.intensity || act.color);
     }).length;
-
-  const updateSpot = (spotId, patch) => {
-    onUpdateProject((proj) => ({
-      ...proj,
-      spots: (proj.spots || []).map((s) => (s.id === spotId ? { ...s, ...patch } : s))
-    }));
-  };
 
   const handleDeleteSpot = (spotId) => {
     if (spots.length <= 1) return;
@@ -143,13 +502,72 @@ export default function SpotsBoomerangTab({
     });
   };
 
-  // --- Per-Spot Beam Size Handlers ---
+  // --- Draft Optical Switches Handlers ---
+  const toggleModifierEnabled = (modId) => {
+    if (!draftSpot || isReadOnly) return;
+    const nextMods = (draftSpot.modifiers || []).map((m) =>
+      m.id === modId ? { ...m, enabled: !m.enabled } : m
+    );
+    patchDraftSpot({ modifiers: nextMods });
+  };
+
+  const setModifierMode = (modId, nextMode) => {
+    if (!draftSpot || isReadOnly) return;
+    const nextMods = (draftSpot.modifiers || []).map((m) =>
+      m.id === modId ? { ...m, mode: nextMode } : m
+    );
+    patchDraftSpot({ modifiers: nextMods });
+  };
+
+  const deleteCustomModifier = (modId) => {
+    if (!draftSpot || isReadOnly) return;
+    patchDraftSpot({
+      modifiers: (draftSpot.modifiers || []).filter((m) => m.id !== modId)
+    });
+  };
+
+  const handleAddCustomModifier = (e) => {
+    e.preventDefault();
+    if (!draftSpot || isReadOnly) return;
+    const code = newFuncCode.trim().toUpperCase().replace(/[^A-Z0-9.+_-]/g, '').slice(0, 6);
+    const name = newFuncName.trim() || code;
+    if (!code) return;
+    if ((draftSpot.modifiers || []).some((m) => m.code.toUpperCase() === code)) {
+      setNewFuncCode('');
+      setNewFuncName('');
+      return;
+    }
+    patchDraftSpot({
+      modifiers: [
+        ...(draftSpot.modifiers || []),
+        {
+          id: generateId(),
+          code,
+          name,
+          hex: newFuncHex || '#A5F3FC',
+          enabled: true,
+          mode: 'cue'
+        }
+      ]
+    });
+    setNewFuncCode('');
+    setNewFuncName('');
+  };
+
+  // --- Draft Beam Size Handlers ---
+  const spotBeamSizes = useMemo(() => {
+    if (!draftSpot) return draftBeamLibrary;
+    return Array.isArray(draftSpot.beamSizes) && draftSpot.beamSizes.length > 0
+      ? draftSpot.beamSizes
+      : draftBeamLibrary;
+  }, [draftSpot, draftBeamLibrary]);
+
   const assignBeamSizeToSpot = (beamItem) => {
-    if (!selectedSpot || isReadOnly) return;
-    const item = resolveBeamSize(beamItem, showBeamLibrary);
+    if (!draftSpot || isReadOnly) return;
+    const item = resolveBeamSize(beamItem, draftBeamLibrary);
     const current = [...spotBeamSizes];
     const already = current.some(
-      (b) => resolveBeamSize(b, showBeamLibrary).code.toLowerCase() === item.code.toLowerCase()
+      (b) => resolveBeamSize(b, draftBeamLibrary).code.toLowerCase() === item.code.toLowerCase()
     );
     if (already) return;
     const nextList = [...current, { code: item.code, label: item.value }];
@@ -157,46 +575,39 @@ export default function SpotsBoomerangTab({
     if (nextList.length === 1) {
       patch.defaultSize = item.value;
     }
-    updateSpot(selectedSpot.id, patch);
+    patchDraftSpot(patch);
   };
 
   const handleAddBeamSize = (e) => {
     e.preventDefault();
-    if (!selectedSpot || isReadOnly) return;
+    if (!draftSpot || isReadOnly) return;
     const code = newBeamCode.trim().toUpperCase().slice(0, 6);
     const label = newBeamLabel.trim() || code;
     if (!code && !label) return;
     const finalCode = code || label.slice(0, 5).toUpperCase();
     const finalLabel = label || finalCode;
 
-    onUpdateProject((proj) => {
-      const lib = [...(proj.beamSizes || [])];
-      const existsInLib = lib.some((b) => {
-        const item = resolveBeamSize(b, lib);
-        return (
-          item.code.toLowerCase() === finalCode.toLowerCase() ||
-          item.label.toLowerCase() === finalLabel.toLowerCase()
-        );
-      });
-      const nextLib = existsInLib ? lib : [...lib, { code: finalCode, label: finalLabel }];
+    const existsInLib = draftBeamLibrary.some((b) => {
+      const item = resolveBeamSize(b, draftBeamLibrary);
+      return (
+        item.code.toLowerCase() === finalCode.toLowerCase() ||
+        item.label.toLowerCase() === finalLabel.toLowerCase()
+      );
+    });
+    const nextLib = existsInLib
+      ? draftBeamLibrary
+      : [...draftBeamLibrary, { code: finalCode, label: finalLabel }];
+    setDraftBeamLibrary(nextLib);
 
-      const nextSpots = (proj.spots || []).map((sp) => {
-        if (sp.id !== selectedSpot.id) return sp;
-        const curSpotList = Array.isArray(sp.beamSizes) && sp.beamSizes.length > 0 ? [...sp.beamSizes] : [...lib];
-        const existsInSpot = curSpotList.some(
-          (b) => resolveBeamSize(b, nextLib).code.toLowerCase() === finalCode.toLowerCase()
-        );
-        const updatedSpotList = existsInSpot
-          ? curSpotList
-          : [...curSpotList, { code: finalCode, label: finalLabel }];
-        return {
-          ...sp,
-          beamSizes: updatedSpotList,
-          defaultSize: updatedSpotList.length === 1 ? finalLabel : sp.defaultSize
-        };
-      });
-
-      return { ...proj, beamSizes: nextLib, spots: nextSpots };
+    const existsInSpot = spotBeamSizes.some(
+      (b) => resolveBeamSize(b, nextLib).code.toLowerCase() === finalCode.toLowerCase()
+    );
+    const updatedSpotList = existsInSpot
+      ? spotBeamSizes
+      : [...spotBeamSizes, { code: finalCode, label: finalLabel }];
+    patchDraftSpot({
+      beamSizes: updatedSpotList,
+      defaultSize: updatedSpotList.length === 1 ? finalLabel : draftSpot.defaultSize
     });
 
     setNewBeamCode('');
@@ -204,87 +615,54 @@ export default function SpotsBoomerangTab({
   };
 
   const reorderSpotBeamSize = (fromIdx, toIdx) => {
-    if (!selectedSpot || isReadOnly || fromIdx === null || fromIdx === toIdx) return;
+    if (!draftSpot || isReadOnly || fromIdx === null || fromIdx === toIdx) return;
     const list = [...spotBeamSizes];
     if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length) return;
     const [m] = list.splice(fromIdx, 1);
     list.splice(toIdx, 0, m);
-    updateSpot(selectedSpot.id, { beamSizes: list });
+    patchDraftSpot({ beamSizes: list });
   };
 
   const removeSpotBeamSize = (idx) => {
-    if (!selectedSpot || isReadOnly || spotBeamSizes.length <= 1) return;
+    if (!draftSpot || isReadOnly || spotBeamSizes.length <= 1) return;
     const list = [...spotBeamSizes];
     const [removed] = list.splice(idx, 1);
     if (list.length === 0) return;
 
-    const removedRes = resolveBeamSize(removed, showBeamLibrary);
-    const activeRes = resolveBeamSize(selectedSpot.defaultSize || '', showBeamLibrary);
-    const firstRes = resolveBeamSize(list[0], showBeamLibrary);
+    const removedRes = resolveBeamSize(removed, draftBeamLibrary);
+    const activeRes = resolveBeamSize(draftSpot.defaultSize || '', draftBeamLibrary);
+    const firstRes = resolveBeamSize(list[0], draftBeamLibrary);
 
     const patch = { beamSizes: list };
     if (list.length === 1 || removedRes.value.toLowerCase() === activeRes.value.toLowerCase()) {
       patch.defaultSize = firstRes.value;
     }
-    updateSpot(selectedSpot.id, patch);
+    patchDraftSpot(patch);
   };
 
   const deleteCustomBeamFromLibrary = (idx) => {
-    if (isReadOnly) return;
-    const list = [...showBeamLibrary];
-    if (list.length <= 1) return;
+    if (isReadOnly || draftBeamLibrary.length <= 1) return;
+    const list = [...draftBeamLibrary];
     const [removed] = list.splice(idx, 1);
-    const removedCode = resolveBeamSize(removed, showBeamLibrary).code.toLowerCase();
+    const removedCode = resolveBeamSize(removed, draftBeamLibrary).code.toLowerCase();
+    setDraftBeamLibrary(list);
 
-    onUpdateProject((proj) => ({
-      ...proj,
-      beamSizes: list,
-      spots: (proj.spots || []).map((sp) => {
-        const spList = (sp.beamSizes || []).filter(
-          (b) => resolveBeamSize(b, list).code.toLowerCase() !== removedCode
-        );
-        const finalSpList = spList.length > 0 ? spList : [list[0]];
-        const activeCode = resolveBeamSize(sp.defaultSize || '', list).code.toLowerCase();
-        const nextDefault =
-          finalSpList.length === 1 || activeCode === removedCode
-            ? resolveBeamSize(finalSpList[0], list).value
-            : sp.defaultSize;
-        return { ...sp, beamSizes: finalSpList, defaultSize: nextDefault };
-      })
-    }));
-  };
-
-  const handleApplyBeamSizesToAll = () => {
-    if (!selectedSpot || isReadOnly) return;
-    const sourceSizes = spotBeamSizes.map((b) => ({
-      code: String(b.code || ''),
-      label: String(b.label || b.code || '')
-    }));
-    const validCodes = new Set(
-      sourceSizes.map((b) => resolveBeamSize(b, showBeamLibrary).code.toLowerCase())
+    const spList = spotBeamSizes.filter(
+      (b) => resolveBeamSize(b, list).code.toLowerCase() !== removedCode
     );
-    const fallbackVal = resolveBeamSize(sourceSizes[0], showBeamLibrary).value;
-
-    onUpdateProject((proj) => ({
-      ...proj,
-      spots: (proj.spots || []).map((sp) => {
-        const spDefaultCode = resolveBeamSize(sp.defaultSize || '', showBeamLibrary).code.toLowerCase();
-        const nextDefault = validCodes.has(spDefaultCode) ? sp.defaultSize : fallbackVal;
-        return {
-          ...sp,
-          beamSizes: sourceSizes.map((b) => ({ ...b })),
-          defaultSize: sourceSizes.length === 1 ? fallbackVal : nextDefault
-        };
-      })
-    }));
-    setBeamCopiedFeedback(true);
-    setTimeout(() => setBeamCopiedFeedback(false), 1800);
+    const finalSpList = spList.length > 0 ? spList : [list[0]];
+    const activeCode = resolveBeamSize(draftSpot.defaultSize || '', list).code.toLowerCase();
+    const nextDefault =
+      finalSpList.length === 1 || activeCode === removedCode
+        ? resolveBeamSize(finalSpList[0], list).value
+        : draftSpot.defaultSize;
+    patchDraftSpot({ beamSizes: finalSpList, defaultSize: nextDefault });
   };
 
-  // --- Boomerang Handlers ---
+  // --- Draft Color Frames Handlers ---
   const handleAddGelToBoomerang = (gel) => {
-    if (!selectedSpot || isReadOnly) return;
-    const frames = [...(selectedSpot.frames || [])];
+    if (!draftSpot || isReadOnly) return;
+    const frames = [...(draftSpot.frames || [])];
     const newFrame = {
       id: generateId(),
       slot: 'F1',
@@ -300,11 +678,11 @@ export default function SpotsBoomerangTab({
     if (renumbered.length === 1) {
       patch.defaultColor = renumbered[0].code;
     }
-    updateSpot(selectedSpot.id, patch);
+    patchDraftSpot(patch);
   };
 
   const handleSaveCustomFilter = (gelData) => {
-    if (!selectedSpot || isReadOnly) return;
+    if (!draftSpot || isReadOnly) return;
     const newGel = {
       id: generateId(),
       code: gelData.code,
@@ -314,78 +692,42 @@ export default function SpotsBoomerangTab({
       ...(gelData.hex2 ? { hex2: gelData.hex2 } : {}),
       ...(gelData.refImage ? { refImage: gelData.refImage } : {})
     };
-
-    onUpdateProject((proj) => {
-      const existingCustom = Array.isArray(proj.customGels) ? proj.customGels : [];
-      const exists = existingCustom.some(
-        (g) => g.code.trim().toLowerCase() === newGel.code.trim().toLowerCase()
-      );
-      const nextCustomGels = exists ? existingCustom : [newGel, ...existingCustom];
-
-      return {
-        ...proj,
-        customGels: nextCustomGels,
-        spots: (proj.spots || []).map((sp) => {
-          if (sp.id !== selectedSpot.id) return sp;
-          const nextFrame = { ...newGel, id: generateId(), slot: 'F1' };
-          const renumbered = renumberBoomerangSlots([...(sp.frames || []), nextFrame]);
-          return {
-            ...sp,
-            frames: renumbered,
-            defaultColor: renumbered.length === 1 ? renumbered[0].code : sp.defaultColor
-          };
-        })
-      };
+    const exists = draftCustomGels.some(
+      (g) => g.code.trim().toLowerCase() === newGel.code.trim().toLowerCase()
+    );
+    if (!exists) {
+      setDraftCustomGels((prev) => [newGel, ...prev]);
+    }
+    const nextFrame = { ...newGel, id: generateId(), slot: 'F1' };
+    const renumbered = renumberBoomerangSlots([...(draftSpot.frames || []), nextFrame]);
+    patchDraftSpot({
+      frames: renumbered,
+      defaultColor: renumbered.length === 1 ? renumbered[0].code : draftSpot.defaultColor
     });
   };
 
   const reorderFrame = (fromIdx, toIdx) => {
-    if (!selectedSpot || isReadOnly || fromIdx === null || fromIdx === toIdx) return;
-    const frames = [...(selectedSpot.frames || [])];
+    if (!draftSpot || isReadOnly || fromIdx === null || fromIdx === toIdx) return;
+    const frames = [...(draftSpot.frames || [])];
     if (fromIdx < 0 || fromIdx >= frames.length || toIdx < 0 || toIdx >= frames.length) return;
     if (frames[0]?.brand === 'Open' && (fromIdx === 0 || toIdx === 0)) return;
     const [m] = frames.splice(fromIdx, 1);
     frames.splice(toIdx, 0, m);
-    updateSpot(selectedSpot.id, { frames: renumberBoomerangSlots(frames) });
+    patchDraftSpot({ frames: renumberBoomerangSlots(frames) });
   };
 
   const deleteFrame = (idx) => {
-    if (!selectedSpot) return;
-    const frames = [...(selectedSpot.frames || [])];
+    if (!draftSpot) return;
+    const frames = [...(draftSpot.frames || [])];
     const [removed] = frames.splice(idx, 1);
     const renumbered = renumberBoomerangSlots(frames);
     const patch = { frames: renumbered };
     const removedCode = String(removed?.code || '').trim().toLowerCase();
-    const activeCode = String(selectedSpot.defaultColor || '').trim().toLowerCase();
+    const activeCode = String(draftSpot.defaultColor || '').trim().toLowerCase();
     if (renumbered.length <= 1 || (removedCode && removedCode === activeCode)) {
       patch.defaultColor = renumbered[0]?.code || 'Open';
     }
-    updateSpot(selectedSpot.id, patch);
-  };
-
-  const handleCopyBoomerangToAll = () => {
-    if (!selectedSpot) return;
-    const sourceFrames = selectedSpot.frames || [];
-    const validCodes = new Set(sourceFrames.map((f) => String(f.code || '').trim().toLowerCase()));
-    const fallbackColor = sourceFrames[0]?.code || 'Open';
-
-    onUpdateProject((proj) => ({
-      ...proj,
-      spots: (proj.spots || []).map((s) =>
-        s.id === selectedSpot.id
-          ? s
-          : {
-              ...s,
-              frames: sourceFrames.map((f) => ({ ...f, id: generateId() })),
-              defaultColor: validCodes.has(String(s.defaultColor || '').trim().toLowerCase())
-                ? s.defaultColor
-                : fallbackColor
-            }
-      )
-    }));
-    setConfirmCopyAll(false);
-    setCopiedFeedback(true);
-    setTimeout(() => setCopiedFeedback(false), 1800);
+    patchDraftSpot(patch);
   };
 
   const operatorOptions = [
@@ -408,14 +750,14 @@ export default function SpotsBoomerangTab({
   const defaultSizeOptions = [
     { value: '', label: t('followspots.noneDefault') },
     ...spotBeamSizes.map((sz) => {
-      const item = resolveBeamSize(sz, showBeamLibrary);
+      const item = resolveBeamSize(sz, draftBeamLibrary);
       return { value: item.value, label: `${item.code} · ${item.label}` };
     })
   ];
 
   const defaultColorOptions = [
     { value: '', label: t('followspots.noneDefault') },
-    ...(selectedSpot?.frames || []).map((f) => {
+    ...(draftSpot?.frames || []).map((f) => {
       const showCode = f.code.trim().toLowerCase() !== f.slot.trim().toLowerCase();
       return {
         value: f.code,
@@ -425,8 +767,18 @@ export default function SpotsBoomerangTab({
     })
   ];
 
+  const cueControllableMods = useMemo(
+    () => getCueControllableModifiers(draftSpot),
+    [draftSpot]
+  );
+
+  const defaultActiveModCodes = useMemo(
+    () => parseModifiersString(draftSpot?.defaultModifiers || ''),
+    [draftSpot?.defaultModifiers]
+  );
+
   const assignedBeamCodeSet = new Set(
-    spotBeamSizes.map((b) => resolveBeamSize(b, showBeamLibrary).code.toLowerCase())
+    spotBeamSizes.map((b) => resolveBeamSize(b, draftBeamLibrary).code.toLowerCase())
   );
 
   return (
@@ -441,7 +793,7 @@ export default function SpotsBoomerangTab({
 
         <div className="space-y-2">
           {spots.map((spot) => {
-            const isSelected = selectedSpot?.id === spot.id;
+            const isSelected = baseSpot?.id === spot.id;
             const op = spot.operatorId ? opById.get(spot.operatorId) : null;
             const bdaySoon = op ? isBirthdayUpcoming(op.birthday) : false;
             const cueCount = countCuesForSpot(spot.id);
@@ -525,18 +877,18 @@ export default function SpotsBoomerangTab({
 
       {/* Right Detail Pane */}
       <div className="flex-1 min-w-0 overflow-y-auto p-5">
-        {selectedSpot && (
+        {draftSpot && (
           <div className="max-w-5xl space-y-5">
-            {/* 1. Compact Technical Sheet & Defaults */}
+            {/* 1. Technical Sheet */}
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-4">
               <div className="border-b border-zinc-800 pb-2.5">
                 <div className="flex items-center gap-2">
                   <span
                     className="w-3 h-3 rounded-full shrink-0"
-                    style={{ backgroundColor: selectedSpot.accent }}
+                    style={{ backgroundColor: draftSpot.accent }}
                   />
                   <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-                    {t('followspots.technicalSheet')} — {selectedSpot.name}
+                    {t('followspots.technicalSheet')} — {draftSpot.name}
                   </h2>
                 </div>
                 <p className="text-[11px] text-zinc-500 mt-0.5 pl-5">
@@ -545,7 +897,7 @@ export default function SpotsBoomerangTab({
               </div>
 
               <div className="space-y-3 text-xs">
-                {/* Row 1: Name (2) + Position (3) + Fixture Model (4) + Tag Color 4+Plus (3) */}
+                {/* Row 1: Name (2) + Position (3) + Fixture Model (4/5) + Tag Color (3/2) */}
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                   <div className="sm:col-span-2 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
@@ -554,9 +906,9 @@ export default function SpotsBoomerangTab({
                     <input
                       type="text"
                       disabled={isReadOnly}
-                      value={selectedSpot.name}
-                      onChange={(e) => updateSpot(selectedSpot.id, { name: e.target.value })}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
+                      value={draftSpot.name}
+                      onChange={(e) => patchDraftSpot({ name: e.target.value })}
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
                     />
                   </div>
 
@@ -567,34 +919,34 @@ export default function SpotsBoomerangTab({
                     <input
                       type="text"
                       disabled={isReadOnly}
-                      value={selectedSpot.location || ''}
-                      onChange={(e) => updateSpot(selectedSpot.id, { location: e.target.value })}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
+                      value={draftSpot.location || ''}
+                      onChange={(e) => patchDraftSpot({ location: e.target.value })}
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
                     />
                   </div>
 
-                  <div className="sm:col-span-4 space-y-1">
+                  <div className="sm:col-span-4 lg:col-span-5 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('followspots.fixtureModel')}
                     </label>
                     <input
                       type="text"
                       disabled={isReadOnly}
-                      value={selectedSpot.fixtureModel || ''}
-                      onChange={(e) => updateSpot(selectedSpot.id, { fixtureModel: e.target.value })}
+                      value={draftSpot.fixtureModel || ''}
+                      onChange={(e) => patchDraftSpot({ fixtureModel: e.target.value })}
                       placeholder="e.g. Robert Juliat Cyrano 2500W"
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
                     />
                   </div>
 
-                  <div className="sm:col-span-3 space-y-1">
+                  <div className="sm:col-span-3 lg:col-span-2 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('followspots.columnAccent')}
                     </label>
                     <SpotTagColorPicker
                       disabled={isReadOnly}
-                      value={selectedSpot.accent}
-                      onChange={(hex) => updateSpot(selectedSpot.id, { accent: hex })}
+                      value={draftSpot.accent}
+                      onChange={(hex) => patchDraftSpot({ accent: hex })}
                     />
                   </div>
                 </div>
@@ -608,10 +960,10 @@ export default function SpotsBoomerangTab({
                     <input
                       type="text"
                       disabled={isReadOnly}
-                      value={selectedSpot.lensSetup || ''}
-                      onChange={(e) => updateSpot(selectedSpot.id, { lensSetup: e.target.value })}
+                      value={draftSpot.lensSetup || ''}
+                      onChange={(e) => patchDraftSpot({ lensSetup: e.target.value })}
                       placeholder="e.g. 7°–14.5° · Soft Frost"
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
                     />
                   </div>
                   <div className="sm:col-span-3 space-y-1">
@@ -621,10 +973,10 @@ export default function SpotsBoomerangTab({
                     <input
                       type="text"
                       disabled={isReadOnly}
-                      value={selectedSpot.throwDistance || ''}
-                      onChange={(e) => updateSpot(selectedSpot.id, { throwDistance: e.target.value })}
+                      value={draftSpot.throwDistance || ''}
+                      onChange={(e) => patchDraftSpot({ throwDistance: e.target.value })}
                       placeholder="e.g. 32 m"
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
                     />
                   </div>
                   <div className="sm:col-span-3 space-y-1">
@@ -634,10 +986,10 @@ export default function SpotsBoomerangTab({
                     <input
                       type="text"
                       disabled={isReadOnly}
-                      value={selectedSpot.trimHeight || ''}
-                      onChange={(e) => updateSpot(selectedSpot.id, { trimHeight: e.target.value })}
+                      value={draftSpot.trimHeight || ''}
+                      onChange={(e) => patchDraftSpot({ trimHeight: e.target.value })}
                       placeholder="e.g. 12.5 m"
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
                     />
                   </div>
                   <div className="sm:col-span-2 space-y-1">
@@ -647,17 +999,17 @@ export default function SpotsBoomerangTab({
                     <input
                       type="text"
                       disabled={isReadOnly}
-                      value={selectedSpot.beamAngle || ''}
-                      onChange={(e) => updateSpot(selectedSpot.id, { beamAngle: e.target.value })}
+                      value={draftSpot.beamAngle || ''}
+                      onChange={(e) => patchDraftSpot({ beamAngle: e.target.value })}
                       placeholder="e.g. 24°"
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
                     />
                   </div>
                 </div>
 
-                {/* Row 3: Assigned Operator (5) + General Notes (7) */}
+                {/* Row 3: Assigned Operator (4) + Power / Circuit (3) + DMX Address (2) + Intercom (3) */}
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                  <div className="sm:col-span-5 space-y-1">
+                  <div className="sm:col-span-4 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('followspots.assignedOperator')}
                     </label>
@@ -665,14 +1017,14 @@ export default function SpotsBoomerangTab({
                       <SelectPopover
                         className="flex-1 min-w-0"
                         disabled={isReadOnly}
-                        value={selectedSpot.operatorId || ''}
-                        onChange={(val) => updateSpot(selectedSpot.id, { operatorId: val })}
+                        value={draftSpot.operatorId || ''}
+                        onChange={(val) => patchDraftSpot({ operatorId: val })}
                         options={operatorOptions}
                       />
                       <button
                         type="button"
                         onClick={onJumpToCrew}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-[11px] font-semibold text-zinc-200 shrink-0"
+                        className="inline-flex items-center gap-1 px-2 h-[31px] rounded-md bg-zinc-800 hover:bg-zinc-700 text-[11px] font-semibold text-zinc-200 shrink-0"
                       >
                         <Plus className="w-3.5 h-3.5 text-[#0A84FF]" />
                         <span>{t('followspots.addCrewShortcut')}</span>
@@ -680,124 +1032,323 @@ export default function SpotsBoomerangTab({
                     </div>
                   </div>
 
-                  <div className="sm:col-span-7 space-y-1">
+                  <div className="sm:col-span-3 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.spotNotesLabel')}
+                      {t('followspots.powerCircuit')}
                     </label>
                     <input
                       type="text"
                       disabled={isReadOnly}
-                      value={selectedSpot.boothNotes || ''}
-                      onChange={(e) => updateSpot(selectedSpot.id, { boothNotes: e.target.value })}
-                      placeholder={t('followspots.spotNotesPlaceholder')}
-                      className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      value={draftSpot.powerCircuit || ''}
+                      onChange={(e) => patchDraftSpot({ powerCircuit: e.target.value })}
+                      placeholder="e.g. Dim 14 / Ckt A1"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 font-mono text-[11.5px] text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-2 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('followspots.dmxAddress')}
+                    </label>
+                    <input
+                      type="text"
+                      disabled={isReadOnly}
+                      value={draftSpot.dmxAddress || ''}
+                      onChange={(e) => patchDraftSpot({ dmxAddress: e.target.value })}
+                      placeholder="e.g. U1.401"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 font-mono text-[11.5px] text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                    />
+                  </div>
+
+                  <div className="sm:col-span-3 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('followspots.intercomChannel')}
+                    </label>
+                    <input
+                      type="text"
+                      disabled={isReadOnly}
+                      value={draftSpot.intercomChannel || ''}
+                      onChange={(e) => patchDraftSpot({ intercomChannel: e.target.value })}
+                      placeholder="e.g. Ch A (Spots)"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
                     />
                   </div>
                 </div>
-              </div>
 
-              {/* Default Cue Values (Auto-fill) */}
-              <div className="border-t border-zinc-800 pt-3 space-y-2.5">
-                <div className="flex flex-wrap items-start justify-between gap-2">
+                {/* Separated 3-line Notes Block */}
+                <div className="border-t border-zinc-800 pt-3 space-y-1.5">
                   <div>
-                    <h3 className="text-[10.5px] font-bold uppercase tracking-wider text-zinc-400">
-                      {t('followspots.defaultsTitle')}
-                    </h3>
-                    <p className="text-[11px] text-zinc-500 mt-0.5">
-                      {t('followspots.defaultsTip')}
+                    <label className="block text-[11px] font-semibold text-zinc-300">
+                      {t('followspots.spotNotesLabel')}
+                    </label>
+                    <p className="text-[11px] text-zinc-500">
+                      {t('followspots.spotNotesTip')}
                     </p>
                   </div>
-                  {!isReadOnly && (
-                    <button
-                      type="button"
-                      disabled={spots.length <= 1}
-                      onClick={() => {
-                        const defPatch = {
-                          defaultIntensity: selectedSpot.defaultIntensity ?? '100',
-                          defaultSize: selectedSpot.defaultSize ?? 'Half Body',
-                          defaultColor: selectedSpot.defaultColor ?? 'Open'
-                        };
-                        onUpdateProject((proj) => ({
-                          ...proj,
-                          spots: (proj.spots || []).map((s) => ({ ...s, ...defPatch }))
-                        }));
-                        setDefaultsAppliedFeedback(true);
-                        setTimeout(() => setDefaultsAppliedFeedback(false), 1800);
-                      }}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[10.5px] font-semibold text-zinc-200 disabled:opacity-40"
-                    >
-                      {defaultsAppliedFeedback ? (
-                        <>
-                          <Check className="w-3 h-3 text-emerald-400" />
-                          <span className="text-emerald-400">{t('followspots.defaultsApplied')}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" />
-                          <span>{t('followspots.applyDefaultsAll')}</span>
-                        </>
-                      )}
-                    </button>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-                  <div className="space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.defaultInt')}
-                    </label>
-                    <SelectPopover
-                      disabled={isReadOnly}
-                      value={selectedSpot.defaultIntensity ?? '100'}
-                      onChange={(val) => updateSpot(selectedSpot.id, { defaultIntensity: val })}
-                      options={defaultIntOptions}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.defaultSize')}
-                    </label>
-                    <SelectPopover
-                      disabled={isReadOnly}
-                      value={selectedSpot.defaultSize ?? 'Half Body'}
-                      onChange={(val) => updateSpot(selectedSpot.id, { defaultSize: val })}
-                      options={defaultSizeOptions}
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.defaultColor')}
-                    </label>
-                    <SelectPopover
-                      disabled={isReadOnly}
-                      value={selectedSpot.defaultColor ?? 'Open'}
-                      onChange={(val) => updateSpot(selectedSpot.id, { defaultColor: val })}
-                      options={defaultColorOptions}
-                    />
-                  </div>
+                  <textarea
+                    rows={3}
+                    disabled={isReadOnly}
+                    value={draftSpot.boothNotes || ''}
+                    onChange={(e) => patchDraftSpot({ boothNotes: e.target.value })}
+                    placeholder={t('followspots.spotNotesPlaceholder')}
+                    className="w-full min-h-[72px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-2 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] resize-y"
+                  />
                 </div>
               </div>
+
+              <BlockApplyFooter
+                isDirty={techDirty}
+                isReadOnly={isReadOnly}
+                canApplyAll={false}
+                onApply={applyTechBlock}
+                onDiscard={discardTechBlock}
+              />
             </div>
 
-            {/* 2. Dual-Column Boomerang: Library (Left) -> Assigned (Right) */}
+            {/* 2. Optical Switches & Functions (CTO, Frost, Custom) */}
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800 pb-2.5">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                    {t('followspots.opticalSwitchesTitle')} — {draftSpot.name}
+                  </h3>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">
+                    {t('followspots.opticalSwitchesTip')}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-[10.5px] font-semibold text-zinc-400">
+                    {t('followspots.cuePlacementLabel')}:
+                  </span>
+                  <SegmentedControl
+                    size="sm"
+                    disabled={isReadOnly}
+                    value={draftSpot.modifiersPlacement || 'color'}
+                    onChange={(val) => patchDraftSpot({ modifiersPlacement: val })}
+                    options={[
+                      { value: 'color', label: t('followspots.placementInColor') },
+                      { value: 'separate', label: t('followspots.placementSeparate') }
+                    ]}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
+                {(draftSpot.modifiers || []).map((mod) => {
+                  const isBuiltin = mod.id === 'cto' || mod.id === 'frost';
+                  return (
+                    <div
+                      key={mod.id}
+                      className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 transition-colors ${
+                        mod.enabled
+                          ? 'border-emerald-500/35 bg-emerald-950/15'
+                          : 'border-zinc-800 bg-zinc-950'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <ToggleSwitch
+                          disabled={isReadOnly}
+                          checked={Boolean(mod.enabled)}
+                          onChange={() => toggleModifierEnabled(mod.id)}
+                        />
+                        <span
+                          className="w-3 h-3 rounded-full border border-white/25 shrink-0"
+                          style={{ backgroundColor: mod.hex }}
+                        />
+                        <span className="font-mono font-bold text-zinc-100 shrink-0">
+                          {mod.code}
+                        </span>
+                        <span className="text-zinc-400 truncate">{mod.name}</span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <SegmentedControl
+                          size="sm"
+                          disabled={isReadOnly || !mod.enabled}
+                          value={mod.mode || 'cue'}
+                          onChange={(val) => setModifierMode(mod.id, val)}
+                          options={[
+                            { value: 'cue', label: t('followspots.modePerCue') },
+                            { value: 'fixed_on', label: t('followspots.modeFixedOn') }
+                          ]}
+                        />
+                        {!isBuiltin && !isReadOnly && (
+                          <InlineConfirmDelete
+                            confirmLabel={t('cueSheet.confirm')}
+                            onConfirm={() => deleteCustomModifier(mod.id)}
+                          />
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {!isReadOnly && (
+                <form onSubmit={handleAddCustomModifier} className="flex flex-wrap items-center gap-1.5 pt-1">
+                  <input
+                    type="color"
+                    value={newFuncHex}
+                    onChange={(e) => setNewFuncHex(e.target.value.toUpperCase())}
+                    className="w-7 h-[30px] bg-transparent border-0 cursor-pointer p-0 shrink-0"
+                  />
+                  <input
+                    type="text"
+                    maxLength={6}
+                    value={newFuncCode}
+                    onChange={(e) => setNewFuncCode(e.target.value.toUpperCase())}
+                    placeholder={t('followspots.functionCodePlaceholder')}
+                    className="w-24 bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1.5 font-mono text-xs uppercase text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                  />
+                  <input
+                    type="text"
+                    value={newFuncName}
+                    onChange={(e) => setNewFuncName(e.target.value)}
+                    placeholder={t('followspots.functionNamePlaceholder')}
+                    className="flex-1 min-w-[160px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                  />
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-xs font-semibold text-zinc-200 hover:text-white transition-colors shrink-0"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{t('followspots.addFunctionBtn')}</span>
+                  </button>
+                </form>
+              )}
+
+              <BlockApplyFooter
+                isDirty={switchesDirty}
+                isReadOnly={isReadOnly}
+                canApplyAll={spots.length > 1}
+                isSyncedAll={switchesSyncedAll}
+                onApply={() => applySwitchesBlock(false)}
+                onApplyAll={() => applySwitchesBlock(true)}
+                onDiscard={discardSwitchesBlock}
+              />
+            </div>
+
+            {/* 3. Default Cue Values */}
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-3">
+              <div className="border-b border-zinc-800 pb-2.5">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                  {t('followspots.defaultsTitle')} — {draftSpot.name}
+                </h3>
+                <p className="text-[11px] text-zinc-500 mt-0.5">
+                  {t('followspots.defaultsTip')}
+                </p>
+              </div>
+
+              <div
+                className={`grid grid-cols-1 gap-2.5 text-xs ${
+                  cueControllableMods.length > 0 ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
+                }`}
+              >
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    {t('followspots.defaultInt')}
+                  </label>
+                  <SelectPopover
+                    disabled={isReadOnly}
+                    value={draftSpot.defaultIntensity ?? '100'}
+                    onChange={(val) => patchDraftSpot({ defaultIntensity: val })}
+                    options={defaultIntOptions}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    {t('followspots.defaultSize')}
+                  </label>
+                  <SelectPopover
+                    disabled={isReadOnly}
+                    value={draftSpot.defaultSize ?? 'Half Body'}
+                    onChange={(val) => patchDraftSpot({ defaultSize: val })}
+                    options={defaultSizeOptions}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    {t('followspots.defaultColor')}
+                  </label>
+                  <SelectPopover
+                    disabled={isReadOnly}
+                    value={draftSpot.defaultColor ?? 'Open'}
+                    onChange={(val) => patchDraftSpot({ defaultColor: val })}
+                    options={defaultColorOptions}
+                  />
+                </div>
+
+                {cueControllableMods.length > 0 && (
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('followspots.defaultModifiers')}
+                    </label>
+                    <div className="min-h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1 flex flex-wrap items-center gap-1">
+                      {cueControllableMods.map((m) => {
+                        const isOn = defaultActiveModCodes.includes(m.code);
+                        return (
+                          <button
+                            key={m.id}
+                            type="button"
+                            disabled={isReadOnly}
+                            onClick={() => {
+                              const next = isOn
+                                ? defaultActiveModCodes.filter((c) => c !== m.code)
+                                : [...defaultActiveModCodes, m.code];
+                              patchDraftSpot({
+                                defaultModifiers: serializeModifiersList(next, false)
+                              });
+                            }}
+                            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10.5px] font-mono font-bold transition-colors ${
+                              isOn
+                                ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
+                                : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:text-zinc-200'
+                            } disabled:opacity-40`}
+                          >
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: m.hex }}
+                            />
+                            <span>+{m.code}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <BlockApplyFooter
+                isDirty={defaultsDirty}
+                isReadOnly={isReadOnly}
+                canApplyAll={spots.length > 1}
+                isSyncedAll={defaultsSyncedAll}
+                onApply={() => applyDefaultsBlock(false)}
+                onApplyAll={() => applyDefaultsBlock(true)}
+                onDiscard={discardDefaultsBlock}
+              />
+            </div>
+
+            {/* 4. Dual-Column Color Frames: Library (Left) -> Assigned (Right) */}
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-800 pb-2.5">
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-                      {t('followspots.boomerangTitle')} — {selectedSpot.name} ({selectedSpot.frames?.length || 0})
+                      {t('followspots.boomerangTitle')} — {draftSpot.name} ({draftSpot.frames?.length || 0})
                     </h3>
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${
-                        boomerangSynced
+                        boomerangSyncedAll
                           ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                           : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
                       }`}
                     >
                       <span>
-                        {boomerangSynced
+                        {boomerangSyncedAll
                           ? `✓ ${t('followspots.syncedAllSpots')}`
                           : t('followspots.customPerSpot')}
                       </span>
@@ -808,48 +1359,14 @@ export default function SpotsBoomerangTab({
                   </p>
                 </div>
 
-                {!isReadOnly && (
-                  <div className="flex items-center gap-2 flex-wrap">
-                    {confirmCopyAll ? (
-                      <div className="flex items-center gap-1.5 bg-zinc-950 border border-[#0A84FF]/40 rounded px-2 py-0.5 text-[11px]">
-                        <span className="text-zinc-300">{t('followspots.confirmCopyAll')}</span>
-                        <button
-                          type="button"
-                          onClick={handleCopyBoomerangToAll}
-                          className="px-2 py-0.5 rounded bg-[#0A84FF] text-white font-semibold"
-                        >
-                          {t('cueSheet.confirm')}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmCopyAll(false)}
-                          className="px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300"
-                        >
-                          {t('cueSheet.cancel')}
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={spots.length <= 1}
-                        onClick={() => setConfirmCopyAll(true)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-200 disabled:opacity-40"
-                      >
-                        {copiedFeedback ? (
-                          <>
-                            <Check className="w-3 h-3 text-emerald-400" />
-                            <span className="text-emerald-400">{t('followspots.copiedSuccess')}</span>
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-3 h-3" />
-                            <span>{t('followspots.applyListAll')}</span>
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                )}
+                <div className="flex items-center gap-3 flex-wrap">
+                  <ToggleSwitch
+                    disabled={isReadOnly}
+                    checked={draftFrameShortcuts}
+                    onChange={setDraftFrameShortcuts}
+                    label={t('followspots.frameNumericShortcutsToggle')}
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
@@ -858,14 +1375,14 @@ export default function SpotsBoomerangTab({
                   <GelCatalogGrid3Col
                     compact
                     disabled={isReadOnly}
-                    loadedFrames={selectedSpot.frames || []}
-                    customGels={customGels}
+                    loadedFrames={draftSpot.frames || []}
+                    customGels={draftCustomGels}
                     onOpenCustomModal={() => setCustomModalOpen(true)}
                     onAddGel={handleAddGelToBoomerang}
                   />
                 </div>
 
-                {/* Right Column: Assigned to Followspot */}
+                {/* Right Column: Assigned Frames (aligned top-for-top with Left Column) */}
                 <div
                   onDragOver={(e) => {
                     if (!isReadOnly && e.dataTransfer.types.includes('application/x-spotcue-gel')) {
@@ -886,27 +1403,32 @@ export default function SpotsBoomerangTab({
                       } catch {}
                     }
                   }}
-                  className={`lg:col-span-5 lg:border-l lg:border-zinc-800 lg:pl-4 space-y-2.5 rounded-lg transition-colors ${
+                  className={`lg:col-span-5 lg:border-l lg:border-zinc-800 lg:pl-4 space-y-2 rounded-lg transition-colors ${
                     dropZoneActive === 'boomerang' ? 'ring-2 ring-[#0A84FF]/60 bg-[#0A84FF]/5 p-1 -m-1' : ''
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="h-5 flex items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                      {t('followspots.assignedColumn', { name: selectedSpot.name })}
-                    </span>
-                    <span className="text-[10px] text-zinc-500">
-                      {t('followspots.dragOrClickHint')}
+                      {t('followspots.assignedColumn', { name: draftSpot.name })}
                     </span>
                   </div>
 
-                  <div className="divide-y divide-zinc-800/80 border border-zinc-800 rounded-lg bg-zinc-950 overflow-hidden max-h-[360px] overflow-y-auto">
-                    {(selectedSpot.frames || []).map((frame, idx) => {
+                  <div className="h-[30px] flex items-center justify-between gap-2 text-[11px] text-zinc-500">
+                    <span>{t('followspots.dragOrClickHint')}</span>
+                    <span className="text-[10px] font-semibold text-amber-400/90">
+                      {t('followspots.defaultStarHint')}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-zinc-800/80 border border-zinc-800 rounded-lg bg-zinc-950 overflow-hidden max-h-[300px] overflow-y-auto">
+                    {(draftSpot.frames || []).map((frame, idx) => {
                       const isOpenSlot = frame.brand === 'Open' && idx === 0;
                       const isDefault =
-                        String(selectedSpot.defaultColor ?? '').trim().toLowerCase() ===
+                        String(draftSpot.defaultColor ?? '').trim().toLowerCase() ===
                         String(frame.code || '').trim().toLowerCase();
                       const showCode =
                         frame.code.trim().toLowerCase() !== frame.slot.trim().toLowerCase();
+                      const numKey = isOpenSlot ? '0' : frame.slot.replace(/^F/i, '');
 
                       return (
                         <div
@@ -931,8 +1453,11 @@ export default function SpotsBoomerangTab({
                             {!isReadOnly && !isOpenSlot ? (
                               <GripVertical className="w-3.5 h-3.5 text-zinc-600 cursor-grab shrink-0" />
                             ) : (
-                              <span className="w-3.5 shrink-0 font-mono text-[10px] text-zinc-600 text-center">
-                                {isOpenSlot ? '0' : ''}
+                              <span className="w-3.5 shrink-0" />
+                            )}
+                            {draftFrameShortcuts && (
+                              <span className="w-4 h-4 rounded bg-zinc-900 border border-zinc-700/80 font-mono text-[10px] font-bold text-zinc-400 flex items-center justify-center shrink-0">
+                                {numKey}
                               </span>
                             )}
                             <FrameSwatch
@@ -941,7 +1466,7 @@ export default function SpotsBoomerangTab({
                               refImage={frame.refImage || ''}
                               sizeClass="w-3.5 h-3.5"
                             />
-                            <span className="ml-1 inline-flex items-baseline gap-1.5 shrink-0">
+                            <span className="ml-0.5 inline-flex items-baseline gap-1.5 shrink-0">
                               <span className="font-mono font-black text-zinc-100">
                                 {frame.slot}
                               </span>
@@ -960,7 +1485,7 @@ export default function SpotsBoomerangTab({
                               disabled={isReadOnly}
                               title={isDefault ? t('followspots.defaultBadge') : t('followspots.setAsDefault')}
                               onClick={() =>
-                                updateSpot(selectedSpot.id, {
+                                patchDraftSpot({
                                   defaultColor: isDefault ? '' : frame.code
                                 })
                               }
@@ -984,25 +1509,35 @@ export default function SpotsBoomerangTab({
                   </div>
                 </div>
               </div>
+
+              <BlockApplyFooter
+                isDirty={framesDirty}
+                isReadOnly={isReadOnly}
+                canApplyAll={spots.length > 1}
+                isSyncedAll={boomerangSyncedAll}
+                onApply={() => applyFramesBlock(false)}
+                onApplyAll={() => applyFramesBlock(true)}
+                onDiscard={discardFramesBlock}
+              />
             </div>
 
-            {/* 3. Dual-Column Beam Sizes: Library (Left) -> Assigned (Right) */}
+            {/* 5. Dual-Column Beam Sizes: Library (Left) -> Assigned (Right) */}
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-800 pb-2.5">
                 <div>
                   <div className="flex items-center gap-2 flex-wrap">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-                      {t('followspots.beamSizesTitle')} — {selectedSpot.name} ({spotBeamSizes.length})
+                      {t('followspots.beamSizesTitle')} — {draftSpot.name} ({spotBeamSizes.length})
                     </h3>
                     <span
                       className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${
-                        beamsSynced
+                        beamsSyncedAll
                           ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                           : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
                       }`}
                     >
                       <span>
-                        {beamsSynced
+                        {beamsSyncedAll
                           ? `✓ ${t('followspots.syncedAllSpots')}`
                           : t('followspots.customPerSpot')}
                       </span>
@@ -1016,48 +1551,25 @@ export default function SpotsBoomerangTab({
                 <div className="flex items-center gap-3 flex-wrap">
                   <ToggleSwitch
                     disabled={isReadOnly}
-                    checked={beamNumericShortcuts}
-                    onChange={(val) =>
-                      onUpdateProject((proj) => ({ ...proj, beamNumericShortcuts: val }))
-                    }
+                    checked={draftBeamShortcuts}
+                    onChange={setDraftBeamShortcuts}
                     label={t('followspots.numericShortcutsToggle')}
                   />
-
-                  {!isReadOnly && (
-                    <button
-                      type="button"
-                      disabled={spots.length <= 1}
-                      onClick={handleApplyBeamSizesToAll}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-200 disabled:opacity-40"
-                    >
-                      {beamCopiedFeedback ? (
-                        <>
-                          <Check className="w-3 h-3 text-emerald-400" />
-                          <span className="text-emerald-400">{t('followspots.copiedSuccess')}</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3" />
-                          <span>{t('followspots.applyListAll')}</span>
-                        </>
-                      )}
-                    </button>
-                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
                 {/* Left Column: Show Beam Size Library */}
-                <div className="lg:col-span-7 space-y-2.5">
-                  <div className="flex items-center justify-between gap-2">
+                <div className="lg:col-span-7 space-y-2">
+                  <div className="h-5 flex items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                      {t('followspots.beamLibraryColumn')} ({showBeamLibrary.length})
+                      {t('followspots.beamLibraryColumn')} ({draftBeamLibrary.length})
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[260px] overflow-y-auto pr-0.5">
-                    {showBeamLibrary.map((sz, idx) => {
-                      const item = resolveBeamSize(sz, showBeamLibrary);
+                    {draftBeamLibrary.map((sz, idx) => {
+                      const item = resolveBeamSize(sz, draftBeamLibrary);
                       const isAssigned = assignedBeamCodeSet.has(item.code.toLowerCase());
                       return (
                         <div
@@ -1097,7 +1609,7 @@ export default function SpotsBoomerangTab({
                                 <Plus className="w-3.5 h-3.5" />
                               </button>
                             )}
-                            {!isReadOnly && showBeamLibrary.length > 1 && (
+                            {!isReadOnly && draftBeamLibrary.length > 1 && (
                               <InlineConfirmDelete
                                 confirmLabel={t('cueSheet.confirm')}
                                 onConfirm={() => deleteCustomBeamFromLibrary(idx)}
@@ -1162,9 +1674,9 @@ export default function SpotsBoomerangTab({
                     dropZoneActive === 'beams' ? 'ring-2 ring-[#0A84FF]/60 bg-[#0A84FF]/5 p-1 -m-1' : ''
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="h-5 flex items-center justify-between gap-2">
                     <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-                      {t('followspots.assignedColumn', { name: selectedSpot.name })}
+                      {t('followspots.assignedColumn', { name: draftSpot.name })}
                     </span>
                     <span className="text-[10px] text-zinc-500">
                       {t('followspots.dragOrClickHint')}
@@ -1173,9 +1685,9 @@ export default function SpotsBoomerangTab({
 
                   <div className="divide-y divide-zinc-800/80 border border-zinc-800 rounded-lg bg-zinc-950 overflow-hidden max-h-[300px] overflow-y-auto">
                     {spotBeamSizes.map((sz, idx) => {
-                      const item = resolveBeamSize(sz, showBeamLibrary);
+                      const item = resolveBeamSize(sz, draftBeamLibrary);
                       const isDefault =
-                        resolveBeamSize(selectedSpot.defaultSize || '', showBeamLibrary).value.toLowerCase() ===
+                        resolveBeamSize(draftSpot.defaultSize || '', draftBeamLibrary).value.toLowerCase() ===
                         item.value.toLowerCase();
 
                       return (
@@ -1201,7 +1713,7 @@ export default function SpotsBoomerangTab({
                             {!isReadOnly && (
                               <GripVertical className="w-3.5 h-3.5 text-zinc-600 cursor-grab shrink-0" />
                             )}
-                            {beamNumericShortcuts && (
+                            {draftBeamShortcuts && (
                               <span className="w-4 h-4 rounded bg-zinc-900 border border-zinc-700/80 font-mono text-[10px] font-bold text-zinc-400 flex items-center justify-center shrink-0">
                                 {idx + 1}
                               </span>
@@ -1218,7 +1730,7 @@ export default function SpotsBoomerangTab({
                               disabled={isReadOnly}
                               title={isDefault ? t('followspots.defaultBadge') : t('followspots.setAsDefault')}
                               onClick={() =>
-                                updateSpot(selectedSpot.id, {
+                                patchDraftSpot({
                                   defaultSize: isDefault ? '' : item.value
                                 })
                               }
@@ -1242,6 +1754,16 @@ export default function SpotsBoomerangTab({
                   </div>
                 </div>
               </div>
+
+              <BlockApplyFooter
+                isDirty={beamsDirty}
+                isReadOnly={isReadOnly}
+                canApplyAll={spots.length > 1}
+                isSyncedAll={beamsSyncedAll}
+                onApply={() => applyBeamsBlock(false)}
+                onApplyAll={() => applyBeamsBlock(true)}
+                onDiscard={discardBeamsBlock}
+              />
             </div>
           </div>
         )}

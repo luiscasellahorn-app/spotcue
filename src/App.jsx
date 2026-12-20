@@ -499,6 +499,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
       defaultTimeMode: 'tc',
       intensityFormat: 'off_full',
       beamNumericShortcuts: true,
+      frameNumericShortcuts: true,
       customGels: [],
       beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
       stagePositions: DEFAULT_STAGE_POSITIONS.map((p) => ({ ...p })),
@@ -782,6 +783,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
         defaultTimeMode: 'tc',
         intensityFormat: 'off_full',
         beamNumericShortcuts: true,
+      frameNumericShortcuts: true,
         customGels: [],
         beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
         stagePositions: DEFAULT_STAGE_POSITIONS.map((p) => ({ ...p })),
@@ -1284,11 +1286,12 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
           }
           const liveTrack = computeProjectTracking(workingProj);
           const cellTrack = liveTrack[cue.id]?.[spotId] || null;
+          const cmpVal = fieldKey === 'modifiers' && normVal === 'none' ? '' : normVal;
           if (
             !prevAction.cmd &&
             cellTrack?.isTracked &&
             !['time', 'spotNotes'].includes(fieldKey) &&
-            String(cellTrack.effective?.[fieldKey] || '').trim().toLowerCase() === normVal
+            String(cellTrack.effective?.[fieldKey] || '').trim().toLowerCase() === cmpVal
           ) {
             return;
           }

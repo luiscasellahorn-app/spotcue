@@ -294,6 +294,10 @@ export default function PrintExportView({
 
           const sizeRaw = act.size || (inherit ? eff.size : '');
           const colorCode = act.color || (inherit ? eff.color : '');
+          const modStr =
+            String(act.modifiers || '').toUpperCase() === 'NONE'
+              ? ''
+              : act.modifiers || (inherit ? eff.modifiers : '');
 
           row.push(
             cmdLabel,
@@ -302,7 +306,7 @@ export default function PrintExportView({
             act.intensity || (inherit ? eff.intensity : ''),
             act.time || '',
             sizeRaw ? translateBeamSize(sizeRaw, exportLang) : '',
-            colorCode ? formatFrameLabel(sp, colorCode) : '',
+            colorCode || modStr ? formatFrameLabel(sp, colorCode, modStr) : '',
             act.spotNotes || ''
           );
         });

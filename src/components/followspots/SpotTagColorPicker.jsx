@@ -81,7 +81,7 @@ export default function SpotTagColorPicker({
   const rgb = hexToRgb(value);
 
   return (
-    <div className="flex items-center gap-1.5 h-[30px]">
+    <div className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 flex items-center justify-between gap-1.5">
       {primary4.map((hex) => {
         const active = String(value).toLowerCase() === hex.toLowerCase();
         return (
@@ -90,10 +90,10 @@ export default function SpotTagColorPicker({
             type="button"
             disabled={disabled}
             onClick={() => onChange?.(hex)}
-            className={`w-5 h-5 rounded-full border-2 transition-transform shrink-0 ${
+            className={`w-4 h-4 rounded-full transition-all shrink-0 ${
               active
-                ? 'border-white scale-110'
-                : 'border-transparent opacity-75 hover:opacity-100'
+                ? 'ring-2 ring-white ring-offset-1 ring-offset-zinc-950 opacity-100'
+                : 'opacity-75 hover:opacity-100'
             } disabled:opacity-40`}
             style={{ backgroundColor: hex }}
           />
@@ -106,14 +106,14 @@ export default function SpotTagColorPicker({
         disabled={disabled}
         onClick={() => !disabled && setOpen((v) => !v)}
         title={t('followspots.moreColorsTitle')}
-        className={`w-5 h-5 rounded-full border flex items-center justify-center transition-all shrink-0 ${
+        className={`w-4 h-4 rounded-full border flex items-center justify-center transition-all shrink-0 ${
           isCustomColor
-            ? 'border-white scale-110 text-white shadow-sm'
-            : 'border-zinc-600 bg-zinc-950 hover:border-zinc-400 text-zinc-300'
+            ? 'border-white ring-2 ring-white ring-offset-1 ring-offset-zinc-950 text-white'
+            : 'border-zinc-600 bg-zinc-900 hover:border-zinc-400 text-zinc-300'
         } disabled:opacity-40`}
         style={isCustomColor ? { backgroundColor: value } : undefined}
       >
-        <Plus className="w-3 h-3" />
+        <Plus className="w-2.5 h-2.5" />
       </button>
 
       {open &&
