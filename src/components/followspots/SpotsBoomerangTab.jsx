@@ -1016,7 +1016,7 @@ export default function SpotsBoomerangTab({
               </div>
 
               <div className="space-y-3 text-xs">
-                {/* Row 1: Name (2) + Position (3) + Fixture Model (4/5) + Tag Color (3/2) */}
+                {/* Row 1: Name (2) + Position (3) + Assigned Operator (4/5) + Tag Color (3/2) */}
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                   <div className="sm:col-span-2 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
@@ -1046,90 +1046,6 @@ export default function SpotsBoomerangTab({
 
                   <div className="sm:col-span-4 lg:col-span-5 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.fixtureModel')}
-                    </label>
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      value={draftSpot.fixtureModel || ''}
-                      onChange={(e) => patchDraftSpot({ fixtureModel: e.target.value })}
-                      placeholder="e.g. Robert Juliat Cyrano 2500W"
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-3 lg:col-span-2 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.columnAccent')}
-                    </label>
-                    <SpotTagColorPicker
-                      disabled={isReadOnly}
-                      value={draftSpot.accent}
-                      onChange={(hex) => patchDraftSpot({ accent: hex })}
-                    />
-                  </div>
-                </div>
-
-                {/* Row 2: Optics (4) + Throw (3) + Trim (3) + Angle (2) */}
-                <div className="grid grid-cols-2 sm:grid-cols-12 gap-2.5">
-                  <div className="col-span-2 sm:col-span-4 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.lensOptics')}
-                    </label>
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      value={draftSpot.lensSetup || ''}
-                      onChange={(e) => patchDraftSpot({ lensSetup: e.target.value })}
-                      placeholder="e.g. 7°–14.5° · Soft Frost"
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-                    />
-                  </div>
-                  <div className="sm:col-span-3 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.throwDistance')}
-                    </label>
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      value={draftSpot.throwDistance || ''}
-                      onChange={(e) => patchDraftSpot({ throwDistance: e.target.value })}
-                      placeholder="e.g. 32 m"
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-                    />
-                  </div>
-                  <div className="sm:col-span-3 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.trimHeight')}
-                    </label>
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      value={draftSpot.trimHeight || ''}
-                      onChange={(e) => patchDraftSpot({ trimHeight: e.target.value })}
-                      placeholder="e.g. 12.5 m"
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-                    />
-                  </div>
-                  <div className="sm:col-span-2 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.beamAngle')}
-                    </label>
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      value={draftSpot.beamAngle || ''}
-                      onChange={(e) => patchDraftSpot({ beamAngle: e.target.value })}
-                      placeholder="e.g. 24°"
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-                    />
-                  </div>
-                </div>
-
-                {/* Row 3: Assigned Operator (4) + Power / Circuit (3) + DMX Address (2) + Intercom (3) */}
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                  <div className="sm:col-span-4 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('followspots.assignedOperator')}
                     </label>
                     <div className="flex items-center gap-1.5">
@@ -1151,7 +1067,90 @@ export default function SpotsBoomerangTab({
                     </div>
                   </div>
 
-                  <div className="sm:col-span-3 space-y-1">
+                  <div className="sm:col-span-3 lg:col-span-2 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('followspots.columnAccent')}
+                    </label>
+                    <SpotTagColorPicker
+                      disabled={isReadOnly}
+                      value={draftSpot.accent}
+                      onChange={(hex) => patchDraftSpot({ accent: hex })}
+                    />
+                  </div>
+                </div>
+
+                {/* Row 2: Fixture Model + Lens / Optics + Throw + Trim + Angle */}
+                <div className="grid grid-cols-2 sm:grid-cols-[2.2fr_1.7fr_1fr_1fr_0.9fr] gap-2.5">
+                  <div className="col-span-2 sm:col-span-1 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('followspots.fixtureModel')}
+                    </label>
+                    <input
+                      type="text"
+                      disabled={isReadOnly}
+                      value={draftSpot.fixtureModel || ''}
+                      onChange={(e) => patchDraftSpot({ fixtureModel: e.target.value })}
+                      placeholder="e.g. Robert Juliat Cyrano 2500W"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                    />
+                  </div>
+                  <div className="col-span-2 sm:col-span-1 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('followspots.lensOptics')}
+                    </label>
+                    <input
+                      type="text"
+                      disabled={isReadOnly}
+                      value={draftSpot.lensSetup || ''}
+                      onChange={(e) => patchDraftSpot({ lensSetup: e.target.value })}
+                      placeholder="e.g. 7°–14.5° · Soft Frost"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                    />
+                  </div>
+                  <div className="col-span-1 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('followspots.throwDistance')}
+                    </label>
+                    <input
+                      type="text"
+                      disabled={isReadOnly}
+                      value={draftSpot.throwDistance || ''}
+                      onChange={(e) => patchDraftSpot({ throwDistance: e.target.value })}
+                      placeholder="e.g. 32 m"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                    />
+                  </div>
+                  <div className="col-span-1 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('followspots.trimHeight')}
+                    </label>
+                    <input
+                      type="text"
+                      disabled={isReadOnly}
+                      value={draftSpot.trimHeight || ''}
+                      onChange={(e) => patchDraftSpot({ trimHeight: e.target.value })}
+                      placeholder="e.g. 12.5 m"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                    />
+                  </div>
+                  <div className="col-span-2 sm:col-span-1 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
+                      {t('followspots.beamAngle')}
+                    </label>
+                    <input
+                      type="text"
+                      disabled={isReadOnly}
+                      value={draftSpot.beamAngle || ''}
+                      onChange={(e) => patchDraftSpot({ beamAngle: e.target.value })}
+                      placeholder="e.g. 24°"
+                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                    />
+                  </div>
+                </div>
+
+                {/* Row 3: Power / Circuit (5) + DMX Address (3) + Intercom (4) */}
+                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                  <div className="sm:col-span-5 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('followspots.powerCircuit')}
                     </label>
@@ -1165,7 +1164,7 @@ export default function SpotsBoomerangTab({
                     />
                   </div>
 
-                  <div className="sm:col-span-2 space-y-1">
+                  <div className="sm:col-span-3 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('followspots.dmxAddress')}
                     </label>
@@ -1179,7 +1178,7 @@ export default function SpotsBoomerangTab({
                     />
                   </div>
 
-                  <div className="sm:col-span-3 space-y-1">
+                  <div className="sm:col-span-4 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('followspots.intercomChannel')}
                     </label>

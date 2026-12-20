@@ -16,18 +16,18 @@ export default function ModuleHeader({
   return (
     <header
       className={`no-print shrink-0 border-b border-zinc-800 bg-zinc-900/60 px-6 ${
-        hasTabs ? 'pt-3.5 pb-0' : 'py-3.5'
+        hasTabs ? 'pt-4 pb-0' : 'py-4'
       }`}
     >
       <div className={`${containerClass} flex flex-wrap items-center justify-between gap-3`}>
-        <div className="min-w-0 space-y-0.5">
+        <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="text-base font-bold text-zinc-100 tracking-tight truncate">
+            <h1 className="text-lg font-extrabold text-zinc-50 tracking-tight truncate">
               {title}
             </h1>
             {badge}
           </div>
-          {subtitle && <p className="text-xs text-zinc-400">{subtitle}</p>}
+          {subtitle && <p className="text-[12.5px] text-zinc-400">{subtitle}</p>}
         </div>
 
         {actions && (
@@ -38,7 +38,7 @@ export default function ModuleHeader({
       {hasTabs && (
         <nav
           aria-label={title}
-          className={`${containerClass} mt-3 flex items-center gap-6`}
+          className={`${containerClass} mt-3.5 flex items-center gap-7`}
         >
           {subTabs.map((tab) => {
             const isActive = tab.value === activeSubTab;
@@ -47,7 +47,7 @@ export default function ModuleHeader({
                 key={tab.value}
                 type="button"
                 onClick={() => onChangeSubTab?.(tab.value)}
-                className={`relative inline-flex items-center gap-2 pb-2.5 text-xs font-semibold transition-colors border-b-2 -mb-px ${
+                className={`relative inline-flex items-center gap-2 pb-2.5 text-[13px] font-semibold transition-colors border-b-2 -mb-px ${
                   isActive
                     ? 'text-white border-[#0A84FF]'
                     : 'text-zinc-400 hover:text-zinc-100 border-transparent'

@@ -69,7 +69,8 @@ export default function TopBar({
     }
   }, [isShowMode, isPreviewingHistory]);
 
-  let borderClasses = 'border-b border-zinc-800';
+  let borderClasses =
+    'border-b border-zinc-800/95 shadow-[0_1px_0_rgba(255,255,255,0.03),0_4px_12px_rgba(0,0,0,0.4)]';
   if (isShowMode) {
     borderClasses = 'border-b-2 border-rose-500 shadow-[0_1px_14px_rgba(244,63,94,0.32)]';
   } else if (isDirty && !isPreviewingHistory && activeProject) {
@@ -90,14 +91,14 @@ export default function TopBar({
 
   return (
     <header
-      className={`no-print h-8 shrink-0 bg-zinc-950 px-3 flex items-center justify-between select-none z-30 transition-colors ${borderClasses}`}
+      className={`no-print h-11 shrink-0 bg-zinc-950 px-4 flex items-center justify-between select-none z-30 transition-colors ${borderClasses}`}
     >
-      {/* Left: Compact SpotCue text + Active Project Identity + Grouped Status/Save/Export */}
-      <div className="flex items-center gap-2 min-w-0">
+      {/* Left: SpotCue wordmark + Active Project Identity + Grouped Status/Save/Export */}
+      <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           onClick={onNavigateHome}
-          className="font-extrabold text-[13px] tracking-tight text-white hover:text-zinc-200 transition-colors shrink-0"
+          className="font-black text-[15px] tracking-tight text-white hover:text-zinc-200 transition-colors shrink-0"
           title={t('app.tagline')}
         >
           {t('app.name')}
@@ -105,19 +106,19 @@ export default function TopBar({
 
         {activeProject ? (
           <>
-            <span className="h-3.5 w-px bg-zinc-800 shrink-0" />
-            <div className="flex items-center gap-1.5 min-w-0">
+            <span className="h-4 w-px bg-zinc-800 shrink-0" />
+            <div className="flex items-center gap-2.5 min-w-0">
               <ProjectAvatar
                 logoImage={activeProject.logoImage}
                 logoText={activeProject.logoText}
                 logoColor={activeProject.logoColor}
-                sizeClass="w-4 h-4"
+                sizeClass="w-5 h-5"
               />
-              <span className="text-xs font-bold text-zinc-100 truncate max-w-[160px] sm:max-w-[240px]">
+              <span className="text-[13.5px] font-bold text-zinc-100 truncate max-w-[180px] sm:max-w-[260px]">
                 {activeProject.title}
               </span>
               {activeProject.venue && (
-                <span className="hidden md:inline text-[11px] font-normal text-zinc-400 truncate max-w-[180px]">
+                <span className="hidden md:inline text-xs font-normal text-zinc-400 truncate max-w-[200px]">
                   {activeProject.venue}
                 </span>
               )}
@@ -129,38 +130,38 @@ export default function TopBar({
                   type="button"
                   onClick={() => setPreShowOpen((v) => !v)}
                   title={t('preShow.title')}
-                  className={`hidden sm:inline-flex items-center gap-1 px-1.5 py-0.2 rounded border text-[10px] font-medium transition-colors shrink-0 ${
+                  className={`hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold transition-colors shrink-0 ${
                     preShowOpen
                       ? 'bg-[#0A84FF]/20 border-[#0A84FF] text-white'
                       : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-700/90 text-zinc-200'
                   }`}
                 >
                   <span>{activeProject.activeCast}</span>
-                  <ChevronDown className="w-2.5 h-2.5 text-zinc-400" />
+                  <ChevronDown className="w-3 h-3 text-zinc-400" />
                 </button>
               ) : (
-                <span className="hidden sm:inline-flex items-center px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-700/90 text-[10px] font-medium text-zinc-200 shrink-0">
+                <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-700/90 text-[11px] font-semibold text-zinc-200 shrink-0">
                   {activeProject.activeCast}
                 </span>
               )}
 
               {/* Version as clean plain monospace text */}
-              <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-zinc-400 shrink-0">
+              <span className="inline-flex items-center gap-1 font-mono text-xs tabular-nums text-zinc-400 shrink-0">
                 <span>{activeProject.currentVersion || t('app.draft')}</span>
-                {isSealed && <Lock className="w-2.5 h-2.5 text-emerald-400" />}
+                {isSealed && <Lock className="w-3 h-3 text-emerald-400" />}
               </span>
 
               {/* Saved/Edited + Save + Export grouped right next to version */}
               {!isShowMode && !isPreviewingHistory && (
                 <>
-                  <span className="h-3.5 w-px bg-zinc-800 shrink-0 mx-0.5" />
+                  <span className="h-4 w-px bg-zinc-800 shrink-0 mx-0.5" />
                   <span
-                    className={`inline-flex items-center gap-1 text-[11px] font-medium shrink-0 ${
+                    className={`inline-flex items-center gap-1.5 text-xs font-medium shrink-0 ${
                       isDirty ? 'text-amber-400' : 'text-emerald-400'
                     }`}
                   >
                     <span
-                      className={`w-1.5 h-1.5 rounded-full ${
+                      className={`w-2 h-2 rounded-full ${
                         isDirty ? 'bg-amber-400' : 'bg-emerald-400'
                       }`}
                     />
@@ -170,14 +171,14 @@ export default function TopBar({
                   <button
                     type="button"
                     onClick={onOpenSaveModal}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold transition-colors shrink-0 ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors shrink-0 ${
                       isDirty
                         ? 'bg-[#0A84FF] hover:bg-[#409CFF] text-white shadow-sm'
                         : 'bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white border border-zinc-800'
                     }`}
                     title="Save version (⌘S / Ctrl+S)"
                   >
-                    <Save className="w-3 h-3" />
+                    <Save className="w-3.5 h-3.5" />
                     <span>{t('app.save')}</span>
                   </button>
 
@@ -186,13 +187,13 @@ export default function TopBar({
                       type="button"
                       onClick={onOpenExport}
                       title={t('app.exportTooltip')}
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border transition-colors shrink-0 ${
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium border transition-colors shrink-0 ${
                         activeView === 'print'
                           ? 'bg-zinc-800 text-white border-zinc-600'
                           : 'bg-zinc-900/60 hover:bg-zinc-800 text-zinc-400 hover:text-zinc-200 border-zinc-800/90'
                       }`}
                     >
-                      <Printer className="w-3 h-3" />
+                      <Printer className="w-3.5 h-3.5" />
                       <span>{t('app.exportBtn')}</span>
                     </button>
                   )}

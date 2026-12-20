@@ -81,7 +81,7 @@ export default function SpotTagColorPicker({
   const rgb = hexToRgb(value);
 
   return (
-    <div className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 flex items-center justify-between gap-1.5">
+    <div className="h-[31px] flex items-center justify-start gap-2 pl-0.5">
       {primary4.map((hex) => {
         const active = String(value).toLowerCase() === hex.toLowerCase();
         return (
@@ -90,10 +90,10 @@ export default function SpotTagColorPicker({
             type="button"
             disabled={disabled}
             onClick={() => onChange?.(hex)}
-            className={`w-4 h-4 rounded-full transition-all shrink-0 ${
+            className={`w-[18px] h-[18px] rounded-full transition-all shrink-0 ${
               active
-                ? 'ring-2 ring-white ring-offset-1 ring-offset-zinc-950 opacity-100'
-                : 'opacity-75 hover:opacity-100'
+                ? 'ring-2 ring-white ring-offset-2 ring-offset-zinc-900 opacity-100 scale-105'
+                : 'opacity-75 hover:opacity-100 hover:scale-105'
             } disabled:opacity-40`}
             style={{ backgroundColor: hex }}
           />
@@ -106,14 +106,14 @@ export default function SpotTagColorPicker({
         disabled={disabled}
         onClick={() => !disabled && setOpen((v) => !v)}
         title={t('followspots.moreColorsTitle')}
-        className={`w-4 h-4 rounded-full border flex items-center justify-center transition-all shrink-0 ${
+        className={`w-[18px] h-[18px] rounded-full border flex items-center justify-center transition-all shrink-0 ${
           isCustomColor
-            ? 'border-white ring-2 ring-white ring-offset-1 ring-offset-zinc-950 text-white'
-            : 'border-zinc-600 bg-zinc-900 hover:border-zinc-400 text-zinc-300'
+            ? 'border-white ring-2 ring-white ring-offset-2 ring-offset-zinc-900 text-white scale-105'
+            : 'border-zinc-600 bg-zinc-800/80 hover:border-zinc-400 text-zinc-300'
         } disabled:opacity-40`}
         style={isCustomColor ? { backgroundColor: value } : undefined}
       >
-        <Plus className="w-2.5 h-2.5" />
+        <Plus className="w-3 h-3" />
       </button>
 
       {open &&
