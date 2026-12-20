@@ -606,6 +606,11 @@ export default function PrintSheetPreview({
                   </td>
                   <td className="border border-zinc-300 px-2 py-1.5 font-mono">
                     {spot.intercomChannel || '—'}
+                    {spot.radioChannel ? (
+                      <div className="text-[9px] text-zinc-500 mt-0.5">
+                        Radio: {spot.radioChannel}
+                      </div>
+                    ) : null}
                   </td>
                   <td className="border border-zinc-300 px-2 py-1.5">
                     <div className="flex flex-wrap gap-1">

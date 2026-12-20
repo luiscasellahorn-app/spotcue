@@ -81,7 +81,7 @@ export default function SpotTagColorPicker({
   const rgb = hexToRgb(value);
 
   return (
-    <div className="h-[31px] flex items-center justify-start gap-2 pl-0.5">
+    <div className="h-[31px] flex items-center justify-start gap-2 pl-1.5 pr-1">
       {primary4.map((hex) => {
         const active = String(value).toLowerCase() === hex.toLowerCase();
         return (

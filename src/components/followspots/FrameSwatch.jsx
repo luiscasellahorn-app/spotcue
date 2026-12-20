@@ -20,7 +20,7 @@ function hexToRgba(hex, alpha = 1) {
 }
 
 const DIFFUSED_RADIAL_MASK =
-  'radial-gradient(circle closest-side, rgba(0,0,0,1) 0%, rgba(0,0,0,0.92) 28%, rgba(0,0,0,0.65) 52%, rgba(0,0,0,0.25) 76%, rgba(0,0,0,0) 100%)';
+  'radial-gradient(circle closest-side, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 34%, rgba(0,0,0,0.6) 58%, rgba(0,0,0,0.2) 80%, rgba(0,0,0,0) 100%)';
 
 export default function FrameSwatch({
   hex = '#FFFFFF',
@@ -40,7 +40,7 @@ export default function FrameSwatch({
             WebkitMaskImage: DIFFUSED_RADIAL_MASK,
             maskImage: DIFFUSED_RADIAL_MASK
           }}
-          className={`${sizeClass} rounded-full object-cover shrink-0 scale-[1.18] mx-[0.5px] ${className}`}
+          className={`${sizeClass} rounded-full object-cover shrink-0 scale-[1.28] mx-[0.5px] ${className}`}
         />
       );
     }
@@ -48,12 +48,11 @@ export default function FrameSwatch({
     if (hex2) {
       return (
         <span
-          className={`${sizeClass} rounded-full shrink-0 inline-block scale-[1.18] mx-[0.5px] ${className}`}
+          className={`${sizeClass} rounded-full shrink-0 inline-block scale-[1.28] mx-[0.5px] ${className}`}
           style={{
             background: `linear-gradient(135deg, ${hex} 50%, ${hex2} 50%)`,
             WebkitMaskImage: DIFFUSED_RADIAL_MASK,
-            maskImage: DIFFUSED_RADIAL_MASK,
-            boxShadow: `0 0 4px 0.5px ${hexToRgba(hex, 0.4)}`
+            maskImage: DIFFUSED_RADIAL_MASK
           }}
         />
       );
@@ -61,16 +60,15 @@ export default function FrameSwatch({
 
     return (
       <span
-        className={`${sizeClass} rounded-full shrink-0 inline-block scale-[1.18] mx-[0.5px] ${className}`}
+        className={`${sizeClass} rounded-full shrink-0 inline-block scale-[1.28] mx-[0.5px] ${className}`}
         style={{
           background: `radial-gradient(circle closest-side, ${hexToRgba(hex, 1)} 0%, ${hexToRgba(
             hex,
-            0.94
-          )} 28%, ${hexToRgba(hex, 0.68)} 50%, ${hexToRgba(hex, 0.28)} 74%, ${hexToRgba(
+            0.96
+          )} 34%, ${hexToRgba(hex, 0.6)} 58%, ${hexToRgba(hex, 0.2)} 80%, ${hexToRgba(
             hex,
-            0.07
-          )} 90%, ${hexToRgba(hex, 0)} 100%)`,
-          boxShadow: `0 0 4px 0.5px ${hexToRgba(hex, 0.42)}`
+            0
+          )} 100%)`
         }}
       />
     );

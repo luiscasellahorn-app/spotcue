@@ -349,6 +349,11 @@ export const en = {
     throwDistance: 'Throw Distance',
     beamAngle: 'Angle',
     trimHeight: 'Trim Height',
+    radioChannel: 'Radio / Handy',
+    duplicateSpotTitle: 'Duplicate followspot',
+    copySuffix: 'Copy',
+    searchOrCreateOp: 'Search or type new operator...',
+    manageCrewFooter: 'Manage / add in Crew',
     privateContactsTitle: 'Private Contact Details (Never exports to .spotcue/CSV)',
     phoneLabel: 'Phone / WhatsApp'
   },
@@ -445,7 +450,9 @@ export const en = {
     visualPlaceholder: 'Costume / visual reference...',
     keepTextInCues: 'Keep text in cues',
     deleteFromCues: 'Delete from cues',
-    duplicateNameError: 'Name already exists'
+    duplicateNameError: 'Name already exists',
+    archivedPerformersGroup: 'From archived casts ({{count}})',
+    newBlankCastHint: 'Blank lineup — all show characters ready to assign.'
   },
   preShow: {
     title: 'Pre-Show Check',

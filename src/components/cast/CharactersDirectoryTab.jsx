@@ -1,8 +1,10 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Search, Upload, Trash2, AlertTriangle } from 'lucide-react';
 import SelectPopover from '../ui/SelectPopover';
 import ToggleSwitch from '../ui/ToggleSwitch';
 import InlineConfirmDelete from '../ui/InlineConfirmDelete';
+import BlockApplyFooter from '../ui/BlockApplyFooter';
+import CardStatusBadges from '../ui/CardStatusBadges';
 import PerformerPicker from './PerformerPicker';
 import { CHARACTER_CATEGORIES, getInitials } from '../../utils/castModel';
 import { generateId, resizeProjectLogoFile } from '../../utils/storage';
@@ -22,13 +24,29 @@ function getCharCategoryLabel(cat, t) {
   }
 }
 
+function buildCharSheetSlice(ch) {
+  return {
+    name: ch?.name || '',
+    category: ch?.category || 'Principal',
+    visualId: ch?.visualId || '',
+    photoImage: ch?.photoImage || '',
+  };
+}
+
+function buildCharCastsMap(ch, casts) {
+  const map = {};
+  (casts || []).forEach((c) => {
+    map[c.name] = (ch?.casts || {})[c.name] || '';
+  });
+  return map;
+}
+
 export default function CharactersDirectoryTab({
-  draft,
-  setDraft,
-  cues = [],
+  project,
   selectedCharId,
   setSelectedCharId,
   isReadOnly = false,
+  onUpdateProject,
   t,
 }) {
   const [search, setSearch] = useState('');
@@ -36,13 +54,16 @@ export default function CharactersDirectoryTab({
   const [newCharName, setNewCharName] = useState('');
   const [showArchivedCasts, setShowArchivedCasts] = useState(false);
   const [photoError, setPhotoError] = useState('');
-  const [dupError, setDupError] = useState('');
+  const [railDupError, setRailDupError] = useState('');
+  const [sheetDupError, setSheetDupError] = useState('');
   const [deleteStep, setDeleteStep] = useState(false);
   const fileInputRef = useRef(null);
 
-  const characters = draft.characters || [];
-  const casts = draft.casts || [];
-  const performers = draft.performers || [];
+  const characters = project?.characters || [];
+  const casts = project?.casts || [];
+  const performers = project?.performers || [];
+  const cues = project?.cues || [];
+  const activeCast = project?.activeCast || '';
 
   const filteredChars = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -66,9 +87,45 @@ export default function CharactersDirectoryTab({
   );
 
   const visibleCasts = useMemo(
-    () =>
-      casts.filter((c) => showArchivedCasts || c.status !== 'archived'),
+    () => casts.filter((c) => showArchivedCasts || c.status !== 'archived'),
     [casts, showArchivedCasts]
+  );
+
+  // --- Card 1 Buffered Draft (Character Sheet) ---
+  const committedSheet = useMemo(
+    () => buildCharSheetSlice(selectedChar),
+    [selectedChar?.name, selectedChar?.category, selectedChar?.visualId, selectedChar?.photoImage]
+  );
+  const committedSheetKey = useMemo(() => JSON.stringify(committedSheet), [committedSheet]);
+  const [sheetDraft, setSheetDraft] = useState(committedSheet);
+
+  useEffect(() => {
+    setSheetDraft(committedSheet);
+    setSheetDupError('');
+    setPhotoError('');
+    setDeleteStep(false);
+  }, [selectedChar?.id, committedSheetKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const sheetDirty = useMemo(
+    () => Boolean(selectedChar) && JSON.stringify(sheetDraft) !== committedSheetKey,
+    [selectedChar, sheetDraft, committedSheetKey]
+  );
+
+  // --- Card 2 Buffered Draft (Performers Across Casts) ---
+  const committedAcross = useMemo(
+    () => buildCharCastsMap(selectedChar, casts),
+    [selectedChar, casts]
+  );
+  const committedAcrossKey = useMemo(() => JSON.stringify(committedAcross), [committedAcross]);
+  const [acrossDraft, setAcrossDraft] = useState(committedAcross);
+
+  useEffect(() => {
+    setAcrossDraft(committedAcross);
+  }, [selectedChar?.id, committedAcrossKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const acrossDirty = useMemo(
+    () => Boolean(selectedChar) && JSON.stringify(acrossDraft) !== committedAcrossKey,
+    [selectedChar, acrossDraft, committedAcrossKey]
   );
 
   const cueUsageCount = useMemo(() => {
@@ -84,14 +141,15 @@ export default function CharactersDirectoryTab({
     return count;
   }, [cues, selectedChar]);
 
+  // --- Immediate Rail Actions (Add / Delete) ---
   const handleAddCharacter = () => {
     const clean = newCharName.trim();
     if (!clean || isReadOnly) return;
     if (characters.some((c) => c.name.toLowerCase() === clean.toLowerCase())) {
-      setDupError(t('cast.duplicateNameError'));
+      setRailDupError(t('cast.duplicateNameError'));
       return;
     }
-    setDupError('');
+    setRailDupError('');
     const nextChar = {
       id: generateId(),
       name: clean,
@@ -100,53 +158,47 @@ export default function CharactersDirectoryTab({
       photoImage: '',
       casts: {},
     };
-    setDraft((prev) => ({
-      ...prev,
-      characters: [...(prev.characters || []), nextChar],
+    onUpdateProject((proj) => ({
+      ...proj,
+      characters: [...(proj.characters || []), nextChar],
     }));
     setSelectedCharId(nextChar.id);
     setNewCharName('');
   };
 
-  const handleRenameChar = (nextName) => {
+  const handleDeleteChar = (mode) => {
     if (!selectedChar || isReadOnly) return;
-    const oldName = selectedChar.name;
-    const trimmed = nextName.trim();
-    if (
-      trimmed &&
-      characters.some((c) => c.id !== selectedChar.id && c.name.toLowerCase() === trimmed.toLowerCase())
-    ) {
-      setDupError(t('cast.duplicateNameError'));
-    } else {
-      setDupError('');
-    }
-    setDraft((prev) => {
-      const nextRenames = { ...(prev.pendingRenames || {}) };
-      const rootOld =
-        Object.keys(nextRenames).find((k) => nextRenames[k] === oldName) || oldName;
-      if (trimmed && trimmed !== rootOld) {
-        nextRenames[rootOld] = trimmed;
+    const charId = selectedChar.id;
+    const charNameLower = selectedChar.name.trim().toLowerCase();
+    const remaining = characters.filter((c) => c.id !== charId);
+
+    onUpdateProject((proj) => {
+      let nextCues = proj.cues || [];
+      if (mode === 'deleteCues') {
+        nextCues = nextCues.map((cue) => {
+          let changed = false;
+          const nextSpots = { ...(cue.spots || {}) };
+          Object.keys(nextSpots).forEach((spotId) => {
+            const sp = nextSpots[spotId];
+            if (sp?.target && sp.target.trim().toLowerCase() === charNameLower) {
+              nextSpots[spotId] = { ...sp, target: '' };
+              changed = true;
+            }
+          });
+          return changed ? { ...cue, spots: nextSpots } : cue;
+        });
       }
       return {
-        ...prev,
-        pendingRenames: nextRenames,
-        characters: (prev.characters || []).map((c) =>
-          c.id === selectedChar.id ? { ...c, name: nextName } : c
-        ),
+        ...proj,
+        characters: (proj.characters || []).filter((c) => c.id !== charId),
+        cues: nextCues,
       };
     });
+    setDeleteStep(false);
+    setSelectedCharId(remaining[0]?.id || null);
   };
 
-  const updateSelectedChar = (patch) => {
-    if (!selectedChar || isReadOnly) return;
-    setDraft((prev) => ({
-      ...prev,
-      characters: (prev.characters || []).map((c) =>
-        c.id === selectedChar.id ? { ...c, ...patch } : c
-      ),
-    }));
-  };
-
+  // --- Card 1 Apply / Discard ---
   const handleUploadPhoto = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -154,74 +206,114 @@ export default function CharactersDirectoryTab({
     try {
       setPhotoError('');
       const dataUrl = await resizeProjectLogoFile(file, 160);
-      updateSelectedChar({ photoImage: dataUrl });
+      setSheetDraft((prev) => ({ ...prev, photoImage: dataUrl }));
     } catch {
       setPhotoError(t('followspots.photoError'));
     }
   };
 
-  const handleDeleteChar = (mode) => {
-    if (!selectedChar || isReadOnly) return;
-    const charName = selectedChar.name;
-    const remaining = characters.filter((c) => c.id !== selectedChar.id);
-    setDraft((prev) => ({
-      ...prev,
-      characters: remaining,
-      pendingDeleteTargets:
-        mode === 'deleteCues'
-          ? [...(prev.pendingDeleteTargets || []), charName]
-          : prev.pendingDeleteTargets || [],
-    }));
-    setDeleteStep(false);
-    setSelectedCharId(remaining[0]?.id || null);
-  };
+  const applySheetCard = () => {
+    if (!selectedChar || isReadOnly || !sheetDirty) return;
+    const oldName = selectedChar.name;
+    const trimmedName = sheetDraft.name.trim() || oldName;
+    const dup = characters.some(
+      (c) => c.id !== selectedChar.id && c.name.trim().toLowerCase() === trimmedName.toLowerCase()
+    );
+    if (dup) {
+      setSheetDupError(t('cast.duplicateNameError'));
+      return;
+    }
+    setSheetDupError('');
 
-  const handleAssignForCast = (castName, performerName) => {
-    if (!selectedChar || isReadOnly) return;
-    updateSelectedChar({
-      casts: {
-        ...(selectedChar.casts || {}),
-        [castName]: performerName,
-      },
-    });
-  };
+    onUpdateProject((proj) => {
+      let nextCues = proj.cues || [];
+      if (trimmedName !== oldName) {
+        const oldLower = oldName.trim().toLowerCase();
+        nextCues = nextCues.map((cue) => {
+          let changed = false;
+          const nextSpots = { ...(cue.spots || {}) };
+          Object.keys(nextSpots).forEach((spotId) => {
+            const sp = nextSpots[spotId];
+            if (sp?.target && sp.target.trim().toLowerCase() === oldLower) {
+              nextSpots[spotId] = { ...sp, target: trimmedName };
+              changed = true;
+            }
+          });
+          return changed ? { ...cue, spots: nextSpots } : cue;
+        });
+      }
 
-  const handleCreateAndAssignForCast = (castName, rawName) => {
-    const clean = rawName.trim();
-    if (!clean || !selectedChar || isReadOnly) return;
-    setDraft((prev) => {
-      const exists = (prev.performers || []).some(
-        (p) => p.name.toLowerCase() === clean.toLowerCase()
-      );
-      const nextPerformers = exists
-        ? prev.performers || []
-        : [
-            ...(prev.performers || []),
-            {
-              id: generateId(),
-              name: clean,
-              role: 'Principal',
-              avatarImage: '',
-              contractTag: '',
-              visualNotes: '',
-            },
-          ];
       return {
-        ...prev,
-        performers: nextPerformers,
-        characters: (prev.characters || []).map((c) =>
+        ...proj,
+        characters: (proj.characters || []).map((c) =>
           c.id === selectedChar.id
             ? {
                 ...c,
-                casts: {
-                  ...(c.casts || {}),
-                  [castName]: clean,
-                },
+                name: trimmedName,
+                category: sheetDraft.category || 'Principal',
+                visualId: sheetDraft.visualId || '',
+                photoImage: sheetDraft.photoImage || '',
               }
             : c
         ),
+        cues: nextCues,
       };
     });
+  };
+
+  const discardSheetCard = () => {
+    setSheetDraft(committedSheet);
+    setSheetDupError('');
+    setPhotoError('');
+  };
+
+  // --- Card 2 Apply / Discard ---
+  const handleCreateAndAssignForCast = (castName, rawName) => {
+    const clean = rawName.trim();
+    if (!clean || !selectedChar || isReadOnly) return;
+    const exists = performers.some((p) => p.name.toLowerCase() === clean.toLowerCase());
+    if (!exists) {
+      onUpdateProject((proj) => ({
+        ...proj,
+        performers: [
+          ...(proj.performers || []),
+          {
+            id: generateId(),
+            name: clean,
+            role: 'Principal',
+            avatarImage: '',
+            contractTag: '',
+            visualNotes: '',
+          },
+        ],
+      }));
+    }
+    setAcrossDraft((prev) => ({
+      ...prev,
+      [castName]: clean,
+    }));
+  };
+
+  const applyAcrossCard = () => {
+    if (!selectedChar || isReadOnly || !acrossDirty) return;
+    onUpdateProject((proj) => ({
+      ...proj,
+      characters: (proj.characters || []).map((c) =>
+        c.id === selectedChar.id
+          ? {
+              ...c,
+              casts: {
+                ...(c.casts || {}),
+                ...acrossDraft,
+              },
+            }
+          : c
+      ),
+    }));
+  };
+
+  const discardAcrossCard = () => {
+    setAcrossDraft(committedAcross);
   };
 
   const categoryOptions = useMemo(
@@ -254,7 +346,7 @@ export default function CharactersDirectoryTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('cast.searchPlaceholder')}
-              className="w-full pl-8 pr-2.5 py-1.5 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-sky-500"
+              className="w-full pl-8 pr-2.5 py-1.5 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#0A84FF]"
             />
           </div>
 
@@ -272,7 +364,7 @@ export default function CharactersDirectoryTab({
         <div className="flex-1 overflow-y-auto p-2 space-y-1">
           {filteredChars.map((ch) => {
             const isSelected = selectedChar?.id === ch.id;
-            const activeAssigned = (ch.casts || {})[draft.activeCast] || '';
+            const activeAssigned = (ch.casts || {})[activeCast] || '';
             return (
               <button
                 key={ch.id}
@@ -283,7 +375,7 @@ export default function CharactersDirectoryTab({
                 }}
                 className={`w-full text-left px-2.5 py-2 rounded-lg border flex items-center gap-2.5 transition-colors ${
                   isSelected
-                    ? 'bg-zinc-900 border-sky-500/60 text-zinc-100'
+                    ? 'bg-zinc-900 border-[#0A84FF]/70 text-zinc-100'
                     : 'bg-transparent border-transparent hover:bg-zinc-900/60 text-zinc-300'
                 }`}
               >
@@ -301,7 +393,7 @@ export default function CharactersDirectoryTab({
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-semibold truncate">{ch.name}</div>
                   <div className="text-[10px] text-zinc-500 truncate">
-                    {activeAssigned || t('cast.unassignedActiveTag', { cast: draft.activeCast })}
+                    {activeAssigned || t('cast.unassignedActiveTag', { cast: activeCast })}
                   </div>
                 </div>
               </button>
@@ -315,7 +407,10 @@ export default function CharactersDirectoryTab({
               <input
                 type="text"
                 value={newCharName}
-                onChange={(e) => setNewCharName(e.target.value)}
+                onChange={(e) => {
+                  setRailDupError('');
+                  setNewCharName(e.target.value);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -323,7 +418,7 @@ export default function CharactersDirectoryTab({
                   }
                 }}
                 placeholder={t('cast.newCharPlaceholder')}
-                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-sky-500"
+                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#0A84FF]"
               />
               <button
                 type="button"
@@ -335,29 +430,37 @@ export default function CharactersDirectoryTab({
                 <Plus className="w-4 h-4" />
               </button>
             </div>
-            {dupError && <p className="text-[10px] text-rose-400">{dupError}</p>}
+            {railDupError && <p className="text-[10px] text-rose-400">{railDupError}</p>}
           </div>
         )}
       </aside>
 
       {/* Right Detail Pane */}
-      <div className="flex-1 overflow-y-auto p-5 lg:p-6 space-y-6">
+      <div className="flex-1 overflow-y-auto p-5">
         {selectedChar && (
-          <>
-            {/* Character Sheet */}
-            <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-zinc-100">
-                    {t('cast.characterSheetTitle')}
-                  </h3>
-                  <p className="text-xs text-zinc-400 mt-0.5">
+          <div className="max-w-5xl space-y-5">
+            {/* Card 1: Character Sheet */}
+            <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800 pb-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                      {t('cast.characterSheetTitle')} — {selectedChar.name}
+                    </h3>
+                    <CardStatusBadges
+                      isDirty={sheetDirty}
+                      isReadOnly={isReadOnly}
+                      showSync={false}
+                      t={t}
+                    />
+                  </div>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">
                     {t('cast.characterSheetTip')}
                   </p>
                 </div>
 
                 {!isReadOnly && (
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     {cueUsageCount > 0 ? (
                       !deleteStep ? (
                         <button
@@ -391,7 +494,7 @@ export default function CharactersDirectoryTab({
                       )
                     ) : (
                       <InlineConfirmDelete
-                        confirmLabel={t('cast.deleteFromCues')}
+                        confirmLabel={t('cueSheet.confirm')}
                         onConfirm={() => handleDeleteChar('keepText')}
                       />
                     )}
@@ -403,15 +506,15 @@ export default function CharactersDirectoryTab({
                 {/* 56x56 Character Photo */}
                 <div className="flex flex-col items-center gap-1.5 shrink-0">
                   <div className="relative group">
-                    {selectedChar.photoImage ? (
+                    {sheetDraft.photoImage ? (
                       <img
-                        src={selectedChar.photoImage}
-                        alt={selectedChar.name}
+                        src={sheetDraft.photoImage}
+                        alt={sheetDraft.name}
                         className="w-14 h-14 rounded-xl object-cover border border-zinc-700 bg-zinc-950"
                       />
                     ) : (
                       <div className="w-14 h-14 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-center text-sm font-bold text-zinc-400">
-                        {getInitials(selectedChar.name)}
+                        {getInitials(sheetDraft.name)}
                       </div>
                     )}
                   </div>
@@ -432,11 +535,11 @@ export default function CharactersDirectoryTab({
                       <Upload className="w-2.5 h-2.5" />
                       <span>{t('followspots.uploadPhotoBtn')}</span>
                     </button>
-                    {selectedChar.photoImage && !isReadOnly && (
+                    {sheetDraft.photoImage && !isReadOnly && (
                       <button
                         type="button"
                         title={t('followspots.removePhotoTitle')}
-                        onClick={() => updateSelectedChar({ photoImage: '' })}
+                        onClick={() => setSheetDraft((prev) => ({ ...prev, photoImage: '' }))}
                         className="px-1.5 py-0.5 rounded bg-zinc-950 hover:bg-rose-500/20 border border-zinc-800 text-[10px] text-zinc-400 hover:text-rose-300"
                       >
                         ×
@@ -449,56 +552,82 @@ export default function CharactersDirectoryTab({
                 </div>
 
                 {/* Fields */}
-                <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 w-full">
-                  <div className="md:col-span-7">
-                    <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 w-full text-xs">
+                  <div className="md:col-span-7 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('cast.charNameLabel')}
                     </label>
                     <input
                       type="text"
                       disabled={isReadOnly}
-                      value={selectedChar.name}
-                      onChange={(e) => handleRenameChar(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-sky-500 disabled:opacity-50"
+                      value={sheetDraft.name}
+                      onChange={(e) => {
+                        setSheetDupError('');
+                        setSheetDraft((prev) => ({ ...prev, name: e.target.value }));
+                      }}
+                      className="w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
                     />
+                    {sheetDupError && (
+                      <p className="text-[10.5px] text-rose-400">{sheetDupError}</p>
+                    )}
                   </div>
-                  <div className="md:col-span-5">
-                    <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                  <div className="md:col-span-5 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('cast.charCategoryLabel')}
                     </label>
                     <SelectPopover
                       size="sm"
                       disabled={isReadOnly}
-                      value={selectedChar.category || 'Principal'}
-                      onChange={(val) => updateSelectedChar({ category: val })}
+                      value={sheetDraft.category || 'Principal'}
+                      onChange={(val) =>
+                        setSheetDraft((prev) => ({ ...prev, category: val }))
+                      }
                       options={categoryOptions}
                     />
                   </div>
-                  <div className="md:col-span-12">
-                    <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                  <div className="md:col-span-12 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('cast.visualRefLabel')}
                     </label>
                     <textarea
                       rows={3}
                       disabled={isReadOnly}
-                      value={selectedChar.visualId || ''}
-                      onChange={(e) => updateSelectedChar({ visualId: e.target.value })}
+                      value={sheetDraft.visualId || ''}
+                      onChange={(e) =>
+                        setSheetDraft((prev) => ({ ...prev, visualId: e.target.value }))
+                      }
                       placeholder={t('cast.visualPlaceholder')}
-                      className="w-full px-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-sky-500 resize-none disabled:opacity-50"
+                      className="w-full px-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] resize-none disabled:opacity-50"
                     />
                   </div>
                 </div>
               </div>
+
+              <BlockApplyFooter
+                isDirty={sheetDirty}
+                isReadOnly={isReadOnly}
+                canApplyAll={false}
+                onApply={applySheetCard}
+                onDiscard={discardSheetCard}
+              />
             </section>
 
-            {/* Performers Across Casts */}
-            <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-zinc-100">
-                    {t('cast.performersAcrossCastsTitle')}
-                  </h3>
-                  <p className="text-xs text-zinc-400 mt-0.5">
+            {/* Card 2: Performers Across Casts */}
+            <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800 pb-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                      {t('cast.performersAcrossCastsTitle')}
+                    </h3>
+                    <CardStatusBadges
+                      isDirty={acrossDirty}
+                      isReadOnly={isReadOnly}
+                      showSync={false}
+                      t={t}
+                    />
+                  </div>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">
                     {t('cast.performersAcrossCastsTip')}
                   </p>
                 </div>
@@ -509,9 +638,9 @@ export default function CharactersDirectoryTab({
                 />
               </div>
 
-              <div className="divide-y divide-zinc-800/70 border border-zinc-800/80 rounded-lg bg-zinc-950/60 overflow-hidden">
+              <div className="divide-y divide-zinc-800/70 border border-zinc-800 rounded-lg bg-zinc-950/70 overflow-hidden">
                 {visibleCasts.map((c) => {
-                  const assigned = (selectedChar.casts || {})[c.name] || '';
+                  const assigned = acrossDraft[c.name] ?? '';
                   const castLocked = Boolean(c.locked) || isReadOnly;
                   return (
                     <div
@@ -522,7 +651,7 @@ export default function CharactersDirectoryTab({
                         <span className="text-xs font-semibold text-zinc-200 truncate">
                           {c.name}
                         </span>
-                        {c.name === draft.activeCast && (
+                        {c.name === activeCast && (
                           <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                             {t('cast.activeBadge')}
                           </span>
@@ -542,7 +671,9 @@ export default function CharactersDirectoryTab({
                           unassignedLabel={t('cast.unassignedActor')}
                           searchPlaceholder={t('cast.searchPlaceholder')}
                           createLabelPrefix={t('cast.addPerformer')}
-                          onChange={(val) => handleAssignForCast(c.name, val)}
+                          onChange={(val) =>
+                            setAcrossDraft((prev) => ({ ...prev, [c.name]: val }))
+                          }
                           onCreatePerformer={(name) =>
                             handleCreateAndAssignForCast(c.name, name)
                           }
@@ -552,8 +683,16 @@ export default function CharactersDirectoryTab({
                   );
                 })}
               </div>
+
+              <BlockApplyFooter
+                isDirty={acrossDirty}
+                isReadOnly={isReadOnly}
+                canApplyAll={false}
+                onApply={applyAcrossCard}
+                onDiscard={discardAcrossCard}
+              />
             </section>
-          </>
+          </div>
         )}
       </div>
     </div>

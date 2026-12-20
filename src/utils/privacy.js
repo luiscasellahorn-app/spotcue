@@ -103,6 +103,7 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       powerCircuit: spot.powerCircuit || '',
       dmxAddress: spot.dmxAddress || '',
       intercomChannel: spot.intercomChannel || '',
+      radioChannel: spot.radioChannel || '',
       boothNotes: spot.boothNotes || '',
       modifiers: Array.isArray(spot.modifiers) ? spot.modifiers : undefined,
       modifiersPlacement: spot.modifiersPlacement === 'separate' ? 'separate' : 'color',

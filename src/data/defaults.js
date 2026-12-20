@@ -118,6 +118,7 @@ export function createFollowspotTemplate(index, operatorId = '') {
     powerCircuit: '',
     dmxAddress: '',
     intercomChannel: 'Ch A',
+    radioChannel: '',
     operatorId,
     boothNotes: '',
     modifiers: DEFAULT_SPOT_MODIFIERS.map((m) => ({ ...m })),

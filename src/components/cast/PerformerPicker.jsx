@@ -28,6 +28,8 @@ export function PerformerAvatar({ performer, size = 20 }) {
 export default function PerformerPicker({
   value = '',
   performers = [],
+  archivedPerformerNames = null,
+  archivedGroupLabel = '',
   disabled = false,
   placeholder,
   unassignedLabel,
@@ -39,6 +41,7 @@ export default function PerformerPicker({
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
   const [coords, setCoords] = useState({ top: 0, left: 0, width: 220, openUp: false });
   const triggerRef = useRef(null);
   const menuRef = useRef(null);
@@ -60,6 +63,23 @@ export default function PerformerPicker({
     );
   }, [performers, query]);
 
+  const { activePerformers, archivedOnlyPerformers } = useMemo(() => {
+    if (!archivedPerformerNames || archivedPerformerNames.size === 0) {
+      return { activePerformers: filtered, archivedOnlyPerformers: [] };
+    }
+    const active = [];
+    const archived = [];
+    filtered.forEach((p) => {
+      const key = String(p.name || '').trim().toLowerCase();
+      if (archivedPerformerNames.has(key) && p.name !== value) {
+        archived.push(p);
+      } else {
+        active.push(p);
+      }
+    });
+    return { activePerformers: active, archivedOnlyPerformers: archived };
+  }, [filtered, archivedPerformerNames, value]);
+
   const exactMatch = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return true;
@@ -69,6 +89,7 @@ export default function PerformerPicker({
   useEffect(() => {
     if (!open) {
       setQuery('');
+      setShowArchived(false);
       return;
     }
     const updatePosition = () => {
@@ -222,7 +243,7 @@ export default function PerformerPicker({
                 {!value && <Check className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
               </button>
 
-              {filtered.map((p) => {
+              {activePerformers.map((p) => {
                 const isSelected = p.name === value;
                 return (
                   <button
@@ -250,6 +271,61 @@ export default function PerformerPicker({
                   </button>
                 );
               })}
+
+              {archivedOnlyPerformers.length > 0 && (
+                <div className="mt-1 border-t border-zinc-800/80 pt-1">
+                  {query.trim() ? (
+                    <div className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+                      {archivedGroupLabel || `From archived casts (${archivedOnlyPerformers.length})`}
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setShowArchived((v) => !v)}
+                      className="w-full px-2.5 py-1.5 text-left text-[11px] font-medium text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900 flex items-center justify-between gap-2 transition-colors"
+                    >
+                      <span className="truncate">
+                        {archivedGroupLabel || `From archived casts (${archivedOnlyPerformers.length})`}
+                      </span>
+                      <ChevronDown
+                        className={`w-3 h-3 shrink-0 transition-transform ${
+                          showArchived ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+                  )}
+
+                  {(showArchived || Boolean(query.trim())) &&
+                    archivedOnlyPerformers.map((p) => {
+                      const isSelected = p.name === value;
+                      return (
+                        <button
+                          key={p.id || p.name}
+                          type="button"
+                          onClick={() => handleSelect(p.name)}
+                          className={`w-full px-2.5 py-1.5 text-left text-xs flex items-center justify-between gap-2 transition-colors ${
+                            isSelected
+                              ? 'bg-sky-500/15 text-sky-200'
+                              : 'text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <PerformerAvatar performer={p} size={20} />
+                            <div className="min-w-0">
+                              <div className="truncate font-medium">{p.name}</div>
+                              {(p.role || p.contractTag) && (
+                                <div className="text-[10px] text-zinc-500 truncate">
+                                  {[p.role, p.contractTag].filter(Boolean).join(' · ')}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          {isSelected && <Check className="w-3.5 h-3.5 text-sky-400 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                </div>
+              )}
 
               {query.trim() && !exactMatch && (
                 <button

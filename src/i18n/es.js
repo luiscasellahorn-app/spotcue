@@ -349,6 +349,11 @@ export const es = {
     throwDistance: 'Distancia de Tiro',
     beamAngle: 'Ángulo',
     trimHeight: 'Altura / Trim',
+    radioChannel: 'Radio / Handy',
+    duplicateSpotTitle: 'Duplicar seguidor',
+    copySuffix: 'Copia',
+    searchOrCreateOp: 'Buscar o escribir operador nuevo...',
+    manageCrewFooter: 'Gestionar / agregar en Crew',
     privateContactsTitle: 'Datos de Contacto Privados (Nunca se exportan a .spotcue/CSV)',
     phoneLabel: 'Teléfono / WhatsApp'
   },
@@ -445,7 +450,9 @@ export const es = {
     visualPlaceholder: 'Vestuario / referencia visual...',
     keepTextInCues: 'Dejar texto en cues',
     deleteFromCues: 'Borrar de los cues',
-    duplicateNameError: 'Ese nombre ya existe'
+    duplicateNameError: 'Ese nombre ya existe',
+    archivedPerformersGroup: 'De elencos archivados ({{count}})',
+    newBlankCastHint: 'Elenco vacío — todos los personajes listos para asignar.'
   },
   preShow: {
     title: 'Chequeo Pre-Función',

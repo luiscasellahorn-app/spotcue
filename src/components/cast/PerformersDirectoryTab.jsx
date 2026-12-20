@@ -1,7 +1,9 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Plus, Search, Upload } from 'lucide-react';
 import SelectPopover from '../ui/SelectPopover';
 import InlineConfirmDelete from '../ui/InlineConfirmDelete';
+import BlockApplyFooter from '../ui/BlockApplyFooter';
+import CardStatusBadges from '../ui/CardStatusBadges';
 import { PerformerAvatar } from './PerformerPicker';
 import { PERFORMER_ROLES, getInitials } from '../../utils/castModel';
 import { generateId, resizeProjectLogoFile } from '../../utils/storage';
@@ -23,24 +25,36 @@ function getRoleLabel(role, t) {
   }
 }
 
+function buildProfileSlice(p) {
+  return {
+    name: p?.name || '',
+    role: p?.role || 'Principal',
+    contractTag: p?.contractTag || '',
+    visualNotes: p?.visualNotes || '',
+    avatarImage: p?.avatarImage || '',
+  };
+}
+
 export default function PerformersDirectoryTab({
-  draft,
-  setDraft,
+  project,
   selectedPerformerId,
   setSelectedPerformerId,
   isReadOnly = false,
+  onUpdateProject,
   t,
 }) {
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [newPerformerName, setNewPerformerName] = useState('');
   const [photoError, setPhotoError] = useState('');
-  const [dupError, setDupError] = useState('');
+  const [railDupError, setRailDupError] = useState('');
+  const [profileDupError, setProfileDupError] = useState('');
   const fileInputRef = useRef(null);
 
-  const performers = draft.performers || [];
-  const characters = draft.characters || [];
-  const casts = draft.casts || [];
+  const performers = project?.performers || [];
+  const characters = project?.characters || [];
+  const casts = project?.casts || [];
+  const activeCast = project?.activeCast || '';
 
   const filteredPerformers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -64,6 +78,34 @@ export default function PerformersDirectoryTab({
     [performers, selectedPerformerId, filteredPerformers]
   );
 
+  // --- Card 1 Buffered Draft (Performer Profile) ---
+  const committedProfile = useMemo(
+    () => buildProfileSlice(selectedPerformer),
+    [
+      selectedPerformer?.name,
+      selectedPerformer?.role,
+      selectedPerformer?.contractTag,
+      selectedPerformer?.visualNotes,
+      selectedPerformer?.avatarImage,
+    ]
+  );
+  const committedProfileKey = useMemo(
+    () => JSON.stringify(committedProfile),
+    [committedProfile]
+  );
+  const [profileDraft, setProfileDraft] = useState(committedProfile);
+
+  useEffect(() => {
+    setProfileDraft(committedProfile);
+    setProfileDupError('');
+    setPhotoError('');
+  }, [selectedPerformer?.id, committedProfileKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const profileDirty = useMemo(
+    () => Boolean(selectedPerformer) && JSON.stringify(profileDraft) !== committedProfileKey,
+    [selectedPerformer, profileDraft, committedProfileKey]
+  );
+
   const assignedEntries = useMemo(() => {
     if (!selectedPerformer) return [];
     const results = [];
@@ -77,14 +119,15 @@ export default function PerformersDirectoryTab({
     return results;
   }, [selectedPerformer, characters, casts]);
 
+  // --- Immediate Rail Actions (Add / Delete) ---
   const handleAddPerformer = () => {
     const clean = newPerformerName.trim();
     if (!clean || isReadOnly) return;
     if (performers.some((p) => p.name.toLowerCase() === clean.toLowerCase())) {
-      setDupError(t('cast.duplicateNameError'));
+      setRailDupError(t('cast.duplicateNameError'));
       return;
     }
-    setDupError('');
+    setRailDupError('');
     const next = {
       id: generateId(),
       name: clean,
@@ -93,58 +136,39 @@ export default function PerformersDirectoryTab({
       contractTag: '',
       visualNotes: '',
     };
-    setDraft((prev) => ({
-      ...prev,
-      performers: [...(prev.performers || []), next],
+    onUpdateProject((proj) => ({
+      ...proj,
+      performers: [...(proj.performers || []), next],
     }));
     setSelectedPerformerId(next.id);
     setNewPerformerName('');
   };
 
-  const updateSelectedPerformer = (patch) => {
-    if (!selectedPerformer || isReadOnly) return;
-    setDraft((prev) => ({
-      ...prev,
-      performers: (prev.performers || []).map((p) =>
-        p.id === selectedPerformer.id ? { ...p, ...patch } : p
-      ),
-    }));
-  };
-
-  const handleRenamePerformer = (nextName) => {
+  const handleDeletePerformer = () => {
     if (!selectedPerformer || isReadOnly) return;
     const oldName = selectedPerformer.name;
-    const trimmed = nextName.trim();
-    if (
-      trimmed &&
-      performers.some(
-        (p) => p.id !== selectedPerformer.id && p.name.toLowerCase() === trimmed.toLowerCase()
-      )
-    ) {
-      setDupError(t('cast.duplicateNameError'));
-    } else {
-      setDupError('');
-    }
+    const targetId = selectedPerformer.id;
+    const remaining = performers.filter((p) => p.id !== targetId);
 
-    setDraft((prev) => ({
-      ...prev,
-      performers: (prev.performers || []).map((p) =>
-        p.id === selectedPerformer.id ? { ...p, name: nextName } : p
-      ),
-      characters: (prev.characters || []).map((ch) => {
+    onUpdateProject((proj) => ({
+      ...proj,
+      performers: (proj.performers || []).filter((p) => p.id !== targetId),
+      characters: (proj.characters || []).map((ch) => {
         const nextCasts = { ...(ch.casts || {}) };
         let changed = false;
         Object.keys(nextCasts).forEach((castName) => {
           if (nextCasts[castName] === oldName) {
-            nextCasts[castName] = nextName;
+            nextCasts[castName] = '';
             changed = true;
           }
         });
         return changed ? { ...ch, casts: nextCasts } : ch;
       }),
     }));
+    setSelectedPerformerId(remaining[0]?.id || null);
   };
 
+  // --- Card 1 Apply / Discard ---
   const handleUploadPhoto = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -152,30 +176,62 @@ export default function PerformersDirectoryTab({
     try {
       setPhotoError('');
       const dataUrl = await resizeProjectLogoFile(file, 128);
-      updateSelectedPerformer({ avatarImage: dataUrl });
+      setProfileDraft((prev) => ({ ...prev, avatarImage: dataUrl }));
     } catch {
       setPhotoError(t('followspots.photoError'));
     }
   };
 
-  const handleDeletePerformer = () => {
-    if (!selectedPerformer || isReadOnly) return;
+  const applyProfileCard = () => {
+    if (!selectedPerformer || isReadOnly || !profileDirty) return;
     const oldName = selectedPerformer.name;
-    const remaining = performers.filter((p) => p.id !== selectedPerformer.id);
-    setDraft((prev) => ({
-      ...prev,
-      performers: remaining,
-      characters: (prev.characters || []).map((ch) => {
-        const nextCasts = { ...(ch.casts || {}) };
-        Object.keys(nextCasts).forEach((castName) => {
-          if (nextCasts[castName] === oldName) {
-            nextCasts[castName] = '';
-          }
-        });
-        return { ...ch, casts: nextCasts };
-      }),
+    const trimmedName = profileDraft.name.trim() || oldName;
+    const dup = performers.some(
+      (p) =>
+        p.id !== selectedPerformer.id &&
+        p.name.trim().toLowerCase() === trimmedName.toLowerCase()
+    );
+    if (dup) {
+      setProfileDupError(t('cast.duplicateNameError'));
+      return;
+    }
+    setProfileDupError('');
+
+    onUpdateProject((proj) => ({
+      ...proj,
+      performers: (proj.performers || []).map((p) =>
+        p.id === selectedPerformer.id
+          ? {
+              ...p,
+              name: trimmedName,
+              role: profileDraft.role || 'Principal',
+              contractTag: profileDraft.contractTag || '',
+              visualNotes: profileDraft.visualNotes || '',
+              avatarImage: profileDraft.avatarImage || '',
+            }
+          : p
+      ),
+      characters:
+        trimmedName !== oldName
+          ? (proj.characters || []).map((ch) => {
+              const nextCasts = { ...(ch.casts || {}) };
+              let changed = false;
+              Object.keys(nextCasts).forEach((castName) => {
+                if (nextCasts[castName] === oldName) {
+                  nextCasts[castName] = trimmedName;
+                  changed = true;
+                }
+              });
+              return changed ? { ...ch, casts: nextCasts } : ch;
+            })
+          : proj.characters || [],
     }));
-    setSelectedPerformerId(remaining[0]?.id || null);
+  };
+
+  const discardProfileCard = () => {
+    setProfileDraft(committedProfile);
+    setProfileDupError('');
+    setPhotoError('');
   };
 
   const roleOptions = useMemo(
@@ -208,7 +264,7 @@ export default function PerformersDirectoryTab({
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder={t('cast.searchPlaceholder')}
-              className="w-full pl-8 pr-2.5 py-1.5 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-sky-500"
+              className="w-full pl-8 pr-2.5 py-1.5 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#0A84FF]"
             />
           </div>
 
@@ -230,7 +286,7 @@ export default function PerformersDirectoryTab({
                 onClick={() => setSelectedPerformerId(p.id)}
                 className={`w-full text-left px-2.5 py-2 rounded-lg border flex items-center gap-2.5 transition-colors ${
                   isSelected
-                    ? 'bg-zinc-900 border-sky-500/60 text-zinc-100'
+                    ? 'bg-zinc-900 border-[#0A84FF]/70 text-zinc-100'
                     : 'bg-transparent border-transparent hover:bg-zinc-900/60 text-zinc-300'
                 }`}
               >
@@ -254,7 +310,10 @@ export default function PerformersDirectoryTab({
               <input
                 type="text"
                 value={newPerformerName}
-                onChange={(e) => setNewPerformerName(e.target.value)}
+                onChange={(e) => {
+                  setRailDupError('');
+                  setNewPerformerName(e.target.value);
+                }}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') {
                     e.preventDefault();
@@ -262,7 +321,7 @@ export default function PerformersDirectoryTab({
                   }
                 }}
                 placeholder={t('cast.newPerformerPlaceholder')}
-                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-sky-500"
+                className="flex-1 min-w-0 px-2.5 py-1.5 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#0A84FF]"
               />
               <button
                 type="button"
@@ -274,46 +333,57 @@ export default function PerformersDirectoryTab({
                 <Plus className="w-4 h-4" />
               </button>
             </div>
-            {dupError && <p className="text-[10px] text-rose-400">{dupError}</p>}
+            {railDupError && <p className="text-[10px] text-rose-400">{railDupError}</p>}
           </div>
         )}
       </aside>
 
       {/* Right Detail Pane */}
-      <div className="flex-1 overflow-y-auto p-5 lg:p-6 space-y-6">
+      <div className="flex-1 overflow-y-auto p-5">
         {selectedPerformer && (
-          <>
-            <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-zinc-100">
-                    {t('cast.performerProfileTitle')}
-                  </h3>
-                  <p className="text-xs text-zinc-400 mt-0.5">
+          <div className="max-w-5xl space-y-5">
+            {/* Card 1: Performer Profile */}
+            <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800 pb-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                      {t('cast.performerProfileTitle')} — {selectedPerformer.name}
+                    </h3>
+                    <CardStatusBadges
+                      isDirty={profileDirty}
+                      isReadOnly={isReadOnly}
+                      showSync={false}
+                      t={t}
+                    />
+                  </div>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">
                     {t('cast.performerProfileTip')}
                   </p>
                 </div>
 
                 {!isReadOnly && (
-                  <InlineConfirmDelete
-                    confirmLabel={t('cast.deleteFromCues')}
-                    onConfirm={handleDeletePerformer}
-                  />
+                  <div className="shrink-0">
+                    <InlineConfirmDelete
+                      confirmLabel={t('cueSheet.confirm')}
+                      onConfirm={handleDeletePerformer}
+                    />
+                  </div>
                 )}
               </div>
 
               <div className="flex flex-col sm:flex-row gap-4 items-start">
-                {/* 56x56 Performer Photo */}
+                {/* 56x56 Circular Performer Photo */}
                 <div className="flex flex-col items-center gap-1.5 shrink-0">
-                  {selectedPerformer.avatarImage ? (
+                  {profileDraft.avatarImage ? (
                     <img
-                      src={selectedPerformer.avatarImage}
-                      alt={selectedPerformer.name}
+                      src={profileDraft.avatarImage}
+                      alt={profileDraft.name}
                       className="w-14 h-14 rounded-full object-cover border border-zinc-700 bg-zinc-950"
                     />
                   ) : (
                     <div className="w-14 h-14 rounded-full bg-zinc-950 border border-zinc-800 flex items-center justify-center text-sm font-bold text-zinc-300">
-                      {getInitials(selectedPerformer.name)}
+                      {getInitials(profileDraft.name)}
                     </div>
                   )}
                   <input
@@ -333,11 +403,13 @@ export default function PerformersDirectoryTab({
                       <Upload className="w-2.5 h-2.5" />
                       <span>{t('followspots.uploadPhotoBtn')}</span>
                     </button>
-                    {selectedPerformer.avatarImage && !isReadOnly && (
+                    {profileDraft.avatarImage && !isReadOnly && (
                       <button
                         type="button"
                         title={t('followspots.removePhotoTitle')}
-                        onClick={() => updateSelectedPerformer({ avatarImage: '' })}
+                        onClick={() =>
+                          setProfileDraft((prev) => ({ ...prev, avatarImage: '' }))
+                        }
                         className="px-1.5 py-0.5 rounded bg-zinc-950 hover:bg-rose-500/20 border border-zinc-800 text-[10px] text-zinc-400 hover:text-rose-300"
                       >
                         ×
@@ -350,72 +422,88 @@ export default function PerformersDirectoryTab({
                 </div>
 
                 {/* Fields */}
-                <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 w-full">
-                  <div className="md:col-span-5">
-                    <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 w-full text-xs">
+                  <div className="md:col-span-5 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('cast.performerNameLabel')}
                     </label>
                     <input
                       type="text"
                       disabled={isReadOnly}
-                      value={selectedPerformer.name}
-                      onChange={(e) => handleRenamePerformer(e.target.value)}
-                      className="w-full px-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-sky-500 disabled:opacity-50"
+                      value={profileDraft.name}
+                      onChange={(e) => {
+                        setProfileDupError('');
+                        setProfileDraft((prev) => ({ ...prev, name: e.target.value }));
+                      }}
+                      className="w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
                     />
+                    {profileDupError && (
+                      <p className="text-[10.5px] text-rose-400">{profileDupError}</p>
+                    )}
                   </div>
-                  <div className="md:col-span-3">
-                    <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                  <div className="md:col-span-3 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('cast.performerRoleLabel')}
                     </label>
                     <SelectPopover
                       size="sm"
                       disabled={isReadOnly}
-                      value={selectedPerformer.role || 'Principal'}
-                      onChange={(val) => updateSelectedPerformer({ role: val })}
+                      value={profileDraft.role || 'Principal'}
+                      onChange={(val) =>
+                        setProfileDraft((prev) => ({ ...prev, role: val }))
+                      }
                       options={roleOptions}
                     />
                   </div>
-                  <div className="md:col-span-4">
-                    <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                  <div className="md:col-span-4 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('cast.performerContractLabel')}
                     </label>
                     <input
                       type="text"
                       disabled={isReadOnly}
-                      value={selectedPerformer.contractTag || ''}
+                      value={profileDraft.contractTag || ''}
                       onChange={(e) =>
-                        updateSelectedPerformer({ contractTag: e.target.value })
+                        setProfileDraft((prev) => ({ ...prev, contractTag: e.target.value }))
                       }
                       placeholder={t('cast.performerContractPlaceholder')}
-                      className="w-full px-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-sky-500 disabled:opacity-50"
+                      className="w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
                     />
                   </div>
-                  <div className="md:col-span-12">
-                    <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                  <div className="md:col-span-12 space-y-1">
+                    <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('cast.performerNotesLabel')}
                     </label>
                     <textarea
                       rows={3}
                       disabled={isReadOnly}
-                      value={selectedPerformer.visualNotes || ''}
+                      value={profileDraft.visualNotes || ''}
                       onChange={(e) =>
-                        updateSelectedPerformer({ visualNotes: e.target.value })
+                        setProfileDraft((prev) => ({ ...prev, visualNotes: e.target.value }))
                       }
                       placeholder={t('cast.performerNotesPlaceholder')}
-                      className="w-full px-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-sky-500 resize-none disabled:opacity-50"
+                      className="w-full px-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] resize-none disabled:opacity-50"
                     />
                   </div>
                 </div>
               </div>
+
+              <BlockApplyFooter
+                isDirty={profileDirty}
+                isReadOnly={isReadOnly}
+                canApplyAll={false}
+                onApply={applyProfileCard}
+                onDiscard={discardProfileCard}
+              />
             </section>
 
-            {/* Assigned Characters across casts */}
-            <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-3">
-              <div>
-                <h3 className="text-sm font-semibold text-zinc-100">
+            {/* Card 2: Assigned Characters across casts */}
+            <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-4">
+              <div className="border-b border-zinc-800 pb-3">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
                   {t('cast.assignedCharactersTitle')}
                 </h3>
-                <p className="text-xs text-zinc-400 mt-0.5">
+                <p className="text-[11px] text-zinc-500 mt-0.5">
                   {t('cast.assignedCharactersTip')}
                 </p>
               </div>
@@ -425,7 +513,7 @@ export default function PerformersDirectoryTab({
                   {t('cast.noAssignmentsYet')}
                 </div>
               ) : (
-                <div className="divide-y divide-zinc-800/70 border border-zinc-800/80 rounded-lg bg-zinc-950/60 overflow-hidden">
+                <div className="divide-y divide-zinc-800/70 border border-zinc-800 rounded-lg bg-zinc-950/70 overflow-hidden">
                   {assignedEntries.map(({ character, cast }) => (
                     <div
                       key={`${character.id}-${cast.name}`}
@@ -441,7 +529,7 @@ export default function PerformersDirectoryTab({
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="text-xs text-zinc-300">{cast.name}</span>
-                        {cast.name === draft.activeCast && (
+                        {cast.name === activeCast && (
                           <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
                             {t('cast.activeBadge')}
                           </span>
@@ -452,7 +540,7 @@ export default function PerformersDirectoryTab({
                 </div>
               )}
             </section>
-          </>
+          </div>
         )}
       </div>
     </div>

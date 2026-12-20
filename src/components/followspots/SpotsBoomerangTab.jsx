@@ -3,7 +3,7 @@ import {
   GripVertical,
   Plus,
   Star,
-  Check
+  Copy
 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { generateId } from '../../utils/storage.js';
@@ -22,10 +22,12 @@ import ToggleSwitch from '../ui/ToggleSwitch.jsx';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
 import InlineConfirmDelete from '../ui/InlineConfirmDelete.jsx';
 import BlockApplyFooter from '../ui/BlockApplyFooter.jsx';
+import CardStatusBadges from '../ui/CardStatusBadges.jsx';
 import GelCatalogGrid3Col from './GelCatalogGrid3Col.jsx';
 import FrameSwatch from './FrameSwatch.jsx';
 import SpotTagColorPicker from './SpotTagColorPicker.jsx';
 import ResetDefaultsButton from '../ui/ResetDefaultsButton.jsx';
+import CustomFilterModal from './CustomFilterModal.jsx';
 import {
   resolveDefaultPresets,
   areSwitchesAtDefaults,
@@ -40,46 +42,6 @@ function computeReorderInsertIndex(fromIdx, targetIdx, pos, minIdx = 0) {
   const adjusted = fromIdx < rawTarget ? rawTarget - 1 : rawTarget;
   return Math.max(minIdx, adjusted);
 }
-
-function CardStatusBadges({
-  isDirty = false,
-  isReadOnly = false,
-  showSync = false,
-  isSyncedAll = false,
-  t
-}) {
-  return (
-    <div className="inline-flex items-center gap-1.5 flex-wrap">
-      {showSync && (
-        <span
-          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${
-            isSyncedAll
-              ? 'bg-sky-500/10 border-sky-500/30 text-sky-300'
-              : 'bg-zinc-800/80 border-zinc-700 text-zinc-300'
-          }`}
-        >
-          <span>
-            {isSyncedAll ? `✓ ${t('followspots.syncedAllSpots')}` : t('followspots.customPerSpot')}
-          </span>
-        </span>
-      )}
-      {!isReadOnly && (
-        isDirty ? (
-          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border bg-amber-500/15 border-amber-500/40 text-[10px] font-semibold text-amber-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-            <span>{t('followspots.pendingBlockHint')}</span>
-          </span>
-        ) : (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-emerald-500/10 border-emerald-500/25 text-[10px] font-semibold text-emerald-300">
-            <Check className="w-3 h-3 shrink-0" />
-            <span>{t('followspots.appliedBadge')}</span>
-          </span>
-        )
-      )}
-    </div>
-  );
-}
-import CustomFilterModal from './CustomFilterModal.jsx';
 
 function renumberBoomerangSlots(frames) {
   let fNum = 1;
@@ -99,6 +61,7 @@ function buildNormalizedSpotDraft(spot, fallbackBeams = []) {
   cloned.powerCircuit = cloned.powerCircuit || '';
   cloned.dmxAddress = cloned.dmxAddress || '';
   cloned.intercomChannel = cloned.intercomChannel || '';
+  cloned.radioChannel = cloned.radioChannel || '';
   cloned.boothNotes = cloned.boothNotes || '';
   cloned.modifiers = normalizeSpotModifiers(cloned.modifiers);
   cloned.modifiersPlacement = cloned.modifiersPlacement === 'separate' ? 'separate' : 'color';
@@ -124,6 +87,7 @@ const techSlice = (sp) => ({
   powerCircuit: sp?.powerCircuit || '',
   dmxAddress: sp?.dmxAddress || '',
   intercomChannel: sp?.intercomChannel || '',
+  radioChannel: sp?.radioChannel || '',
   boothNotes: sp?.boothNotes || ''
 });
 
@@ -165,6 +129,7 @@ export default function SpotsBoomerangTab({
   userDefaults = null,
   onUpdateProject,
   onAddSpot,
+  onQuickCreateOperator,
   onJumpToCrew
 }) {
   const { t, resolveBeamSize } = useLang();
@@ -548,6 +513,34 @@ export default function SpotsBoomerangTab({
       const remaining = spots.filter((s) => s.id !== spotId);
       setSelectedSpotId(remaining[0]?.id || null);
     }
+  };
+
+  const handleDuplicateSpot = (sourceSpot) => {
+    if (!sourceSpot || isReadOnly) return;
+    const cloned = deepClone(sourceSpot);
+    cloned.id = generateId();
+    cloned.frames = (cloned.frames || []).map((f) => ({ ...f, id: generateId() }));
+    const existingNames = new Set((spots || []).map((s) => String(s.name || '').trim().toLowerCase()));
+    const suffix = t('followspots.copySuffix') || 'Copy';
+    const baseName = String(sourceSpot.name || 'FS').trim();
+    let candidate = `${baseName} (${suffix})`;
+    let counter = 2;
+    while (existingNames.has(candidate.toLowerCase())) {
+      candidate = `${baseName} (${suffix} ${counter})`;
+      counter += 1;
+    }
+    cloned.name = candidate;
+    onUpdateProject((proj) => {
+      const list = [...(proj.spots || [])];
+      const idx = list.findIndex((s) => s.id === sourceSpot.id);
+      if (idx === -1) {
+        list.push(cloned);
+      } else {
+        list.splice(idx + 1, 0, cloned);
+      }
+      return { ...proj, spots: list };
+    });
+    setSelectedSpotId(cloned.id);
   };
 
   const reorderSpots = (draggedId, targetId, pos = 'before') => {
@@ -965,7 +958,17 @@ export default function SpotsBoomerangTab({
                     </div>
                   </div>
 
-                  <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                  <div onClick={(e) => e.stopPropagation()} className="flex items-center gap-0.5 shrink-0">
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        title={t('followspots.duplicateSpotTitle')}
+                        onClick={() => handleDuplicateSpot(spot)}
+                        className="p-1 rounded text-zinc-500 hover:text-zinc-200 hover:bg-zinc-800 transition-colors"
+                      >
+                        <Copy className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <InlineConfirmDelete
                       disabled={isReadOnly || spots.length <= 1}
                       confirmLabel={t('cueSheet.confirm')}
@@ -1017,8 +1020,8 @@ export default function SpotsBoomerangTab({
                 </p>
               </div>
 
-              <div className="space-y-3 text-xs">
-                {/* Row 1: Name (2) + Position (3) + Assigned Operator (4/5) + Tag Color (3/2) */}
+              <div className="space-y-3.5 text-xs">
+                {/* Row 1: Name (2) + Position (3) + Assigned Operator (4) + Tag Color (3) */}
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
                   <div className="sm:col-span-2 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
@@ -1046,30 +1049,34 @@ export default function SpotsBoomerangTab({
                     />
                   </div>
 
-                  <div className="sm:col-span-4 lg:col-span-5 space-y-1">
+                  <div className="sm:col-span-4 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('followspots.assignedOperator')}
                     </label>
-                    <div className="flex items-center gap-1.5">
-                      <SelectPopover
-                        className="flex-1 min-w-0"
-                        disabled={isReadOnly}
-                        value={draftSpot.operatorId || ''}
-                        onChange={(val) => patchDraftSpot({ operatorId: val })}
-                        options={operatorOptions}
-                      />
-                      <button
-                        type="button"
-                        onClick={onJumpToCrew}
-                        className="inline-flex items-center gap-1 px-2 h-[31px] rounded-md bg-zinc-800 hover:bg-zinc-700 text-[11px] font-semibold text-zinc-200 shrink-0"
-                      >
-                        <Plus className="w-3.5 h-3.5 text-[#0A84FF]" />
-                        <span>{t('followspots.addCrewShortcut')}</span>
-                      </button>
-                    </div>
+                    <SelectPopover
+                      searchable
+                      searchPlaceholder={t('followspots.searchOrCreateOp')}
+                      createOptionLabel={t('followspots.addOperator')}
+                      onCreateOption={
+                        !isReadOnly && onQuickCreateOperator
+                          ? (name) => {
+                              const created = onQuickCreateOperator(name);
+                              if (created?.id) {
+                                patchDraftSpot({ operatorId: created.id });
+                              }
+                            }
+                          : null
+                      }
+                      emptyActionLabel={!isReadOnly ? t('followspots.manageCrewFooter') : ''}
+                      onEmptyAction={!isReadOnly ? onJumpToCrew : null}
+                      disabled={isReadOnly}
+                      value={draftSpot.operatorId || ''}
+                      onChange={(val) => patchDraftSpot({ operatorId: val })}
+                      options={operatorOptions}
+                    />
                   </div>
 
-                  <div className="sm:col-span-3 lg:col-span-2 space-y-1">
+                  <div className="sm:col-span-3 space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('followspots.columnAccent')}
                     </label>
@@ -1081,117 +1088,131 @@ export default function SpotsBoomerangTab({
                   </div>
                 </div>
 
-                {/* Row 2: Fixture Model + Lens / Optics + Throw + Trim + Angle */}
-                <div className="grid grid-cols-2 sm:grid-cols-[2.2fr_1.7fr_1fr_1fr_0.9fr] gap-2.5">
-                  <div className="col-span-2 sm:col-span-1 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.fixtureModel')}
-                    </label>
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      value={draftSpot.fixtureModel || ''}
-                      onChange={(e) => patchDraftSpot({ fixtureModel: e.target.value })}
-                      placeholder="e.g. Robert Juliat Cyrano 2500W"
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-                    />
-                  </div>
-                  <div className="col-span-2 sm:col-span-1 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.lensOptics')}
-                    </label>
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      value={draftSpot.lensSetup || ''}
-                      onChange={(e) => patchDraftSpot({ lensSetup: e.target.value })}
-                      placeholder="e.g. 7°–14.5° · Soft Frost"
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-                    />
-                  </div>
-                  <div className="col-span-1 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.throwDistance')}
-                    </label>
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      value={draftSpot.throwDistance || ''}
-                      onChange={(e) => patchDraftSpot({ throwDistance: e.target.value })}
-                      placeholder="e.g. 32 m"
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-                    />
-                  </div>
-                  <div className="col-span-1 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.trimHeight')}
-                    </label>
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      value={draftSpot.trimHeight || ''}
-                      onChange={(e) => patchDraftSpot({ trimHeight: e.target.value })}
-                      placeholder="e.g. 12.5 m"
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-                    />
-                  </div>
-                  <div className="col-span-2 sm:col-span-1 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.beamAngle')}
-                    </label>
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      value={draftSpot.beamAngle || ''}
-                      onChange={(e) => patchDraftSpot({ beamAngle: e.target.value })}
-                      placeholder="e.g. 24°"
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-                    />
-                  </div>
-                </div>
-
-                {/* Row 3: Power / Circuit (5) + DMX Address (3) + Intercom (4) */}
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
-                  <div className="sm:col-span-5 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.powerCircuit')}
-                    </label>
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      value={draftSpot.powerCircuit || ''}
-                      onChange={(e) => patchDraftSpot({ powerCircuit: e.target.value })}
-                      placeholder="e.g. Dim 14 / Ckt A1"
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 font-mono text-[11.5px] text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-                    />
+                {/* Technical Specifications: 2-column horizontal key-value layout (5 left / 4 right) */}
+                <div className="border-t border-zinc-800/80 pt-3.5 grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-2">
+                  {/* Left Column: Fixture & Optics (5 rows) */}
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-[118px_1fr] items-center gap-2.5">
+                      <label className="text-[11px] font-semibold text-zinc-400 truncate">
+                        {t('followspots.fixtureModel')}
+                      </label>
+                      <input
+                        type="text"
+                        disabled={isReadOnly}
+                        value={draftSpot.fixtureModel || ''}
+                        onChange={(e) => patchDraftSpot({ fixtureModel: e.target.value })}
+                        placeholder="e.g. Robert Juliat Cyrano 2500W"
+                        className="h-[29px] w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      />
+                    </div>
+                    <div className="grid grid-cols-[118px_1fr] items-center gap-2.5">
+                      <label className="text-[11px] font-semibold text-zinc-400 truncate">
+                        {t('followspots.lensOptics')}
+                      </label>
+                      <input
+                        type="text"
+                        disabled={isReadOnly}
+                        value={draftSpot.lensSetup || ''}
+                        onChange={(e) => patchDraftSpot({ lensSetup: e.target.value })}
+                        placeholder="e.g. 7°–14.5° · Soft Frost"
+                        className="h-[29px] w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      />
+                    </div>
+                    <div className="grid grid-cols-[118px_1fr] items-center gap-2.5">
+                      <label className="text-[11px] font-semibold text-zinc-400 truncate">
+                        {t('followspots.throwDistance')}
+                      </label>
+                      <input
+                        type="text"
+                        disabled={isReadOnly}
+                        value={draftSpot.throwDistance || ''}
+                        onChange={(e) => patchDraftSpot({ throwDistance: e.target.value })}
+                        placeholder="e.g. 32 m"
+                        className="h-[29px] w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      />
+                    </div>
+                    <div className="grid grid-cols-[118px_1fr] items-center gap-2.5">
+                      <label className="text-[11px] font-semibold text-zinc-400 truncate">
+                        {t('followspots.trimHeight')}
+                      </label>
+                      <input
+                        type="text"
+                        disabled={isReadOnly}
+                        value={draftSpot.trimHeight || ''}
+                        onChange={(e) => patchDraftSpot({ trimHeight: e.target.value })}
+                        placeholder="e.g. 12.5 m"
+                        className="h-[29px] w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      />
+                    </div>
+                    <div className="grid grid-cols-[118px_1fr] items-center gap-2.5">
+                      <label className="text-[11px] font-semibold text-zinc-400 truncate">
+                        {t('followspots.beamAngle')}
+                      </label>
+                      <input
+                        type="text"
+                        disabled={isReadOnly}
+                        value={draftSpot.beamAngle || ''}
+                        onChange={(e) => patchDraftSpot({ beamAngle: e.target.value })}
+                        placeholder="e.g. 24°"
+                        className="h-[29px] w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      />
+                    </div>
                   </div>
 
-                  <div className="sm:col-span-3 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.dmxAddress')}
-                    </label>
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      value={draftSpot.dmxAddress || ''}
-                      onChange={(e) => patchDraftSpot({ dmxAddress: e.target.value })}
-                      placeholder="e.g. U1.401"
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 font-mono text-[11.5px] text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-                    />
-                  </div>
-
-                  <div className="sm:col-span-4 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('followspots.intercomChannel')}
-                    </label>
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      value={draftSpot.intercomChannel || ''}
-                      onChange={(e) => patchDraftSpot({ intercomChannel: e.target.value })}
-                      placeholder="e.g. Ch A (Spots)"
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-                    />
+                  {/* Right Column: Electrical & Comms (4 rows) */}
+                  <div className="space-y-2">
+                    <div className="grid grid-cols-[118px_1fr] items-center gap-2.5">
+                      <label className="text-[11px] font-semibold text-zinc-400 truncate">
+                        {t('followspots.powerCircuit')}
+                      </label>
+                      <input
+                        type="text"
+                        disabled={isReadOnly}
+                        value={draftSpot.powerCircuit || ''}
+                        onChange={(e) => patchDraftSpot({ powerCircuit: e.target.value })}
+                        placeholder="e.g. Dim 14 / Ckt A1"
+                        className="h-[29px] w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 font-mono text-[11.5px] text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      />
+                    </div>
+                    <div className="grid grid-cols-[118px_1fr] items-center gap-2.5">
+                      <label className="text-[11px] font-semibold text-zinc-400 truncate">
+                        {t('followspots.dmxAddress')}
+                      </label>
+                      <input
+                        type="text"
+                        disabled={isReadOnly}
+                        value={draftSpot.dmxAddress || ''}
+                        onChange={(e) => patchDraftSpot({ dmxAddress: e.target.value })}
+                        placeholder="e.g. U1.401"
+                        className="h-[29px] w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 font-mono text-[11.5px] text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      />
+                    </div>
+                    <div className="grid grid-cols-[118px_1fr] items-center gap-2.5">
+                      <label className="text-[11px] font-semibold text-zinc-400 truncate">
+                        {t('followspots.intercomChannel')}
+                      </label>
+                      <input
+                        type="text"
+                        disabled={isReadOnly}
+                        value={draftSpot.intercomChannel || ''}
+                        onChange={(e) => patchDraftSpot({ intercomChannel: e.target.value })}
+                        placeholder="e.g. Ch A (Spots)"
+                        className="h-[29px] w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      />
+                    </div>
+                    <div className="grid grid-cols-[118px_1fr] items-center gap-2.5">
+                      <label className="text-[11px] font-semibold text-zinc-400 truncate">
+                        {t('followspots.radioChannel')}
+                      </label>
+                      <input
+                        type="text"
+                        disabled={isReadOnly}
+                        value={draftSpot.radioChannel || ''}
+                        onChange={(e) => patchDraftSpot({ radioChannel: e.target.value })}
+                        placeholder="e.g. Ch 4 (LX)"
+                        className="h-[29px] w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      />
+                    </div>
                   </div>
                 </div>
 
@@ -1691,17 +1712,19 @@ export default function SpotsBoomerangTab({
                               diffused={isFrostItem(frame)}
                               sizeClass="w-3.5 h-3.5"
                             />
-                            <span className="ml-0.5 inline-flex items-baseline gap-1.5 shrink-0">
-                              <span className="font-mono font-black text-zinc-100">
+                            <span className="ml-0.5 inline-flex items-center gap-1.5 min-w-0">
+                              <span className="font-mono text-xs font-extrabold text-zinc-100 shrink-0">
                                 {frame.slot}
                               </span>
                               {showCode && (
-                                <span className="font-mono text-zinc-400 text-[11px]">
+                                <span className="font-mono text-xs font-semibold text-zinc-200 shrink-0">
                                   {frame.code}
                                 </span>
                               )}
+                              <span className="text-xs font-normal text-zinc-400 truncate">
+                                {frame.name}
+                              </span>
                             </span>
-                            <span className="text-zinc-300 truncate">{frame.name}</span>
                           </div>
 
                           <div className="flex items-center gap-1 shrink-0">

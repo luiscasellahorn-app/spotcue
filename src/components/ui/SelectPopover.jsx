@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { ChevronDown, Check, Search } from 'lucide-react';
+import { ChevronDown, Check, Search, Plus } from 'lucide-react';
 import FrameSwatch from '../followspots/FrameSwatch.jsx';
 
 export default function SelectPopover({
@@ -11,6 +11,10 @@ export default function SelectPopover({
   disabled = false,
   searchable = false,
   searchPlaceholder = 'Search...',
+  onCreateOption = null,
+  createOptionLabel = '',
+  emptyActionLabel = '',
+  onEmptyAction = null,
   className = '',
   align = 'left',
   size = 'md'
@@ -27,7 +31,7 @@ export default function SelectPopover({
     [options, value]
   );
 
-  const showSearch = searchable || options.length > 7;
+  const showSearch = searchable || Boolean(onCreateOption) || options.length > 7;
 
   const filteredOptions = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -41,6 +45,12 @@ export default function SelectPopover({
           .toLowerCase()
           .includes(q)
     );
+  }, [options, query]);
+
+  const hasExactMatch = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return options.some((o) => String(o.label || '').trim().toLowerCase() === q);
   }, [options, query]);
 
   const updatePosition = useCallback(() => {
@@ -156,6 +166,18 @@ export default function SelectPopover({
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (
+                      e.key === 'Enter' &&
+                      onCreateOption &&
+                      query.trim() &&
+                      !hasExactMatch
+                    ) {
+                      e.preventDefault();
+                      onCreateOption(query.trim());
+                      setOpen(false);
+                    }
+                  }}
                   placeholder={searchPlaceholder}
                   className="w-full bg-transparent text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none py-0.5"
                 />
@@ -207,6 +229,38 @@ export default function SelectPopover({
                 })
               )}
             </div>
+
+            {onCreateOption && query.trim() && !hasExactMatch ? (
+              <div className="p-1 border-t border-zinc-800 bg-zinc-950/70">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onCreateOption(query.trim());
+                    setOpen(false);
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-xs font-medium text-emerald-300 hover:bg-emerald-500/15 transition-colors text-left"
+                >
+                  <Plus className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate">
+                    {createOptionLabel ? `${createOptionLabel} ` : ''}&ldquo;{query.trim()}&rdquo;
+                  </span>
+                </button>
+              </div>
+            ) : !query.trim() && onEmptyAction && emptyActionLabel ? (
+              <div className="p-1 border-t border-zinc-800 bg-zinc-950/70">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onEmptyAction();
+                  }}
+                  className="w-full flex items-center gap-2 px-2.5 py-1.5 rounded-md text-[11px] font-medium text-zinc-300 hover:bg-zinc-800/80 hover:text-zinc-100 transition-colors text-left"
+                >
+                  <Plus className="w-3.5 h-3.5 text-[#0A84FF] shrink-0" />
+                  <span className="truncate">{emptyActionLabel}</span>
+                </button>
+              </div>
+            ) : null}
           </div>,
           document.body
         )}

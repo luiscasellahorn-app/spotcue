@@ -2,6 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect, useRef } from 'react'
 import {
   createDemoWorkspace,
   createFollowspotTemplate,
+  SPOT_ACCENT_PALETTE,
   DEFAULT_BEAM_SIZES,
   DEFAULT_STAGE_POSITIONS,
   DEFAULT_GLOBAL_COLS,
@@ -28,7 +29,8 @@ import {
   getOrderedCues,
   computeProjectTracking,
   applyCommandAutoRules,
-  promoteTrackedEdit
+  promoteTrackedEdit,
+  normalizeSpotModifiers
 } from './utils/tracking.js';
 import {
   getNextDuplicateCueNum,
@@ -1407,10 +1409,11 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
   );
 
   // Shared Global Crew Directory CRUD (never marks any project as Edited)
-  const handleAddOperator = () => {
+  const handleAddOperator = (initialName = '') => {
+    const cleanName = typeof initialName === 'string' ? initialName.trim() : '';
     const newOp = {
       id: generateId(),
-      name: 'New Operator',
+      name: cleanName || 'New Operator',
       callsign: '',
       avatarImage: '',
       preferredBooth: '',
@@ -1577,16 +1580,66 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
 
     if (activeView === 'followspots') {
       const handleAddFollowspot = () => {
+        const currentSpots = effectiveProject.spots || [];
         const template = buildFollowspotFromPresets(
-          (effectiveProject.spots || []).length,
+          currentSpots.length,
           '',
           workspace.appPreferences?.userDefaults || null
         );
+        const existingNames = new Set(
+          currentSpots.map((s) => String(s.name || '').trim().toLowerCase())
+        );
+        let num = currentSpots.length + 1;
+        while (existingNames.has(`fs ${num}`)) {
+          num += 1;
+        }
+        const usedAccents = new Set(
+          currentSpots.map((s) => String(s.accent || '').trim().toLowerCase())
+        );
+        const freshAccent =
+          SPOT_ACCENT_PALETTE.find((hex) => !usedAccents.has(hex.toLowerCase())) ||
+          SPOT_ACCENT_PALETTE[currentSpots.length % SPOT_ACCENT_PALETTE.length];
+
+        const prevSpot = currentSpots.length > 0 ? currentSpots[currentSpots.length - 1] : null;
+        const nextSpot = {
+          ...template,
+          name: `FS ${num}`,
+          accent: freshAccent,
+          location: '',
+          operatorId: '',
+          boothNotes: '',
+          powerCircuit: '',
+          dmxAddress: '',
+          ...(prevSpot
+            ? {
+                fixtureModel: prevSpot.fixtureModel || '',
+                lensSetup: prevSpot.lensSetup || '',
+                throwDistance: prevSpot.throwDistance || '',
+                trimHeight: prevSpot.trimHeight || '',
+                beamAngle: prevSpot.beamAngle || '',
+                intercomChannel: prevSpot.intercomChannel || '',
+                radioChannel: prevSpot.radioChannel || '',
+                modifiers: normalizeSpotModifiers(prevSpot.modifiers).map((m) => ({ ...m })),
+                modifiersPlacement:
+                  prevSpot.modifiersPlacement === 'separate' ? 'separate' : 'color',
+                defaultIntensity: prevSpot.defaultIntensity ?? '100',
+                defaultSize: prevSpot.defaultSize ?? 'Half Body',
+                defaultColor: prevSpot.defaultColor ?? 'Open',
+                defaultModifiers: String(prevSpot.defaultModifiers || ''),
+                beamSizes: deepClone(prevSpot.beamSizes || template.beamSizes),
+                frames: (prevSpot.frames || template.frames).map((f) => ({
+                  ...f,
+                  id: generateId()
+                }))
+              }
+            : {})
+        };
+
         updateActiveProject((proj) => ({
           ...proj,
-          spots: [...(proj.spots || []), template]
+          spots: [...(proj.spots || []), nextSpot]
         }));
-        setFocusSpotId(template.id);
+        setFocusSpotId(nextSpot.id);
       };
 
       return (
@@ -1645,6 +1698,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
                 userDefaults={workspace.appPreferences?.userDefaults || null}
                 onUpdateProject={updateActiveProject}
                 onAddSpot={handleAddFollowspot}
+                onQuickCreateOperator={(name) => handleAddOperator(name)}
                 onJumpToCrew={() => {
                   const created = handleAddOperator();
                   if (created?.id) setFocusOperatorId(created.id);

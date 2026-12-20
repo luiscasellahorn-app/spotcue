@@ -520,11 +520,19 @@ export default function UserDefaultsView({
                         diffused={isFrostItem(frame)}
                         sizeClass="w-3.5 h-3.5"
                       />
-                      <span className="font-mono font-black text-zinc-100">{frame.slot}</span>
-                      {showCode && (
-                        <span className="font-mono text-zinc-400 text-[11px]">{frame.code}</span>
-                      )}
-                      <span className="text-zinc-300 truncate">{frame.name}</span>
+                      <span className="inline-flex items-center gap-1.5 min-w-0">
+                        <span className="font-mono text-xs font-extrabold text-zinc-100 shrink-0">
+                          {frame.slot}
+                        </span>
+                        {showCode && (
+                          <span className="font-mono text-xs font-semibold text-zinc-200 shrink-0">
+                            {frame.code}
+                          </span>
+                        )}
+                        <span className="text-xs font-normal text-zinc-400 truncate">
+                          {frame.name}
+                        </span>
+                      </span>
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">

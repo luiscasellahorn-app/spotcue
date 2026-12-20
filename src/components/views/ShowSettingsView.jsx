@@ -35,6 +35,7 @@ function extractDraftFromProject(project) {
     logoImage: project?.logoImage || '',
     defaultTimeMode: project?.defaultTimeMode || 'tc',
     intensityFormat: project?.intensityFormat || 'off_full',
+    targetDisplayMode: project?.targetDisplayMode || 'character',
     creativeTeam: Array.isArray(project?.creativeTeam)
       ? project.creativeTeam.map((m) => ({ ...m }))
       : [],
@@ -242,6 +243,7 @@ export default function ShowSettingsView({
         logoColor: draft.logoColor,
         logoImage: draft.logoImage,
         defaultTimeMode: draft.defaultTimeMode,
+        targetDisplayMode: draft.targetDisplayMode,
         creativeTeam: draft.creativeTeam.filter(
           (m) => String(m.role || '').trim() || String(m.name || '').trim()
         ),
@@ -433,24 +435,28 @@ export default function ShowSettingsView({
                   isReadOnly={isReadOnly}
                   isAtDefaults={
                     draft.defaultTimeMode === activePresets.showFormats.defaultTimeMode &&
-                    draft.intensityFormat === activePresets.showFormats.intensityFormat
+                    draft.intensityFormat === activePresets.showFormats.intensityFormat &&
+                    draft.targetDisplayMode === activePresets.castTargetDisplayMode
                   }
-                  onReset={() =>
+                  onReset={() => {
+                    const p = resolveDefaultPresets(userDefaults);
                     setDraft((prev) => ({
                       ...prev,
-                      ...resolveDefaultPresets(userDefaults).showFormats
-                    }))
-                  }
+                      ...p.showFormats,
+                      targetDisplayMode: p.castTargetDisplayMode
+                    }));
+                  }}
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1.5">
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
+                <div className="sm:col-span-4 space-y-1.5">
                   <label className="block text-[11px] font-semibold text-zinc-400">
                     {t('settings.defaultTimeModeLabel')}
                   </label>
                   <SegmentedControl
                     fullWidth
+                    size="sm"
                     disabled={isReadOnly}
                     value={draft.defaultTimeMode}
                     onChange={(val) =>
@@ -463,12 +469,13 @@ export default function ShowSettingsView({
                   />
                 </div>
 
-                <div className="space-y-1.5">
+                <div className="sm:col-span-8 space-y-1.5">
                   <label className="block text-[11px] font-semibold text-zinc-400">
                     {t('settings.intensityFormatLabel')}
                   </label>
                   <SegmentedControl
                     fullWidth
+                    size="sm"
                     disabled={isReadOnly}
                     value={draft.intensityFormat}
                     onChange={(val) =>
@@ -479,6 +486,28 @@ export default function ShowSettingsView({
                       { value: 'percent', label: t('settings.intensityPercent') }
                     ]}
                   />
+                </div>
+
+                <div className="sm:col-span-12 space-y-1.5">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
+                    {t('cast.targetDisplayMode')}
+                  </label>
+                  <div className="max-w-md">
+                    <SegmentedControl
+                      fullWidth
+                      size="sm"
+                      disabled={isReadOnly}
+                      value={draft.targetDisplayMode}
+                      onChange={(val) =>
+                        setDraft((prev) => ({ ...prev, targetDisplayMode: val }))
+                      }
+                      options={[
+                        { value: 'character', label: t('cast.modeCharacter') },
+                        { value: 'actor', label: t('cast.modeActor') },
+                        { value: 'both', label: t('cast.modeBoth') }
+                      ]}
+                    />
+                  </div>
                 </div>
               </div>
             </div>

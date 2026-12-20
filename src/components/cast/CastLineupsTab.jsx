@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Plus,
   Lock,
@@ -9,14 +9,13 @@ import {
   CheckCircle2,
   Zap,
   Sparkles,
-  UserCheck,
 } from 'lucide-react';
 import SegmentedControl from '../ui/SegmentedControl';
 import SelectPopover from '../ui/SelectPopover';
 import ToggleSwitch from '../ui/ToggleSwitch';
 import InlineConfirmDelete from '../ui/InlineConfirmDelete';
-import ResetDefaultsButton from '../ui/ResetDefaultsButton.jsx';
-import { resolveDefaultPresets } from '../../utils/defaultPresets.js';
+import BlockApplyFooter from '../ui/BlockApplyFooter';
+import CardStatusBadges from '../ui/CardStatusBadges';
 import PerformerPicker from './PerformerPicker';
 import {
   CAST_CATEGORIES,
@@ -25,8 +24,6 @@ import {
   getNextVariationCastName,
 } from '../../utils/castModel';
 import { generateId } from '../../utils/storage';
-import { formatTargetDisplay } from '../../utils/tracking';
-import { formatPublicOperatorLabel } from '../../utils/privacy';
 
 function getCategoryLabel(cat, t) {
   switch (cat) {
@@ -43,27 +40,40 @@ function getCategoryLabel(cat, t) {
   }
 }
 
+function buildConfigSlice(cast) {
+  return {
+    name: cast?.name || '',
+    category: cast?.category || 'Principal',
+    period: cast?.period || '',
+    notes: cast?.notes || '',
+  };
+}
+
+function buildAssignmentsMap(characters, castName) {
+  if (!castName) return {};
+  const map = {};
+  (characters || []).forEach((ch) => {
+    map[ch.id] = (ch.casts || {})[castName] || '';
+  });
+  return map;
+}
+
 export default function CastLineupsTab({
-  draft,
-  setDraft,
+  project,
   selectedCastName,
   setSelectedCastName,
-  operators = [],
   isReadOnly = false,
-  userDefaults = null,
+  onUpdateProject,
   t,
 }) {
-  const activeCastTargetDefault = useMemo(
-    () => resolveDefaultPresets(userDefaults).castTargetDisplayMode,
-    [userDefaults]
-  );
   const [railFilter, setRailFilter] = useState('available');
   const [newCharName, setNewCharName] = useState('');
+  const [nameError, setNameError] = useState('');
 
-  const casts = draft.casts || [];
-  const characters = draft.characters || [];
-  const performers = draft.performers || [];
-  const spots = draft.spots || [];
+  const casts = project?.casts || [];
+  const characters = project?.characters || [];
+  const performers = project?.performers || [];
+  const activeCast = project?.activeCast || '';
 
   const availableCasts = useMemo(
     () => casts.filter((c) => c.status !== 'archived'),
@@ -88,9 +98,80 @@ export default function CastLineupsTab({
   const isLocked = Boolean(selectedCast?.locked) || isReadOnly;
   const isCastLockedOnly = Boolean(selectedCast?.locked) && !isReadOnly;
 
+  // --- Card 1 Buffered Draft (Cast Configuration) ---
+  const committedConfig = useMemo(
+    () => buildConfigSlice(selectedCast),
+    [selectedCast?.name, selectedCast?.category, selectedCast?.period, selectedCast?.notes]
+  );
+  const committedConfigKey = useMemo(
+    () => JSON.stringify(committedConfig),
+    [committedConfig]
+  );
+  const [configDraft, setConfigDraft] = useState(committedConfig);
+
+  useEffect(() => {
+    setConfigDraft(committedConfig);
+    setNameError('');
+  }, [selectedCast?.id, committedConfigKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const configDirty = useMemo(
+    () => Boolean(selectedCast) && JSON.stringify(configDraft) !== committedConfigKey,
+    [selectedCast, configDraft, committedConfigKey]
+  );
+
+  // --- Card 2 Buffered Draft (Character Assignments) ---
+  const committedAssignments = useMemo(
+    () => buildAssignmentsMap(characters, selectedCast?.name || ''),
+    [characters, selectedCast?.name]
+  );
+  const committedAssignmentsKey = useMemo(
+    () => JSON.stringify(committedAssignments),
+    [committedAssignments]
+  );
+  const [assignmentsDraft, setAssignmentsDraft] = useState(committedAssignments);
+
+  useEffect(() => {
+    setAssignmentsDraft(committedAssignments);
+  }, [selectedCast?.id, selectedCast?.name, committedAssignmentsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const assignmentsDirty = useMemo(
+    () => Boolean(selectedCast) && JSON.stringify(assignmentsDraft) !== committedAssignmentsKey,
+    [selectedCast, assignmentsDraft, committedAssignmentsKey]
+  );
+
+  // Performers assigned ONLY to archived casts (and zero available casts)
+  const archivedOnlyPerformerNames = useMemo(() => {
+    const availNames = new Set(availableCasts.map((c) => c.name));
+    const archNames = new Set(archivedCasts.map((c) => c.name));
+    if (archNames.size === 0) return new Set();
+
+    const inAvailable = new Set();
+    const inArchived = new Set();
+    characters.forEach((ch) => {
+      Object.entries(ch.casts || {}).forEach(([cName, pName]) => {
+        const clean = String(pName || '').trim().toLowerCase();
+        if (!clean) return;
+        if (availNames.has(cName)) inAvailable.add(clean);
+        else if (archNames.has(cName)) inArchived.add(clean);
+      });
+    });
+
+    const result = new Set();
+    inArchived.forEach((name) => {
+      if (!inAvailable.has(name)) result.add(name);
+    });
+    return result;
+  }, [availableCasts, archivedCasts, characters]);
+
   const countAssignedForCast = (castName) =>
     characters.filter((ch) => Boolean((ch.casts || {})[castName]?.trim())).length;
 
+  const draftAssignedCount = useMemo(
+    () => characters.filter((ch) => Boolean((assignmentsDraft[ch.id] || '').trim())).length,
+    [characters, assignmentsDraft]
+  );
+
+  // --- Immediate Rail & Header Structural Actions ---
   const handleAddBlankCast = () => {
     if (isReadOnly) return;
     const nextName = getNextBlankCastName(casts);
@@ -105,11 +186,21 @@ export default function CastLineupsTab({
       parentCastName: '',
       createdAt: new Date().toISOString(),
     };
-    setDraft((prev) => ({
-      ...prev,
-      casts: [...(prev.casts || []), newCast],
-      castGroups: [...(prev.castGroups || []), nextName],
-    }));
+    onUpdateProject((proj) => {
+      const nextCasts = [...(proj.casts || []), newCast];
+      return {
+        ...proj,
+        casts: nextCasts,
+        castGroups: nextCasts.filter((c) => c.status !== 'archived').map((c) => c.name),
+        characters: (proj.characters || []).map((ch) => ({
+          ...ch,
+          casts: {
+            ...(ch.casts || {}),
+            [nextName]: '',
+          },
+        })),
+      };
+    });
     setRailFilter('available');
     setSelectedCastName(nextName);
   };
@@ -128,71 +219,38 @@ export default function CastLineupsTab({
       parentCastName: sourceCast.name,
       createdAt: new Date().toISOString(),
     };
-    setDraft((prev) => ({
-      ...prev,
-      casts: [...(prev.casts || []), newCast],
-      castGroups: [...(prev.castGroups || []), nextName],
-      characters: (prev.characters || []).map((ch) => ({
-        ...ch,
-        casts: {
-          ...(ch.casts || {}),
-          [nextName]: (ch.casts || {})[sourceCast.name] || '',
-        },
-      })),
-    }));
+    onUpdateProject((proj) => {
+      const nextCasts = [...(proj.casts || []), newCast];
+      return {
+        ...proj,
+        casts: nextCasts,
+        castGroups: nextCasts.filter((c) => c.status !== 'archived').map((c) => c.name),
+        characters: (proj.characters || []).map((ch) => ({
+          ...ch,
+          casts: {
+            ...(ch.casts || {}),
+            [nextName]: (ch.casts || {})[sourceCast.name] || '',
+          },
+        })),
+      };
+    });
     setRailFilter('available');
     setSelectedCastName(nextName);
   };
 
-  const updateSelectedCast = (patch) => {
-    if (!selectedCast || isLocked) return;
-    setDraft((prev) => ({
-      ...prev,
-      casts: (prev.casts || []).map((c) =>
-        c.name === selectedCast.name ? { ...c, ...patch } : c
-      ),
+  const handleSetActive = () => {
+    if (!selectedCast || isReadOnly || selectedCast.status === 'archived') return;
+    onUpdateProject((proj) => ({
+      ...proj,
+      activeCast: selectedCast.name,
     }));
-  };
-
-  const handleRenameCast = (rawNextName) => {
-    if (!selectedCast || isLocked) return;
-    const nextName = rawNextName;
-    const oldName = selectedCast.name;
-    if (nextName === oldName) return;
-    const trimmed = nextName.trim();
-    if (
-      trimmed &&
-      casts.some((c) => c.name !== oldName && c.name.toLowerCase() === trimmed.toLowerCase())
-    ) {
-      return;
-    }
-
-    setDraft((prev) => ({
-      ...prev,
-      activeCast: prev.activeCast === oldName ? nextName : prev.activeCast,
-      casts: (prev.casts || []).map((c) => {
-        if (c.name === oldName) return { ...c, name: nextName };
-        if (c.parentCastName === oldName) return { ...c, parentCastName: nextName };
-        return c;
-      }),
-      castGroups: (prev.castGroups || []).map((g) => (g === oldName ? nextName : g)),
-      characters: (prev.characters || []).map((ch) => {
-        const nextCasts = { ...(ch.casts || {}) };
-        if (Object.prototype.hasOwnProperty.call(nextCasts, oldName)) {
-          nextCasts[nextName] = nextCasts[oldName];
-          delete nextCasts[oldName];
-        }
-        return { ...ch, casts: nextCasts };
-      }),
-    }));
-    setSelectedCastName(nextName);
   };
 
   const handleToggleLock = (nextLocked) => {
     if (!selectedCast || isReadOnly) return;
-    setDraft((prev) => ({
-      ...prev,
-      casts: (prev.casts || []).map((c) =>
+    onUpdateProject((proj) => ({
+      ...proj,
+      casts: (proj.casts || []).map((c) =>
         c.name === selectedCast.name ? { ...c, locked: nextLocked } : c
       ),
     }));
@@ -203,27 +261,23 @@ export default function CastLineupsTab({
     const nextStatus = selectedCast.status === 'archived' ? 'available' : 'archived';
     if (nextStatus === 'archived' && availableCasts.length <= 1) return;
 
-    setDraft((prev) => {
-      const nextCasts = (prev.casts || []).map((c) =>
+    onUpdateProject((proj) => {
+      const nextCasts = (proj.casts || []).map((c) =>
         c.name === selectedCast.name ? { ...c, status: nextStatus } : c
       );
       const nextAvailable = nextCasts.filter((c) => c.status !== 'archived');
       const nextActive =
-        prev.activeCast === selectedCast.name && nextStatus === 'archived'
-          ? nextAvailable[0]?.name || prev.activeCast
-          : prev.activeCast;
+        proj.activeCast === selectedCast.name && nextStatus === 'archived'
+          ? nextAvailable[0]?.name || proj.activeCast
+          : proj.activeCast;
       return {
-        ...prev,
+        ...proj,
         activeCast: nextActive,
         casts: nextCasts,
         castGroups: nextAvailable.map((c) => c.name),
       };
     });
-    if (nextStatus === 'archived') {
-      setRailFilter('archived');
-    } else {
-      setRailFilter('available');
-    }
+    setRailFilter(nextStatus === 'archived' ? 'archived' : 'available');
   };
 
   const handleDeleteCast = () => {
@@ -234,88 +288,35 @@ export default function CastLineupsTab({
     const remaining = casts.filter((c) => c.name !== targetName);
     const remainingAvailable = remaining.filter((c) => c.status !== 'archived');
 
-    setDraft((prev) => ({
-      ...prev,
-      activeCast:
-        prev.activeCast === targetName
-          ? remainingAvailable[0]?.name || remaining[0]?.name || ''
-          : prev.activeCast,
-      casts: remaining,
-      castGroups: remainingAvailable.map((c) => c.name),
-      characters: (prev.characters || []).map((ch) => {
-        const nextCasts = { ...(ch.casts || {}) };
-        delete nextCasts[targetName];
-        return { ...ch, casts: nextCasts };
-      }),
-    }));
-    setSelectedCastName(remainingAvailable[0]?.name || remaining[0]?.name || '');
-  };
-
-  const handleAssignPerformer = (charId, performerName) => {
-    if (!selectedCast || isLocked) return;
-    setDraft((prev) => ({
-      ...prev,
-      characters: (prev.characters || []).map((ch) =>
-        ch.id === charId
-          ? {
-              ...ch,
-              casts: {
-                ...(ch.casts || {}),
-                [selectedCast.name]: performerName,
-              },
-            }
-          : ch
-      ),
-    }));
-  };
-
-  const handleCreateAndAssignPerformer = (charId, rawName) => {
-    const clean = rawName.trim();
-    if (!clean || !selectedCast || isLocked) return;
-
-    setDraft((prev) => {
-      const exists = (prev.performers || []).some(
-        (p) => p.name.toLowerCase() === clean.toLowerCase()
-      );
-      const nextPerformers = exists
-        ? prev.performers || []
-        : [
-            ...(prev.performers || []),
-            {
-              id: generateId(),
-              name: clean,
-              role: 'Principal',
-              avatarImage: '',
-              contractTag: '',
-              visualNotes: '',
-            },
-          ];
+    onUpdateProject((proj) => {
+      const nextCasts = (proj.casts || []).filter((c) => c.name !== targetName);
+      const nextAvail = nextCasts.filter((c) => c.status !== 'archived');
       return {
-        ...prev,
-        performers: nextPerformers,
-        characters: (prev.characters || []).map((ch) =>
-          ch.id === charId
-            ? {
-                ...ch,
-                casts: {
-                  ...(ch.casts || {}),
-                  [selectedCast.name]: clean,
-                },
-              }
-            : ch
-        ),
+        ...proj,
+        activeCast:
+          proj.activeCast === targetName
+            ? nextAvail[0]?.name || nextCasts[0]?.name || ''
+            : proj.activeCast,
+        casts: nextCasts,
+        castGroups: nextAvail.map((c) => c.name),
+        characters: (proj.characters || []).map((ch) => {
+          const nextMap = { ...(ch.casts || {}) };
+          delete nextMap[targetName];
+          return { ...ch, casts: nextMap };
+        }),
       };
     });
+    setSelectedCastName(remainingAvailable[0]?.name || remaining[0]?.name || '');
   };
 
   const handleQuickAddCharacter = () => {
     const clean = newCharName.trim();
     if (!clean || isReadOnly) return;
     if (characters.some((c) => c.name.toLowerCase() === clean.toLowerCase())) return;
-    setDraft((prev) => ({
-      ...prev,
+    onUpdateProject((proj) => ({
+      ...proj,
       characters: [
-        ...(prev.characters || []),
+        ...(proj.characters || []),
         {
           id: generateId(),
           name: clean,
@@ -329,6 +330,125 @@ export default function CastLineupsTab({
     setNewCharName('');
   };
 
+  // --- Card 1 Apply / Discard ---
+  const applyConfigCard = () => {
+    if (!selectedCast || isLocked || !configDirty) return;
+    const oldName = selectedCast.name;
+    const trimmedName = configDraft.name.trim() || oldName;
+    const duplicate = casts.some(
+      (c) => c.name !== oldName && c.name.trim().toLowerCase() === trimmedName.toLowerCase()
+    );
+    if (duplicate) {
+      setNameError(t('cast.duplicateNameError'));
+      return;
+    }
+    setNameError('');
+
+    onUpdateProject((proj) => {
+      const nextCasts = (proj.casts || []).map((c) => {
+        if (c.name === oldName) {
+          return {
+            ...c,
+            name: trimmedName,
+            category: configDraft.category || 'Principal',
+            period: configDraft.period || '',
+            notes: configDraft.notes || '',
+          };
+        }
+        if (c.parentCastName === oldName) {
+          return { ...c, parentCastName: trimmedName };
+        }
+        return c;
+      });
+      const nextChars =
+        trimmedName !== oldName
+          ? (proj.characters || []).map((ch) => {
+              const nextMap = { ...(ch.casts || {}) };
+              if (Object.prototype.hasOwnProperty.call(nextMap, oldName)) {
+                nextMap[trimmedName] = nextMap[oldName];
+                delete nextMap[oldName];
+              }
+              return { ...ch, casts: nextMap };
+            })
+          : proj.characters || [];
+
+      return {
+        ...proj,
+        activeCast: proj.activeCast === oldName ? trimmedName : proj.activeCast,
+        casts: nextCasts,
+        castGroups: nextCasts.filter((c) => c.status !== 'archived').map((c) => c.name),
+        characters: nextChars,
+      };
+    });
+    if (trimmedName !== oldName) {
+      setSelectedCastName(trimmedName);
+    }
+  };
+
+  const discardConfigCard = () => {
+    setConfigDraft(committedConfig);
+    setNameError('');
+  };
+
+  // --- Card 2 Apply / Discard ---
+  const handleAssignPerformerDraft = (charId, performerName) => {
+    if (!selectedCast || isLocked) return;
+    setAssignmentsDraft((prev) => ({
+      ...prev,
+      [charId]: performerName,
+    }));
+  };
+
+  const handleCreateAndAssignPerformer = (charId, rawName) => {
+    const clean = rawName.trim();
+    if (!clean || !selectedCast || isLocked) return;
+
+    const exists = performers.some((p) => p.name.toLowerCase() === clean.toLowerCase());
+    if (!exists) {
+      onUpdateProject((proj) => ({
+        ...proj,
+        performers: [
+          ...(proj.performers || []),
+          {
+            id: generateId(),
+            name: clean,
+            role: 'Principal',
+            avatarImage: '',
+            contractTag: '',
+            visualNotes: '',
+          },
+        ],
+      }));
+    }
+    setAssignmentsDraft((prev) => ({
+      ...prev,
+      [charId]: clean,
+    }));
+  };
+
+  const applyAssignmentsCard = () => {
+    if (!selectedCast || isLocked || !assignmentsDirty) return;
+    const castName = selectedCast.name;
+    onUpdateProject((proj) => ({
+      ...proj,
+      characters: (proj.characters || []).map((ch) =>
+        Object.prototype.hasOwnProperty.call(assignmentsDraft, ch.id)
+          ? {
+              ...ch,
+              casts: {
+                ...(ch.casts || {}),
+                [castName]: assignmentsDraft[ch.id] || '',
+              },
+            }
+          : ch
+      ),
+    }));
+  };
+
+  const discardAssignmentsCard = () => {
+    setAssignmentsDraft(committedAssignments);
+  };
+
   const categoryOptions = useMemo(
     () =>
       CAST_CATEGORIES.map((cat) => ({
@@ -337,20 +457,6 @@ export default function CastLineupsTab({
       })),
     [t]
   );
-
-  const previewSample = useMemo(() => {
-    const sampleChar =
-      characters.find((c) => (c.casts || {})[selectedCast?.name || '']) || characters[0];
-    if (!sampleChar) return '—';
-    const res = formatTargetDisplay(
-      sampleChar.name,
-      characters,
-      selectedCast?.name || draft.activeCast,
-      draft.targetDisplayMode || 'both',
-      t('cast.unassignedActor')
-    );
-    return res?.display || '—';
-  }, [characters, selectedCast, draft.activeCast, draft.targetDisplayMode, t]);
 
   return (
     <div className="flex flex-1 min-h-0 overflow-hidden">
@@ -386,7 +492,7 @@ export default function CastLineupsTab({
         <div className="flex-1 overflow-y-auto p-2 space-y-1">
           {visibleCasts.map((c) => {
             const isSelected = selectedCast?.name === c.name;
-            const isActive = draft.activeCast === c.name;
+            const isActive = activeCast === c.name;
             const assigned = countAssignedForCast(c.name);
             return (
               <button
@@ -395,7 +501,7 @@ export default function CastLineupsTab({
                 onClick={() => setSelectedCastName(c.name)}
                 className={`w-full text-left px-2.5 py-2 rounded-lg border transition-colors ${
                   isSelected
-                    ? 'bg-zinc-900 border-sky-500/60 text-zinc-100'
+                    ? 'bg-zinc-900 border-[#0A84FF]/70 text-zinc-100'
                     : 'bg-transparent border-transparent hover:bg-zinc-900/60 text-zinc-300'
                 }`}
               >
@@ -458,12 +564,12 @@ export default function CastLineupsTab({
       </aside>
 
       {/* Right Detail Pane */}
-      <div className="flex-1 overflow-y-auto p-5 lg:p-6 space-y-6">
+      <div className="flex-1 overflow-y-auto p-5">
         {selectedCast && (
-          <>
+          <div className="max-w-5xl space-y-5">
             {/* Consolidated Lock Banner */}
             {isCastLockedOnly && (
-              <div className="rounded-lg border border-amber-500/35 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5 text-xs text-amber-200">
                   <Lock className="w-4 h-4 text-amber-400 shrink-0" />
                   <span>{t('cast.lockedBannerText')}</span>
@@ -493,24 +599,30 @@ export default function CastLineupsTab({
               </div>
             )}
 
-            {/* Section 1: Cast Configuration */}
-            <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-zinc-100">
-                    {t('cast.castConfigTitle')}
-                  </h3>
-                  <p className="text-xs text-zinc-400 mt-0.5">{t('cast.castConfigTip')}</p>
+            {/* Card 1: Cast Configuration */}
+            <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800 pb-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                      {t('cast.castConfigTitle')} — {selectedCast.name}
+                    </h3>
+                    <CardStatusBadges
+                      isDirty={configDirty}
+                      isReadOnly={isReadOnly || isLocked}
+                      showSync={false}
+                      t={t}
+                    />
+                  </div>
+                  <p className="text-[11px] text-zinc-500 mt-0.5">{t('cast.castConfigTip')}</p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {draft.activeCast !== selectedCast.name && selectedCast.status !== 'archived' && (
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {activeCast !== selectedCast.name && selectedCast.status !== 'archived' && (
                     <button
                       type="button"
                       disabled={isReadOnly}
-                      onClick={() =>
-                        setDraft((prev) => ({ ...prev, activeCast: selectedCast.name }))
-                      }
+                      onClick={handleSetActive}
                       className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 transition-colors"
                     >
                       <CheckCircle2 className="w-3.5 h-3.5" />
@@ -525,7 +637,7 @@ export default function CastLineupsTab({
                       (selectedCast.status !== 'archived' && availableCasts.length <= 1)
                     }
                     onClick={handleToggleArchive}
-                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 disabled:opacity-40 transition-colors"
+                    className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-xs font-medium bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 disabled:opacity-40 transition-colors"
                   >
                     {selectedCast.status === 'archived' ? (
                       <>
@@ -550,60 +662,70 @@ export default function CastLineupsTab({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
-                <div className="md:col-span-5">
-                  <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
+                <div className="md:col-span-5 space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
                     {t('cast.castNameLabel')}
                   </label>
                   <input
                     type="text"
                     disabled={isLocked}
-                    value={selectedCast.name}
-                    onChange={(e) => handleRenameCast(e.target.value)}
-                    className="w-full px-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-sky-500 disabled:opacity-50"
+                    value={configDraft.name}
+                    onChange={(e) => {
+                      setNameError('');
+                      setConfigDraft((prev) => ({ ...prev, name: e.target.value }));
+                    }}
+                    className="w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
                   />
+                  {nameError && <p className="text-[10.5px] text-rose-400">{nameError}</p>}
                 </div>
 
-                <div className="md:col-span-3">
-                  <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                <div className="md:col-span-3 space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
                     {t('cast.castCategoryLabel')}
                   </label>
                   <SelectPopover
                     size="sm"
                     disabled={isLocked}
-                    value={selectedCast.category || 'Principal'}
-                    onChange={(val) => updateSelectedCast({ category: val })}
+                    value={configDraft.category || 'Principal'}
+                    onChange={(val) =>
+                      setConfigDraft((prev) => ({ ...prev, category: val }))
+                    }
                     options={categoryOptions}
                   />
                 </div>
 
-                <div className="md:col-span-4">
-                  <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                <div className="md:col-span-4 space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
                     {t('cast.castPeriodLabel')}
                   </label>
                   <input
                     type="text"
                     disabled={isLocked}
-                    value={selectedCast.period || ''}
-                    onChange={(e) => updateSelectedCast({ period: e.target.value })}
+                    value={configDraft.period || ''}
+                    onChange={(e) =>
+                      setConfigDraft((prev) => ({ ...prev, period: e.target.value }))
+                    }
                     placeholder={t('cast.castPeriodPlaceholder')}
-                    className="w-full px-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-sky-500 disabled:opacity-50"
+                    className="w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-                <div className="md:col-span-7">
-                  <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-start text-xs">
+                <div className="md:col-span-7 space-y-1">
+                  <label className="block text-[11px] font-semibold text-zinc-400">
                     {t('cast.castNotesLabel')}
                   </label>
                   <textarea
                     rows={2}
                     disabled={isLocked}
-                    value={selectedCast.notes || ''}
-                    onChange={(e) => updateSelectedCast({ notes: e.target.value })}
+                    value={configDraft.notes || ''}
+                    onChange={(e) =>
+                      setConfigDraft((prev) => ({ ...prev, notes: e.target.value }))
+                    }
                     placeholder={t('cast.castNotesPlaceholder')}
-                    className="w-full px-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-sky-500 resize-none disabled:opacity-50"
+                    className="w-full px-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] resize-none disabled:opacity-50"
                   />
                 </div>
 
@@ -619,116 +741,48 @@ export default function CastLineupsTab({
                   </p>
                 </div>
               </div>
+
+              <BlockApplyFooter
+                isDirty={configDirty}
+                isReadOnly={isReadOnly || isLocked}
+                canApplyAll={false}
+                onApply={applyConfigCard}
+                onDiscard={discardConfigCard}
+              />
             </section>
 
-            {/* Section 2: Target Display Mode & Booth Operators */}
-            <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-              <div className="lg:col-span-7 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-3">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <span className="text-xs font-semibold text-zinc-200">
-                    {t('cast.targetDisplayMode')}
-                  </span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-zinc-500">
-                      {t('cast.preview')}:{' '}
-                      <span className="text-zinc-200 font-medium">{previewSample}</span>
-                    </span>
-                    <ResetDefaultsButton
-                      isReadOnly={isReadOnly}
-                      isAtDefaults={(draft.targetDisplayMode || 'both') === activeCastTargetDefault}
-                      onReset={() =>
-                        setDraft((prev) => ({
-                          ...prev,
-                          targetDisplayMode: activeCastTargetDefault
-                        }))
-                      }
+            {/* Card 2: Character Assignments */}
+            <section className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-2 border-b border-zinc-800 pb-3">
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                      {t('cast.characterAssignmentsTitle')} — {selectedCast.name}
+                    </h3>
+                    <CardStatusBadges
+                      isDirty={assignmentsDirty}
+                      isReadOnly={isReadOnly || isLocked}
+                      showSync={false}
+                      t={t}
                     />
                   </div>
-                </div>
-                <SegmentedControl
-                  fullWidth
-                  size="sm"
-                  disabled={isReadOnly}
-                  value={draft.targetDisplayMode || 'both'}
-                  onChange={(val) =>
-                    setDraft((prev) => ({ ...prev, targetDisplayMode: val }))
-                  }
-                  options={[
-                    { value: 'character', label: t('cast.modeCharacter') },
-                    { value: 'actor', label: t('cast.modeActor') },
-                    { value: 'both', label: t('cast.modeBoth') },
-                  ]}
-                />
-              </div>
-
-              <div className="lg:col-span-5 rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-2.5">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
-                  <UserCheck className="w-3.5 h-3.5 text-sky-400" />
-                  <span>{t('preShow.tonightOperators')}</span>
-                </div>
-                <div className="space-y-1.5">
-                  {spots.map((spot) => {
-                    const opId = (draft.spotOperators || {})[spot.id] || '';
-                    return (
-                      <div key={spot.id} className="flex items-center gap-2">
-                        <span
-                          className="w-2 h-2 rounded-full shrink-0"
-                          style={{ backgroundColor: spot.accent || '#38bdf8' }}
-                        />
-                        <span className="text-xs font-semibold text-zinc-200 w-14 shrink-0 truncate">
-                          {spot.name}
-                        </span>
-                        <SelectPopover
-                          size="sm"
-                          className="flex-1 min-w-0"
-                          disabled={isReadOnly}
-                          value={opId}
-                          onChange={(val) =>
-                            setDraft((prev) => ({
-                              ...prev,
-                              spotOperators: {
-                                ...(prev.spotOperators || {}),
-                                [spot.id]: val,
-                              },
-                            }))
-                          }
-                          options={[
-                            { value: '', label: t('cast.unassignedActor') },
-                            ...operators.map((op) => ({
-                              value: op.id,
-                              label: formatPublicOperatorLabel(op, op.name),
-                            })),
-                          ]}
-                        />
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </section>
-
-            {/* Section 3: Character Assignments */}
-            <section className="rounded-xl border border-zinc-800/80 bg-zinc-900/40 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-semibold text-zinc-100">
-                    {t('cast.characterAssignmentsTitle')}
-                  </h3>
-                  <p className="text-xs text-zinc-400 mt-0.5">
-                    {t('cast.characterAssignmentsTip')}
+                  <p className="text-[11px] text-zinc-500 mt-0.5">
+                    {draftAssignedCount === 0 && characters.length > 0
+                      ? t('cast.newBlankCastHint')
+                      : t('cast.characterAssignmentsTip')}
                   </p>
                 </div>
-                <span className="text-xs font-mono px-2 py-1 rounded bg-zinc-950 border border-zinc-800 text-zinc-300">
+                <span className="text-xs font-mono px-2 py-1 rounded bg-zinc-950 border border-zinc-800 text-zinc-300 shrink-0">
                   {t('cast.assignedCountOf', {
-                    assigned: countAssignedForCast(selectedCast.name),
+                    assigned: draftAssignedCount,
                     total: characters.length,
                   })}
                 </span>
               </div>
 
-              <div className="divide-y divide-zinc-800/70 border border-zinc-800/80 rounded-lg bg-zinc-950/60 overflow-hidden">
+              <div className="divide-y divide-zinc-800/70 border border-zinc-800 rounded-lg bg-zinc-950/70 overflow-hidden">
                 {characters.map((ch) => {
-                  const assignedPerformer = (ch.casts || {})[selectedCast.name] || '';
+                  const assignedPerformer = assignmentsDraft[ch.id] ?? '';
                   const parentVal = selectedCast.parentCastName
                     ? (ch.casts || {})[selectedCast.parentCastName] || ''
                     : null;
@@ -754,7 +808,7 @@ export default function CastLineupsTab({
                           </div>
                         )}
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
                             <span className="text-xs font-semibold text-zinc-100 truncate">
                               {ch.name}
                             </span>
@@ -789,11 +843,15 @@ export default function CastLineupsTab({
                         <PerformerPicker
                           value={assignedPerformer}
                           performers={performers}
+                          archivedPerformerNames={archivedOnlyPerformerNames}
+                          archivedGroupLabel={t('cast.archivedPerformersGroup', {
+                            count: archivedOnlyPerformerNames.size,
+                          })}
                           disabled={isLocked}
                           unassignedLabel={t('cast.unassignedActor')}
                           searchPlaceholder={t('cast.searchPlaceholder')}
                           createLabelPrefix={t('cast.addPerformer')}
-                          onChange={(val) => handleAssignPerformer(ch.id, val)}
+                          onChange={(val) => handleAssignPerformerDraft(ch.id, val)}
                           onCreatePerformer={(name) =>
                             handleCreateAndAssignPerformer(ch.id, name)
                           }
@@ -820,22 +878,30 @@ export default function CastLineupsTab({
                         }
                       }}
                       placeholder={t('cast.newCharPlaceholder')}
-                      className="w-full pl-8 pr-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-sky-500"
+                      className="w-full pl-8 pr-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#0A84FF]"
                     />
                   </div>
                   <button
                     type="button"
                     disabled={!newCharName.trim()}
                     onClick={handleQuickAddCharacter}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 disabled:opacity-40 transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 disabled:opacity-40 transition-colors"
                   >
                     <Plus className="w-3.5 h-3.5 text-sky-400" />
                     <span>{t('cast.addChar')}</span>
                   </button>
                 </div>
               )}
+
+              <BlockApplyFooter
+                isDirty={assignmentsDirty}
+                isReadOnly={isReadOnly || isLocked}
+                canApplyAll={false}
+                onApply={applyAssignmentsCard}
+                onDiscard={discardAssignmentsCard}
+              />
             </section>
-          </>
+          </div>
         )}
       </div>
     </div>
