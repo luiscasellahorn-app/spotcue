@@ -120,6 +120,7 @@ export function createFollowspotTemplate(index, operatorId = '') {
     defaultIntensity: '100',
     defaultSize: 'Half Body',
     defaultColor: 'Open',
+    beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
     frames: createDefaultBoomerang()
   };
 }
@@ -204,6 +205,7 @@ export function createDemoWorkspace() {
     defaultIntensity: '100',
     defaultSize: 'Half Body',
     defaultColor: 'Open',
+    beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
     frames: [
       makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
       makeFrame('F1', 'L201', 'LEE', 'Full C.T. Blue', '#C2E0FF'),
@@ -229,6 +231,7 @@ export function createDemoWorkspace() {
     defaultIntensity: '100',
     defaultSize: 'Half Body',
     defaultColor: 'Open',
+    beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
     frames: [
       makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
       makeFrame('F1', 'L201', 'LEE', 'Full C.T. Blue', '#C2E0FF'),
@@ -254,6 +257,7 @@ export function createDemoWorkspace() {
     defaultIntensity: '100',
     defaultSize: 'Half Body',
     defaultColor: 'Open',
+    beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
     frames: [
       makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
       makeFrame('F1', 'L202', 'LEE', 'Half C.T. Blue', '#DBEEFF'),
@@ -279,6 +283,7 @@ export function createDemoWorkspace() {
     defaultIntensity: '100',
     defaultSize: 'Half Body',
     defaultColor: 'Open',
+    beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
     frames: [
       makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
       makeFrame('F1', 'L202', 'LEE', 'Half C.T. Blue', '#DBEEFF'),
@@ -692,6 +697,7 @@ export function createDemoWorkspace() {
     defaultIntensity: '100',
     defaultSize: 'Half Body',
     defaultColor: 'Open',
+    beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
     frames: [
       makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
       makeFrame('F1', 'L201', 'LEE', 'Full C.T. Blue', '#C2E0FF'),
@@ -711,6 +717,7 @@ export function createDemoWorkspace() {
     defaultIntensity: '100',
     defaultSize: 'Half Body',
     defaultColor: 'Open',
+    beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
     frames: [
       makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
       makeFrame('F1', 'L202', 'LEE', 'Half C.T. Blue', '#DBEEFF'),
@@ -729,6 +736,7 @@ export function createDemoWorkspace() {
     defaultIntensity: '100',
     defaultSize: 'Half Body',
     defaultColor: 'Open',
+    beamSizes: DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
     frames: [
       makeFrame('Open', 'Open', 'Open', 'Open White', '#FFFFFF'),
       makeFrame('F1', 'L205', 'LEE', 'Half C.T. Orange', '#FFD6B0'),

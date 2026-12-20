@@ -187,7 +187,7 @@ export default function CueRow({
             <SizeCombobox
               value={action.size || ''}
               inheritedValue={inherit ? eff.size : ''}
-              beamSizes={project.beamSizes || []}
+              beamSizes={spot.beamSizes?.length ? spot.beamSizes : project.beamSizes || []}
               allowFullLabel={!isCompact}
               disabled={isReadOnly}
               onChange={(val) => handleFieldChange(spot.id, 'size', val)}

@@ -94,6 +94,12 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       defaultIntensity: spot.defaultIntensity ?? '100',
       defaultSize: spot.defaultSize ?? 'Half Body',
       defaultColor: spot.defaultColor ?? 'Open',
+      beamSizes: Array.isArray(spot.beamSizes)
+        ? spot.beamSizes.map((b) => ({
+            code: String(b?.code || ''),
+            label: String(b?.label || b?.code || '')
+          }))
+        : undefined,
       assignedOperator: sanitizeOperatorBrief(op),
       frames: (spot.frames || []).map((f) => ({
         id: f.id,

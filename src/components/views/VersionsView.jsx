@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Lock, Eye, RotateCcw, Plus } from 'lucide-react';
+import { Lock, Eye, RotateCcw, Save } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import ModuleHeader from '../ui/ModuleHeader.jsx';
 
@@ -42,8 +42,8 @@ export default function VersionsView({
             onClick={onOpenSaveModal}
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-white transition-colors"
           >
-            <Plus className="w-3.5 h-3.5" />
-            <span>{t('versions.saveNow').replace(/^\+\s*/, '')}</span>
+            <Save className="w-3.5 h-3.5" />
+            <span>{t('versions.saveNow')}</span>
           </button>
         }
       />

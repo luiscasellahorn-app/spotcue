@@ -442,7 +442,7 @@ export default function CueInspector({
                     <SizeCombobox
                       value={sizeSum.value}
                       isMixed={sizeSum.isMixed}
-                      beamSizes={project.beamSizes || []}
+                      beamSizes={spot.beamSizes?.length ? spot.beamSizes : project.beamSizes || []}
                       allowFullLabel
                       disabled={isReadOnly}
                       onChange={(val) =>
@@ -767,7 +767,7 @@ export default function CueInspector({
                     <SizeCombobox
                       value={action.size || ''}
                       inheritedValue={inherit ? eff.size : ''}
-                      beamSizes={project.beamSizes || []}
+                      beamSizes={spot.beamSizes?.length ? spot.beamSizes : project.beamSizes || []}
                       allowFullLabel
                       disabled={isReadOnly}
                       onChange={(val) => patchField('size', val)}

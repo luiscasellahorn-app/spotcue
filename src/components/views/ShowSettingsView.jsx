@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Upload, Plus, Lock, GripVertical, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
-import { PROJECT_LOGO_COLORS, DEFAULT_STAGE_POSITIONS } from '../../data/defaults.js';
+import { PROJECT_LOGO_COLORS, DEFAULT_STAGE_POSITIONS, DEFAULT_BEAM_SIZES } from '../../data/defaults.js';
 import { convertProjectIntensities } from '../../utils/intensity.js';
 import { resizeProjectLogoFile, generateId } from '../../utils/storage.js';
 import { ProjectAvatar } from '../inputs/CommandIcons.jsx';
@@ -37,6 +37,9 @@ function extractDraftFromProject(project) {
     houseNotes: project?.houseNotes || '',
     stagePositions: (project?.stagePositions || DEFAULT_STAGE_POSITIONS).map((p) =>
       typeof p === 'object' ? { ...p } : { code: String(p), label: String(p) }
+    ),
+    beamSizes: (project?.beamSizes || DEFAULT_BEAM_SIZES).map((b) =>
+      typeof b === 'object' ? { ...b } : { code: String(b).slice(0, 5).toUpperCase(), label: String(b) }
     )
   };
 }
@@ -47,7 +50,7 @@ export default function ShowSettingsView({
   isReadOnly,
   onUpdateProject
 }) {
-  const { t, resolveStagePosition } = useLang();
+  const { t, resolveStagePosition, resolveBeamSize } = useLang();
   const fileRef = useRef(null);
 
   const [draft, setDraft] = useState(() => extractDraftFromProject(project));
@@ -56,6 +59,9 @@ export default function ShowSettingsView({
   const [newPosCode, setNewPosCode] = useState('');
   const [newPosLabel, setNewPosLabel] = useState('');
   const [dragPosIdx, setDragPosIdx] = useState(null);
+  const [newBeamCode, setNewBeamCode] = useState('');
+  const [newBeamLabel, setNewBeamLabel] = useState('');
+  const [dragBeamIdx, setDragBeamIdx] = useState(null);
   const [logoError, setLogoError] = useState('');
 
   useEffect(() => {
@@ -160,6 +166,46 @@ export default function ShowSettingsView({
     });
   };
 
+  const handleAddBeamSize = () => {
+    if (isReadOnly) return;
+    const code = newBeamCode.trim().toUpperCase().slice(0, 6);
+    const label = newBeamLabel.trim() || code;
+    if (!code && !label) return;
+    const finalCode = code || label.slice(0, 5).toUpperCase();
+    const finalLabel = label || finalCode;
+    const dup = draft.beamSizes.some((b) => {
+      const item = resolveBeamSize(b, draft.beamSizes);
+      return (
+        item.code.toLowerCase() === finalCode.toLowerCase() ||
+        item.label.toLowerCase() === finalLabel.toLowerCase()
+      );
+    });
+    if (dup) {
+      setNewBeamCode('');
+      setNewBeamLabel('');
+      return;
+    }
+    setDraft((prev) => ({
+      ...prev,
+      beamSizes: [...prev.beamSizes, { code: finalCode, label: finalLabel }]
+    }));
+    setNewBeamCode('');
+    setNewBeamLabel('');
+  };
+
+  const handleReorderBeamSize = (fromIdx, toIdx) => {
+    if (isReadOnly || fromIdx === null || fromIdx === toIdx) return;
+    setDraft((prev) => {
+      const list = [...prev.beamSizes];
+      if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length) {
+        return prev;
+      }
+      const [moved] = list.splice(fromIdx, 1);
+      list.splice(toIdx, 0, moved);
+      return { ...prev, beamSizes: list };
+    });
+  };
+
   const handleApply = () => {
     if (isReadOnly) return;
     const err = validateTitle(draft.title);
@@ -188,7 +234,8 @@ export default function ShowSettingsView({
         ),
         intercomInfo: draft.intercomInfo.trim(),
         houseNotes: draft.houseNotes.trim(),
-        stagePositions: draft.stagePositions
+        stagePositions: draft.stagePositions,
+        beamSizes: draft.beamSizes
       };
       if (draft.intensityFormat !== proj.intensityFormat) {
         next = convertProjectIntensities(next, draft.intensityFormat);
@@ -506,7 +553,7 @@ export default function ShowSettingsView({
                     className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-xs font-semibold text-zinc-200 hover:text-white transition-colors shrink-0"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    <span>{t('settings.addRoleBtn').replace(/^\+\s*/, '')}</span>
+                    <span>{t('settings.addRoleBtn')}</span>
                   </button>
                 </div>
               </div>
@@ -548,9 +595,12 @@ export default function ShowSettingsView({
             </div>
           </SettingsSection>
 
-          {/* 4. Stage Positions Taxonomy */}
-          <SettingsSection title={t('settings.positionsTitle')}>
-            <div className="divide-y divide-zinc-800/80 border border-zinc-800 rounded-lg bg-zinc-950 overflow-hidden max-h-64 overflow-y-auto">
+          {/* 4. Cue Dictionaries: Stage Positions (Compact 2-Column Grid) */}
+          <SettingsSection
+            title={t('settings.positionsTitle')}
+            description={t('settings.dictionariesSubtitle')}
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-0.5">
               {draft.stagePositions.map((pos, idx) => {
                 const resolved = resolveStagePosition(pos, draft.stagePositions);
                 return (
@@ -566,7 +616,7 @@ export default function ShowSettingsView({
                       setDragPosIdx(null);
                     }}
                     onDragEnd={() => setDragPosIdx(null)}
-                    className={`flex items-center gap-2 px-2.5 py-1.5 hover:bg-zinc-900/60 transition-colors ${
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-950 hover:border-zinc-700 transition-colors ${
                       dragPosIdx === idx ? 'opacity-50' : ''
                     }`}
                   >
@@ -608,7 +658,7 @@ export default function ShowSettingsView({
             </div>
 
             {!isReadOnly && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1.5 pt-1">
                 <input
                   type="text"
                   maxLength={8}
@@ -634,7 +684,7 @@ export default function ShowSettingsView({
                     }
                   }}
                   placeholder={t('settings.posLabelPlaceholder')}
-                  className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                  className="flex-1 min-w-0 max-w-xs bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
                 />
                 <button
                   type="button"
@@ -642,7 +692,107 @@ export default function ShowSettingsView({
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-xs font-semibold text-zinc-200 hover:text-white transition-colors shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>{t('followspots.add').replace(/^\+\s*/, '')}</span>
+                  <span>{t('settings.addPosBtn')}</span>
+                </button>
+              </div>
+            )}
+          </SettingsSection>
+
+          {/* 5. Cue Dictionaries: Beam Size Library (Compact 2-Column Grid) */}
+          <SettingsSection title={t('settings.beamLibraryTitle')}>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-0.5">
+              {draft.beamSizes.map((sz, idx) => {
+                const item = resolveBeamSize(sz, draft.beamSizes);
+                return (
+                  <div
+                    key={`${item.code}-${idx}`}
+                    draggable={!isReadOnly}
+                    onDragStart={() => setDragBeamIdx(idx)}
+                    onDragOver={(e) => {
+                      if (!isReadOnly) e.preventDefault();
+                    }}
+                    onDrop={() => {
+                      handleReorderBeamSize(dragBeamIdx, idx);
+                      setDragBeamIdx(null);
+                    }}
+                    onDragEnd={() => setDragBeamIdx(null)}
+                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-950 hover:border-zinc-700 transition-colors ${
+                      dragBeamIdx === idx ? 'opacity-50' : ''
+                    }`}
+                  >
+                    {!isReadOnly && (
+                      <GripVertical className="w-3.5 h-3.5 text-zinc-600 cursor-grab shrink-0" />
+                    )}
+                    <span className="font-mono font-bold text-[11px] px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-100 shrink-0">
+                      {item.code}
+                    </span>
+                    <input
+                      type="text"
+                      disabled={isReadOnly}
+                      value={typeof sz === 'object' ? sz.label : item.label}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setDraft((prev) => ({
+                          ...prev,
+                          beamSizes: prev.beamSizes.map((b, i) =>
+                            i === idx ? { code: item.code, label: val } : b
+                          )
+                        }));
+                      }}
+                      placeholder={item.label}
+                      className="flex-1 min-w-0 bg-transparent text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none"
+                    />
+                    <InlineConfirmDelete
+                      disabled={isReadOnly || draft.beamSizes.length <= 1}
+                      confirmLabel={t('cueSheet.confirm')}
+                      onConfirm={() =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          beamSizes: prev.beamSizes.filter((_, i) => i !== idx)
+                        }))
+                      }
+                    />
+                  </div>
+                );
+              })}
+            </div>
+
+            {!isReadOnly && (
+              <div className="flex items-center gap-1.5 pt-1">
+                <input
+                  type="text"
+                  maxLength={6}
+                  value={newBeamCode}
+                  onChange={(e) => setNewBeamCode(e.target.value.toUpperCase())}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddBeamSize();
+                    }
+                  }}
+                  placeholder={t('followspots.beamCodePlaceholder')}
+                  className="w-24 shrink-0 bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1.5 font-mono text-xs uppercase text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                />
+                <input
+                  type="text"
+                  value={newBeamLabel}
+                  onChange={(e) => setNewBeamLabel(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddBeamSize();
+                    }
+                  }}
+                  placeholder={t('followspots.addBeamPlaceholder')}
+                  className="flex-1 min-w-0 max-w-xs bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddBeamSize}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-xs font-semibold text-zinc-200 hover:text-white transition-colors shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{t('followspots.addSizeBtn')}</span>
                 </button>
               </div>
             )}

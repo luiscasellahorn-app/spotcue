@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   GripVertical,
   Plus,
   Copy,
-  UserPlus,
-  Check
+  Check,
+  Star
 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { SPOT_ACCENT_PALETTE } from '../../data/defaults.js';
@@ -54,13 +54,46 @@ export default function SpotsBoomerangTab({
   const [customHex, setCustomHex] = useState('#38BDF8');
   const [confirmCopyAll, setConfirmCopyAll] = useState(false);
   const [copiedFeedback, setCopiedFeedback] = useState(false);
+  const [beamCopiedFeedback, setBeamCopiedFeedback] = useState(false);
   const [defaultsAppliedFeedback, setDefaultsAppliedFeedback] = useState(false);
   const [dragSpotId, setDragSpotId] = useState(null);
   const [dragBeamIdx, setDragBeamIdx] = useState(null);
   const [dragFrameIdx, setDragFrameIdx] = useState(null);
+  const [dropZoneActive, setDropZoneActive] = useState(null); // 'boomerang' | 'beams' | null
 
   const selectedSpot = spots.find((s) => s.id === selectedSpotId) || spots[0] || null;
   const opById = new Map(operators.map((o) => [o.id, o]));
+
+  const showBeamLibrary = project.beamSizes || [];
+  const spotBeamSizes = useMemo(() => {
+    if (!selectedSpot) return showBeamLibrary;
+    return Array.isArray(selectedSpot.beamSizes) && selectedSpot.beamSizes.length > 0
+      ? selectedSpot.beamSizes
+      : showBeamLibrary;
+  }, [selectedSpot, showBeamLibrary]);
+
+  // Live Sync Status across all followspots
+  const boomerangSynced = useMemo(() => {
+    if (spots.length <= 1) return true;
+    const sig = (sp) =>
+      (sp.frames || [])
+        .map((f) => `${String(f.code || '').trim().toLowerCase()}|${String(f.brand || '').trim().toLowerCase()}`)
+        .join(',');
+    const first = sig(spots[0]);
+    return spots.every((sp) => sig(sp) === first);
+  }, [spots]);
+
+  const beamsSynced = useMemo(() => {
+    if (spots.length <= 1) return true;
+    const sig = (sp) => {
+      const list = Array.isArray(sp.beamSizes) && sp.beamSizes.length > 0 ? sp.beamSizes : showBeamLibrary;
+      return list
+        .map((b) => resolveBeamSize(b, showBeamLibrary).code.trim().toLowerCase())
+        .join(',');
+    };
+    const first = sig(spots[0]);
+    return spots.every((sp) => sig(sp) === first);
+  }, [spots, showBeamLibrary, resolveBeamSize]);
 
   const countCuesForSpot = (spotId) =>
     (project.cues || []).filter((c) => {
@@ -106,51 +139,145 @@ export default function SpotsBoomerangTab({
     });
   };
 
-  // Beam size handlers
+  // --- Per-Spot Beam Size Handlers ---
+  const assignBeamSizeToSpot = (beamItem) => {
+    if (!selectedSpot || isReadOnly) return;
+    const item = resolveBeamSize(beamItem, showBeamLibrary);
+    const current = [...spotBeamSizes];
+    const already = current.some(
+      (b) => resolveBeamSize(b, showBeamLibrary).code.toLowerCase() === item.code.toLowerCase()
+    );
+    if (already) return;
+    const nextList = [...current, { code: item.code, label: item.value }];
+    const patch = { beamSizes: nextList };
+    if (nextList.length === 1) {
+      patch.defaultSize = item.value;
+    }
+    updateSpot(selectedSpot.id, patch);
+  };
+
   const handleAddBeamSize = (e) => {
     e.preventDefault();
+    if (!selectedSpot || isReadOnly) return;
     const code = newBeamCode.trim().toUpperCase().slice(0, 6);
     const label = newBeamLabel.trim() || code;
     if (!code && !label) return;
     const finalCode = code || label.slice(0, 5).toUpperCase();
     const finalLabel = label || finalCode;
 
-    const dup = (project.beamSizes || []).some((b) => {
-      const item = resolveBeamSize(b, project.beamSizes);
-      return (
-        item.code.toLowerCase() === finalCode.toLowerCase() ||
-        item.label.toLowerCase() === finalLabel.toLowerCase()
-      );
+    onUpdateProject((proj) => {
+      const lib = [...(proj.beamSizes || [])];
+      const existsInLib = lib.some((b) => {
+        const item = resolveBeamSize(b, lib);
+        return (
+          item.code.toLowerCase() === finalCode.toLowerCase() ||
+          item.label.toLowerCase() === finalLabel.toLowerCase()
+        );
+      });
+      const nextLib = existsInLib ? lib : [...lib, { code: finalCode, label: finalLabel }];
+
+      const nextSpots = (proj.spots || []).map((sp) => {
+        if (sp.id !== selectedSpot.id) return sp;
+        const curSpotList = Array.isArray(sp.beamSizes) && sp.beamSizes.length > 0 ? [...sp.beamSizes] : [...lib];
+        const existsInSpot = curSpotList.some(
+          (b) => resolveBeamSize(b, nextLib).code.toLowerCase() === finalCode.toLowerCase()
+        );
+        const updatedSpotList = existsInSpot
+          ? curSpotList
+          : [...curSpotList, { code: finalCode, label: finalLabel }];
+        return {
+          ...sp,
+          beamSizes: updatedSpotList,
+          defaultSize: updatedSpotList.length === 1 ? finalLabel : sp.defaultSize
+        };
+      });
+
+      return { ...proj, beamSizes: nextLib, spots: nextSpots };
     });
-    if (dup) {
-      setNewBeamCode('');
-      setNewBeamLabel('');
-      return;
-    }
-    onUpdateProject((proj) => ({
-      ...proj,
-      beamSizes: [...(proj.beamSizes || []), { code: finalCode, label: finalLabel }]
-    }));
+
     setNewBeamCode('');
     setNewBeamLabel('');
   };
 
-  const reorderBeamSize = (fromIdx, toIdx) => {
-    if (isReadOnly || fromIdx === null || fromIdx === toIdx) return;
-    const list = [...(project.beamSizes || [])];
+  const reorderSpotBeamSize = (fromIdx, toIdx) => {
+    if (!selectedSpot || isReadOnly || fromIdx === null || fromIdx === toIdx) return;
+    const list = [...spotBeamSizes];
     if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length) return;
     const [m] = list.splice(fromIdx, 1);
     list.splice(toIdx, 0, m);
-    onUpdateProject((proj) => ({ ...proj, beamSizes: list }));
+    updateSpot(selectedSpot.id, { beamSizes: list });
   };
 
-  const deleteBeamSize = (idx) => {
-    const list = [...(project.beamSizes || [])];
-    list.splice(idx, 1);
-    onUpdateProject((proj) => ({ ...proj, beamSizes: list }));
+  const removeSpotBeamSize = (idx) => {
+    if (!selectedSpot || isReadOnly || spotBeamSizes.length <= 1) return;
+    const list = [...spotBeamSizes];
+    const [removed] = list.splice(idx, 1);
+    if (list.length === 0) return;
+
+    const removedRes = resolveBeamSize(removed, showBeamLibrary);
+    const activeRes = resolveBeamSize(selectedSpot.defaultSize || '', showBeamLibrary);
+    const firstRes = resolveBeamSize(list[0], showBeamLibrary);
+
+    const patch = { beamSizes: list };
+    if (list.length === 1 || removedRes.value.toLowerCase() === activeRes.value.toLowerCase()) {
+      patch.defaultSize = firstRes.value;
+    }
+    updateSpot(selectedSpot.id, patch);
   };
 
-  // Boomerang handlers
+  const deleteCustomBeamFromLibrary = (idx) => {
+    if (isReadOnly) return;
+    const list = [...showBeamLibrary];
+    if (list.length <= 1) return;
+    const [removed] = list.splice(idx, 1);
+    const removedCode = resolveBeamSize(removed, showBeamLibrary).code.toLowerCase();
+
+    onUpdateProject((proj) => ({
+      ...proj,
+      beamSizes: list,
+      spots: (proj.spots || []).map((sp) => {
+        const spList = (sp.beamSizes || []).filter(
+          (b) => resolveBeamSize(b, list).code.toLowerCase() !== removedCode
+        );
+        const finalSpList = spList.length > 0 ? spList : [list[0]];
+        const activeCode = resolveBeamSize(sp.defaultSize || '', list).code.toLowerCase();
+        const nextDefault =
+          finalSpList.length === 1 || activeCode === removedCode
+            ? resolveBeamSize(finalSpList[0], list).value
+            : sp.defaultSize;
+        return { ...sp, beamSizes: finalSpList, defaultSize: nextDefault };
+      })
+    }));
+  };
+
+  const handleApplyBeamSizesToAll = () => {
+    if (!selectedSpot || isReadOnly) return;
+    const sourceSizes = spotBeamSizes.map((b) => ({
+      code: String(b.code || ''),
+      label: String(b.label || b.code || '')
+    }));
+    const validCodes = new Set(
+      sourceSizes.map((b) => resolveBeamSize(b, showBeamLibrary).code.toLowerCase())
+    );
+    const fallbackVal = resolveBeamSize(sourceSizes[0], showBeamLibrary).value;
+
+    onUpdateProject((proj) => ({
+      ...proj,
+      spots: (proj.spots || []).map((sp) => {
+        const spDefaultCode = resolveBeamSize(sp.defaultSize || '', showBeamLibrary).code.toLowerCase();
+        const nextDefault = validCodes.has(spDefaultCode) ? sp.defaultSize : fallbackVal;
+        return {
+          ...sp,
+          beamSizes: sourceSizes.map((b) => ({ ...b })),
+          defaultSize: sourceSizes.length === 1 ? fallbackVal : nextDefault
+        };
+      })
+    }));
+    setBeamCopiedFeedback(true);
+    setTimeout(() => setBeamCopiedFeedback(false), 1800);
+  };
+
+  // --- Boomerang Handlers ---
   const handleAddGelToBoomerang = (gel) => {
     if (!selectedSpot || isReadOnly) return;
     const frames = [...(selectedSpot.frames || [])];
@@ -163,7 +290,11 @@ export default function SpotsBoomerangTab({
       hex: gel.hex
     };
     const renumbered = renumberBoomerangSlots([...frames, newFrame]);
-    updateSpot(selectedSpot.id, { frames: renumbered });
+    const patch = { frames: renumbered };
+    if (renumbered.length === 1) {
+      patch.defaultColor = renumbered[0].code;
+    }
+    updateSpot(selectedSpot.id, patch);
   };
 
   const handleAddCustomFilter = (e) => {
@@ -193,13 +324,23 @@ export default function SpotsBoomerangTab({
   const deleteFrame = (idx) => {
     if (!selectedSpot) return;
     const frames = [...(selectedSpot.frames || [])];
-    frames.splice(idx, 1);
-    updateSpot(selectedSpot.id, { frames: renumberBoomerangSlots(frames) });
+    const [removed] = frames.splice(idx, 1);
+    const renumbered = renumberBoomerangSlots(frames);
+    const patch = { frames: renumbered };
+    const removedCode = String(removed?.code || '').trim().toLowerCase();
+    const activeCode = String(selectedSpot.defaultColor || '').trim().toLowerCase();
+    if (renumbered.length <= 1 || (removedCode && removedCode === activeCode)) {
+      patch.defaultColor = renumbered[0]?.code || 'Open';
+    }
+    updateSpot(selectedSpot.id, patch);
   };
 
   const handleCopyBoomerangToAll = () => {
     if (!selectedSpot) return;
     const sourceFrames = selectedSpot.frames || [];
+    const validCodes = new Set(sourceFrames.map((f) => String(f.code || '').trim().toLowerCase()));
+    const fallbackColor = sourceFrames[0]?.code || 'Open';
+
     onUpdateProject((proj) => ({
       ...proj,
       spots: (proj.spots || []).map((s) =>
@@ -207,7 +348,10 @@ export default function SpotsBoomerangTab({
           ? s
           : {
               ...s,
-              frames: sourceFrames.map((f) => ({ ...f, id: generateId() }))
+              frames: sourceFrames.map((f) => ({ ...f, id: generateId() })),
+              defaultColor: validCodes.has(String(s.defaultColor || '').trim().toLowerCase())
+                ? s.defaultColor
+                : fallbackColor
             }
       )
     }));
@@ -235,8 +379,8 @@ export default function SpotsBoomerangTab({
 
   const defaultSizeOptions = [
     { value: '', label: t('followspots.noneDefault') },
-    ...(project.beamSizes || []).map((sz) => {
-      const item = resolveBeamSize(sz, project.beamSizes);
+    ...spotBeamSizes.map((sz) => {
+      const item = resolveBeamSize(sz, showBeamLibrary);
       return { value: item.value, label: `${item.code} · ${item.label}` };
     })
   ];
@@ -253,168 +397,98 @@ export default function SpotsBoomerangTab({
     })
   ];
 
+  const assignedBeamCodeSet = new Set(
+    spotBeamSizes.map((b) => resolveBeamSize(b, showBeamLibrary).code.toLowerCase())
+  );
+
   return (
     <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden w-full">
-      {/* Left Master Rail: Followspots list + Beam Sizes */}
-      <aside className="w-full lg:w-[310px] shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800 bg-zinc-900/40 overflow-y-auto p-4 space-y-5">
-        <div className="space-y-2.5">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-              {t('followspots.listTitle')} ({spots.length})
-            </h2>
-          </div>
-
-          <div className="space-y-2">
-            {spots.map((spot) => {
-              const isSelected = selectedSpot?.id === spot.id;
-              const op = spot.operatorId ? opById.get(spot.operatorId) : null;
-              const bdaySoon = op ? isBirthdayUpcoming(op.birthday) : false;
-              const cueCount = countCuesForSpot(spot.id);
-
-              return (
-                <div
-                  key={spot.id}
-                  draggable={!isReadOnly}
-                  onDragStart={() => setDragSpotId(spot.id)}
-                  onDragOver={(e) => {
-                    if (!isReadOnly) e.preventDefault();
-                  }}
-                  onDrop={() => {
-                    if (!isReadOnly && dragSpotId) reorderSpots(dragSpotId, spot.id);
-                    setDragSpotId(null);
-                  }}
-                  onClick={() => setSelectedSpotId(spot.id)}
-                  className={`rounded-lg border p-2.5 cursor-pointer transition-colors ${
-                    isSelected
-                      ? 'border-[#0A84FF] bg-[#0A84FF]/10'
-                      : 'border-zinc-800 bg-zinc-950 hover:border-zinc-700'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex items-start gap-2 min-w-0">
-                      <GripVertical className="w-3.5 h-3.5 text-zinc-600 mt-0.5 shrink-0 cursor-grab" />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span
-                            className="w-2.5 h-2.5 rounded-full shrink-0"
-                            style={{ backgroundColor: spot.accent }}
-                          />
-                          <span className="text-xs font-bold text-zinc-100 truncate">
-                            {spot.name}
-                          </span>
-                          {spot.location && (
-                            <span className="text-[11px] text-zinc-400 truncate">
-                              · {spot.location}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-zinc-400 mt-1 flex items-center gap-1.5 flex-wrap pl-4">
-                          <span>
-                            {op ? op.callsign || op.name : t('followspots.unassignedOp')}
-                          </span>
-                          {bdaySoon && (
-                            <span title={t('followspots.birthdaySoon')}>🎂</span>
-                          )}
-                          <span>·</span>
-                          <span className="font-mono text-zinc-500">
-                            {t('followspots.cuesCount', { count: cueCount })}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div onClick={(e) => e.stopPropagation()} className="shrink-0">
-                      <InlineConfirmDelete
-                        disabled={isReadOnly || spots.length <= 1}
-                        confirmLabel={t('cueSheet.confirm')}
-                        onConfirm={() => handleDeleteSpot(spot.id)}
-                      />
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      {/* Left Master Rail: Followspots list ONLY */}
+      <aside className="w-full lg:w-[270px] shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800 bg-zinc-900/40 overflow-y-auto p-4 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+            {t('followspots.listTitle')} ({spots.length})
+          </h2>
         </div>
 
-        {/* Beam Sizes / Iris */}
-        <div className="pt-4 border-t border-zinc-800 space-y-2.5">
-          <h3 className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-            {t('followspots.beamSizesTitle')}
-          </h3>
-          <div className="divide-y divide-zinc-800/80 border border-zinc-800 rounded-lg bg-zinc-950 overflow-hidden max-h-60 overflow-y-auto">
-            {(project.beamSizes || []).map((sz, idx) => {
-              const item = resolveBeamSize(sz, project.beamSizes);
-              return (
-                <div
-                  key={`${item.code}-${idx}`}
-                  draggable={!isReadOnly}
-                  onDragStart={() => setDragBeamIdx(idx)}
-                  onDragOver={(e) => {
-                    if (!isReadOnly) e.preventDefault();
-                  }}
-                  onDrop={() => {
-                    reorderBeamSize(dragBeamIdx, idx);
-                    setDragBeamIdx(null);
-                  }}
-                  onDragEnd={() => setDragBeamIdx(null)}
-                  className={`flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs hover:bg-zinc-900/60 transition-colors ${
-                    dragBeamIdx === idx ? 'opacity-50' : ''
-                  }`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    {!isReadOnly && (
-                      <GripVertical className="w-3.5 h-3.5 text-zinc-600 cursor-grab shrink-0" />
-                    )}
-                    <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700/80 text-zinc-100 shrink-0">
-                      {item.code}
-                    </span>
-                    <span className="text-zinc-300 truncate">{item.label}</span>
-                  </div>
-                  <InlineConfirmDelete
-                    disabled={isReadOnly}
-                    confirmLabel={t('cueSheet.confirm')}
-                    onConfirm={() => deleteBeamSize(idx)}
-                  />
-                </div>
-              );
-            })}
-          </div>
+        <div className="space-y-2">
+          {spots.map((spot) => {
+            const isSelected = selectedSpot?.id === spot.id;
+            const op = spot.operatorId ? opById.get(spot.operatorId) : null;
+            const bdaySoon = op ? isBirthdayUpcoming(op.birthday) : false;
+            const cueCount = countCuesForSpot(spot.id);
 
-          {!isReadOnly && (
-            <form onSubmit={handleAddBeamSize} className="flex items-center gap-1.5">
-              <input
-                type="text"
-                maxLength={6}
-                value={newBeamCode}
-                onChange={(e) => setNewBeamCode(e.target.value.toUpperCase())}
-                placeholder={t('followspots.beamCodePlaceholder')}
-                className="w-16 shrink-0 bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1 font-mono text-xs uppercase text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-              />
-              <input
-                type="text"
-                value={newBeamLabel}
-                onChange={(e) => setNewBeamLabel(e.target.value)}
-                placeholder={t('followspots.addBeamPlaceholder')}
-                className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-xs font-semibold text-zinc-200 hover:text-white transition-colors shrink-0"
+            return (
+              <div
+                key={spot.id}
+                draggable={!isReadOnly}
+                onDragStart={() => setDragSpotId(spot.id)}
+                onDragOver={(e) => {
+                  if (!isReadOnly) e.preventDefault();
+                }}
+                onDrop={() => {
+                  if (!isReadOnly && dragSpotId) reorderSpots(dragSpotId, spot.id);
+                  setDragSpotId(null);
+                }}
+                onClick={() => setSelectedSpotId(spot.id)}
+                className={`rounded-lg border p-2.5 cursor-pointer transition-colors ${
+                  isSelected
+                    ? 'border-[#0A84FF] bg-[#0A84FF]/10'
+                    : 'border-zinc-800 bg-zinc-950 hover:border-zinc-700'
+                }`}
               >
-                <Plus className="w-3 h-3" />
-                <span>{t('followspots.add').replace(/^\+\s*/, '')}</span>
-              </button>
-            </form>
-          )}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <GripVertical className="w-3.5 h-3.5 text-zinc-600 mt-0.5 shrink-0 cursor-grab" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: spot.accent }}
+                        />
+                        <span className="text-xs font-bold text-zinc-100 truncate">
+                          {spot.name}
+                        </span>
+                        {spot.location && (
+                          <span className="text-[11px] text-zinc-400 truncate">
+                            · {spot.location}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-[11px] text-zinc-400 mt-1 flex items-center gap-1.5 flex-wrap pl-4">
+                        <span>
+                          {op ? op.callsign || op.name : t('followspots.unassignedOp')}
+                        </span>
+                        {bdaySoon && (
+                          <span title={t('followspots.birthdaySoon')}>🎂</span>
+                        )}
+                        <span>·</span>
+                        <span className="font-mono text-zinc-500">
+                          {t('followspots.cuesCount', { count: cueCount })}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div onClick={(e) => e.stopPropagation()} className="shrink-0">
+                    <InlineConfirmDelete
+                      disabled={isReadOnly || spots.length <= 1}
+                      confirmLabel={t('cueSheet.confirm')}
+                      onConfirm={() => handleDeleteSpot(spot.id)}
+                    />
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </aside>
 
-      {/* Right Detail Pane: Technical Sheet + Boomerang + 3-col Offline Catalog */}
+      {/* Right Detail Pane */}
       <div className="flex-1 min-w-0 overflow-y-auto p-5">
         {selectedSpot && (
-          <div className="max-w-4xl space-y-5">
-            {/* Technical Sheet */}
+          <div className="max-w-5xl space-y-5">
+            {/* 1. Technical Sheet & Defaults */}
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-4">
               <div className="flex items-center gap-2 border-b border-zinc-800 pb-2">
                 <span
@@ -553,8 +627,8 @@ export default function SpotsBoomerangTab({
                       onClick={onJumpToCrew}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-[11px] font-semibold text-zinc-200 shrink-0"
                     >
-                      <UserPlus className="w-3.5 h-3.5" />
-                      <span>{t('followspots.addCrewShortcut').replace(/^\+\s*/, '')}</span>
+                      <Plus className="w-3.5 h-3.5 text-[#0A84FF]" />
+                      <span>{t('followspots.addCrewShortcut')}</span>
                     </button>
                   </div>
                 </div>
@@ -686,24 +760,30 @@ export default function SpotsBoomerangTab({
               </div>
             </div>
 
-            {/* Boomerang Rack */}
+            {/* 2. Dual-Column Boomerang & Color Library */}
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-                  {t('followspots.boomerangTitle')} — {selectedSpot.name} ({selectedSpot.frames?.length || 0})
-                </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                    {t('followspots.boomerangTitle')} — {selectedSpot.name} ({selectedSpot.frames?.length || 0})
+                  </h3>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${
+                      boomerangSynced
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                        : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                    }`}
+                  >
+                    <span>
+                      {boomerangSynced
+                        ? `✓ ${t('followspots.syncedAllSpots')}`
+                        : t('followspots.customPerSpot')}
+                    </span>
+                  </span>
+                </div>
 
                 {!isReadOnly && (
                   <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={() => setCustomFilterOpen((o) => !o)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-200"
-                    >
-                      <Plus className="w-3 h-3" />
-                      <span>{t('followspots.addCustomFilter').replace(/^\+\s*/, '')}</span>
-                    </button>
-
                     {confirmCopyAll ? (
                       <div className="flex items-center gap-1.5 bg-zinc-950 border border-[#0A84FF]/40 rounded px-2 py-0.5 text-[11px]">
                         <span className="text-zinc-300">{t('followspots.confirmCopyAll')}</span>
@@ -737,7 +817,7 @@ export default function SpotsBoomerangTab({
                         ) : (
                           <>
                             <Copy className="w-3 h-3" />
-                            <span>{t('followspots.copyBoomerangAll')}</span>
+                            <span>{t('followspots.applyListAll')}</span>
                           </>
                         )}
                       </button>
@@ -746,102 +826,400 @@ export default function SpotsBoomerangTab({
                 )}
               </div>
 
-              {customFilterOpen && !isReadOnly && (
-                <form
-                  onSubmit={handleAddCustomFilter}
-                  className="rounded-lg border border-zinc-700 bg-zinc-950 p-2.5 flex flex-wrap items-center gap-2 text-xs"
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                {/* Left Column: Assigned to Followspot */}
+                <div
+                  onDragOver={(e) => {
+                    if (!isReadOnly && e.dataTransfer.types.includes('application/x-spotcue-gel')) {
+                      e.preventDefault();
+                      setDropZoneActive('boomerang');
+                    }
+                  }}
+                  onDragLeave={() => setDropZoneActive(null)}
+                  onDrop={(e) => {
+                    setDropZoneActive(null);
+                    if (isReadOnly) return;
+                    const raw = e.dataTransfer.getData('application/x-spotcue-gel');
+                    if (raw) {
+                      e.preventDefault();
+                      try {
+                        const gel = JSON.parse(raw);
+                        if (gel?.code) handleAddGelToBoomerang(gel);
+                      } catch {}
+                    }
+                  }}
+                  className={`lg:col-span-5 space-y-2.5 rounded-lg transition-colors ${
+                    dropZoneActive === 'boomerang' ? 'ring-2 ring-[#0A84FF]/60 bg-[#0A84FF]/5 p-1 -m-1' : ''
+                  }`}
                 >
-                  <input
-                    type="color"
-                    value={customHex}
-                    onChange={(e) => setCustomHex(e.target.value)}
-                    className="w-7 h-7 bg-transparent border-0 cursor-pointer p-0"
-                  />
-                  <input
-                    type="text"
-                    value={customCode}
-                    onChange={(e) => setCustomCode(e.target.value)}
-                    placeholder={t('followspots.customCodePlaceholder')}
-                    className="w-28 bg-zinc-900 border border-zinc-700 rounded px-2 py-1 font-mono text-xs text-zinc-100"
-                  />
-                  <input
-                    type="text"
-                    value={customName}
-                    onChange={(e) => setCustomName(e.target.value)}
-                    placeholder={t('followspots.customNamePlaceholder')}
-                    className="flex-1 min-w-[140px] bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100"
-                  />
-                  <button
-                    type="submit"
-                    className="px-3 py-1 rounded bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-white"
-                  >
-                    {t('followspots.saveFilter')}
-                  </button>
-                </form>
-              )}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                      {t('followspots.assignedColumn', { name: selectedSpot.name })}
+                    </span>
+                    {!isReadOnly && (
+                      <button
+                        type="button"
+                        onClick={() => setCustomFilterOpen((o) => !o)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[10.5px] font-semibold text-zinc-200"
+                      >
+                        <Plus className="w-3 h-3 text-[#0A84FF]" />
+                        <span>{t('followspots.addCustomFilter')}</span>
+                      </button>
+                    )}
+                  </div>
 
-              <div className="divide-y divide-zinc-800/80 border border-zinc-800 rounded-lg bg-zinc-950 overflow-hidden">
-                {(selectedSpot.frames || []).map((frame, idx) => {
-                  const isOpenSlot = frame.brand === 'Open' && idx === 0;
-                  return (
-                    <div
-                      key={frame.id}
-                      draggable={!isReadOnly && !isOpenSlot}
-                      onDragStart={() => !isOpenSlot && setDragFrameIdx(idx)}
-                      onDragOver={(e) => {
-                        if (!isReadOnly && !isOpenSlot) e.preventDefault();
-                      }}
-                      onDrop={() => {
-                        reorderFrame(dragFrameIdx, idx);
-                        setDragFrameIdx(null);
-                      }}
-                      onDragEnd={() => setDragFrameIdx(null)}
-                      className={`flex items-center justify-between gap-2 px-3 py-1.5 text-xs hover:bg-zinc-900/60 transition-colors ${
-                        dragFrameIdx === idx ? 'opacity-50' : ''
-                      }`}
+                  {customFilterOpen && !isReadOnly && (
+                    <form
+                      onSubmit={handleAddCustomFilter}
+                      className="rounded-lg border border-zinc-700 bg-zinc-950 p-2 flex flex-wrap items-center gap-1.5 text-xs"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        {!isReadOnly && !isOpenSlot ? (
-                          <GripVertical className="w-3.5 h-3.5 text-zinc-600 cursor-grab shrink-0" />
-                        ) : (
-                          <span className="w-3.5 shrink-0" />
-                        )}
-                        <span
-                          className="w-4 h-4 rounded-full border border-white/25 shrink-0"
-                          style={{ backgroundColor: frame.hex }}
-                        />
-                        <span className="font-mono font-black text-zinc-100 w-10 shrink-0">
-                          {frame.slot}
-                        </span>
-                        {frame.code.trim().toLowerCase() !== frame.slot.trim().toLowerCase() && (
-                          <span className="font-mono text-zinc-400 shrink-0">
-                            {frame.code}
-                          </span>
-                        )}
-                        <span className="text-zinc-300 truncate">{frame.name}</span>
-                        {frame.brand !== 'Open' && (
-                          <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-[10px] text-zinc-400 shrink-0">
-                            {frame.brand}
-                          </span>
-                        )}
-                      </div>
-
-                      <InlineConfirmDelete
-                        disabled={isReadOnly || isOpenSlot}
-                        confirmLabel={t('cueSheet.confirm')}
-                        onConfirm={() => deleteFrame(idx)}
+                      <input
+                        type="color"
+                        value={customHex}
+                        onChange={(e) => setCustomHex(e.target.value)}
+                        className="w-6 h-6 bg-transparent border-0 cursor-pointer p-0 shrink-0"
                       />
-                    </div>
-                  );
-                })}
+                      <input
+                        type="text"
+                        value={customCode}
+                        onChange={(e) => setCustomCode(e.target.value)}
+                        placeholder={t('followspots.customCodePlaceholder')}
+                        className="w-20 bg-zinc-900 border border-zinc-700 rounded px-2 py-1 font-mono text-xs text-zinc-100"
+                      />
+                      <input
+                        type="text"
+                        value={customName}
+                        onChange={(e) => setCustomName(e.target.value)}
+                        placeholder={t('followspots.customNamePlaceholder')}
+                        className="flex-1 min-w-[100px] bg-zinc-900 border border-zinc-700 rounded px-2 py-1 text-xs text-zinc-100"
+                      />
+                      <button
+                        type="submit"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-white shrink-0"
+                      >
+                        <Plus className="w-3 h-3" />
+                        <span>{t('followspots.saveFilter')}</span>
+                      </button>
+                    </form>
+                  )}
+
+                  <div className="divide-y divide-zinc-800/80 border border-zinc-800 rounded-lg bg-zinc-950 overflow-hidden max-h-[340px] overflow-y-auto">
+                    {(selectedSpot.frames || []).map((frame, idx) => {
+                      const isOpenSlot = frame.brand === 'Open' && idx === 0;
+                      const isDefault =
+                        String(selectedSpot.defaultColor ?? 'Open').trim().toLowerCase() ===
+                        String(frame.code || '').trim().toLowerCase();
+
+                      return (
+                        <div
+                          key={frame.id}
+                          draggable={!isReadOnly && !isOpenSlot}
+                          onDragStart={() => !isOpenSlot && setDragFrameIdx(idx)}
+                          onDragOver={(e) => {
+                            if (!isReadOnly && !isOpenSlot) e.preventDefault();
+                          }}
+                          onDrop={() => {
+                            if (dragFrameIdx !== null) {
+                              reorderFrame(dragFrameIdx, idx);
+                              setDragFrameIdx(null);
+                            }
+                          }}
+                          onDragEnd={() => setDragFrameIdx(null)}
+                          className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 text-xs hover:bg-zinc-900/60 transition-colors ${
+                            dragFrameIdx === idx ? 'opacity-50' : ''
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            {!isReadOnly && !isOpenSlot ? (
+                              <GripVertical className="w-3.5 h-3.5 text-zinc-600 cursor-grab shrink-0" />
+                            ) : (
+                              <span className="w-3.5 shrink-0" />
+                            )}
+                            <span
+                              className="w-3.5 h-3.5 rounded-full border border-white/25 shrink-0"
+                              style={{ backgroundColor: frame.hex }}
+                            />
+                            <span className="font-mono font-black text-zinc-100 w-9 shrink-0">
+                              {frame.slot}
+                            </span>
+                            {frame.code.trim().toLowerCase() !== frame.slot.trim().toLowerCase() && (
+                              <span className="font-mono text-zinc-400 shrink-0 text-[11px]">
+                                {frame.code}
+                              </span>
+                            )}
+                            <span className="text-zinc-300 truncate">{frame.name}</span>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              disabled={isReadOnly}
+                              title={isDefault ? t('followspots.defaultBadge') : t('followspots.setAsDefault')}
+                              onClick={() => updateSpot(selectedSpot.id, { defaultColor: frame.code })}
+                              className={`p-1 rounded transition-colors ${
+                                isDefault
+                                  ? 'text-amber-400'
+                                  : 'text-zinc-600 hover:text-amber-300'
+                              } disabled:opacity-40`}
+                            >
+                              <Star className="w-3.5 h-3.5" fill={isDefault ? 'currentColor' : 'none'} />
+                            </button>
+                            <InlineConfirmDelete
+                              disabled={isReadOnly || isOpenSlot}
+                              confirmLabel={t('cueSheet.confirm')}
+                              onConfirm={() => deleteFrame(idx)}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Right Column: Offline LEE / Rosco Library */}
+                <div className="lg:col-span-7 border-t lg:border-t-0 lg:border-l border-zinc-800 pt-3 lg:pt-0 lg:pl-4">
+                  <GelCatalogGrid3Col
+                    compact
+                    disabled={isReadOnly}
+                    loadedFrames={selectedSpot.frames || []}
+                    onAddGel={handleAddGelToBoomerang}
+                  />
+                </div>
               </div>
             </div>
 
-            {/* Offline Catalog 3-Column Grid */}
-            <GelCatalogGrid3Col
-              disabled={isReadOnly}
-              onAddGel={handleAddGelToBoomerang}
-            />
+            {/* 3. Dual-Column Beam Sizes / Iris & Library */}
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-2.5">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                    {t('followspots.beamSizesTitle')} — {selectedSpot.name} ({spotBeamSizes.length})
+                  </h3>
+                  <span
+                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${
+                      beamsSynced
+                        ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+                        : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
+                    }`}
+                  >
+                    <span>
+                      {beamsSynced
+                        ? `✓ ${t('followspots.syncedAllSpots')}`
+                        : t('followspots.customPerSpot')}
+                    </span>
+                  </span>
+                </div>
+
+                {!isReadOnly && (
+                  <button
+                    type="button"
+                    disabled={spots.length <= 1}
+                    onClick={handleApplyBeamSizesToAll}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-200 disabled:opacity-40"
+                  >
+                    {beamCopiedFeedback ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-400" />
+                        <span className="text-emerald-400">{t('followspots.copiedSuccess')}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        <span>{t('followspots.applyListAll')}</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                {/* Left Column: Assigned Sizes for Active Followspot */}
+                <div
+                  onDragOver={(e) => {
+                    if (!isReadOnly && e.dataTransfer.types.includes('application/x-spotcue-beam')) {
+                      e.preventDefault();
+                      setDropZoneActive('beams');
+                    }
+                  }}
+                  onDragLeave={() => setDropZoneActive(null)}
+                  onDrop={(e) => {
+                    setDropZoneActive(null);
+                    if (isReadOnly) return;
+                    const raw = e.dataTransfer.getData('application/x-spotcue-beam');
+                    if (raw) {
+                      e.preventDefault();
+                      try {
+                        const beam = JSON.parse(raw);
+                        if (beam) assignBeamSizeToSpot(beam);
+                      } catch {}
+                    }
+                  }}
+                  className={`lg:col-span-5 space-y-2 rounded-lg transition-colors ${
+                    dropZoneActive === 'beams' ? 'ring-2 ring-[#0A84FF]/60 bg-[#0A84FF]/5 p-1 -m-1' : ''
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                      {t('followspots.assignedColumn', { name: selectedSpot.name })}
+                    </span>
+                    <span className="text-[10px] text-zinc-500">
+                      {t('followspots.dragOrClickHint')}
+                    </span>
+                  </div>
+
+                  <div className="divide-y divide-zinc-800/80 border border-zinc-800 rounded-lg bg-zinc-950 overflow-hidden max-h-[300px] overflow-y-auto">
+                    {spotBeamSizes.map((sz, idx) => {
+                      const item = resolveBeamSize(sz, showBeamLibrary);
+                      const isDefault =
+                        resolveBeamSize(selectedSpot.defaultSize || '', showBeamLibrary).value.toLowerCase() ===
+                        item.value.toLowerCase();
+
+                      return (
+                        <div
+                          key={`${item.code}-${idx}`}
+                          draggable={!isReadOnly}
+                          onDragStart={() => setDragBeamIdx(idx)}
+                          onDragOver={(e) => {
+                            if (!isReadOnly) e.preventDefault();
+                          }}
+                          onDrop={() => {
+                            if (dragBeamIdx !== null) {
+                              reorderSpotBeamSize(dragBeamIdx, idx);
+                              setDragBeamIdx(null);
+                            }
+                          }}
+                          onDragEnd={() => setDragBeamIdx(null)}
+                          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs hover:bg-zinc-900/60 transition-colors ${
+                            dragBeamIdx === idx ? 'opacity-50' : ''
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            {!isReadOnly && (
+                              <GripVertical className="w-3.5 h-3.5 text-zinc-600 cursor-grab shrink-0" />
+                            )}
+                            <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700/80 text-zinc-100 shrink-0">
+                              {item.code}
+                            </span>
+                            <span className="text-zinc-300 truncate">{item.label}</span>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              disabled={isReadOnly}
+                              title={isDefault ? t('followspots.defaultBadge') : t('followspots.setAsDefault')}
+                              onClick={() => updateSpot(selectedSpot.id, { defaultSize: item.value })}
+                              className={`p-1 rounded transition-colors ${
+                                isDefault
+                                  ? 'text-amber-400'
+                                  : 'text-zinc-600 hover:text-amber-300'
+                              } disabled:opacity-40`}
+                            >
+                              <Star className="w-3.5 h-3.5" fill={isDefault ? 'currentColor' : 'none'} />
+                            </button>
+                            <InlineConfirmDelete
+                              disabled={isReadOnly || spotBeamSizes.length <= 1}
+                              confirmLabel={t('cueSheet.confirm')}
+                              onConfirm={() => removeSpotBeamSize(idx)}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Right Column: Show Beam Size Library (2-Col Compact Grid + Add Form) */}
+                <div className="lg:col-span-7 border-t lg:border-t-0 lg:border-l border-zinc-800 pt-3 lg:pt-0 lg:pl-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+                      {t('followspots.beamLibraryColumn')} ({showBeamLibrary.length})
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-[240px] overflow-y-auto pr-0.5">
+                    {showBeamLibrary.map((sz, idx) => {
+                      const item = resolveBeamSize(sz, showBeamLibrary);
+                      const isAssigned = assignedBeamCodeSet.has(item.code.toLowerCase());
+                      return (
+                        <div
+                          key={`${item.code}-lib-${idx}`}
+                          draggable={!isReadOnly && !isAssigned}
+                          onDragStart={(e) => {
+                            if (isReadOnly || isAssigned) return;
+                            e.dataTransfer.setData('application/x-spotcue-beam', JSON.stringify(sz));
+                            e.dataTransfer.effectAllowed = 'copy';
+                          }}
+                          className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition-colors ${
+                            isAssigned
+                              ? 'border-emerald-500/30 bg-emerald-950/15'
+                              : 'border-zinc-800 bg-zinc-950 hover:border-zinc-700 cursor-grab active:cursor-grabbing'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="font-mono text-[10.5px] font-bold px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-700/80 text-zinc-100 shrink-0">
+                              {item.code}
+                            </span>
+                            <span className="text-zinc-300 truncate">{item.label}</span>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            {isAssigned ? (
+                              <span className="text-[10px] font-semibold text-emerald-400 px-1.5 py-0.5 rounded bg-emerald-500/10">
+                                ✓
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isReadOnly}
+                                onClick={() => assignBeamSizeToSpot(sz)}
+                                title={item.label}
+                                className="w-6 h-6 rounded bg-zinc-900 hover:bg-[#0A84FF] border border-zinc-700 hover:border-[#0A84FF] flex items-center justify-center text-zinc-300 hover:text-white transition-colors disabled:opacity-40"
+                              >
+                                <Plus className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            {!isReadOnly && showBeamLibrary.length > 1 && (
+                              <InlineConfirmDelete
+                                confirmLabel={t('cueSheet.confirm')}
+                                onConfirm={() => deleteCustomBeamFromLibrary(idx)}
+                              />
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {!isReadOnly && (
+                    <form onSubmit={handleAddBeamSize} className="flex items-center gap-1.5 pt-1">
+                      <input
+                        type="text"
+                        maxLength={6}
+                        value={newBeamCode}
+                        onChange={(e) => setNewBeamCode(e.target.value.toUpperCase())}
+                        placeholder={t('followspots.beamCodePlaceholder')}
+                        className="w-20 shrink-0 bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1.5 font-mono text-xs uppercase text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      />
+                      <input
+                        type="text"
+                        value={newBeamLabel}
+                        onChange={(e) => setNewBeamLabel(e.target.value)}
+                        placeholder={t('followspots.addBeamPlaceholder')}
+                        className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      />
+                      <button
+                        type="submit"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-xs font-semibold text-zinc-200 hover:text-white transition-colors shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>{t('followspots.addSizeBtn')}</span>
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
         )}
       </div>

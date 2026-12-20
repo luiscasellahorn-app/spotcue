@@ -133,6 +133,7 @@ export default function SelectPopover({
         createPortal(
           <div
             ref={menuRef}
+            data-spotcue-select-portal="true"
             style={{
               position: 'fixed',
               top: coords.openUp ? 'auto' : `${coords.top}px`,

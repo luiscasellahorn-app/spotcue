@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Plus, Upload, Trash2 } from 'lucide-react';
+import { X, FolderKanban, Upload, Trash2, Sparkles } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { PROJECT_LOGO_COLORS } from '../../data/defaults.js';
 import { resizeProjectLogoFile } from '../../utils/storage.js';
 import { ProjectAvatar } from '../inputs/CommandIcons.jsx';
+import SegmentedControl from '../ui/SegmentedControl.jsx';
 
 function suggestLogoText(title) {
   const words = String(title || '')
@@ -41,7 +42,8 @@ export default function NewProjectModal({
   existingProjects = [],
   defaultVenue = '',
   onClose,
-  onCreate
+  onCreate,
+  onSwitchToAiImport
 }) {
   const { t } = useLang();
   const fileRef = useRef(null);
@@ -137,7 +139,7 @@ export default function NewProjectModal({
       >
         <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Plus className="w-4 h-4 text-[#0A84FF]" />
+            <FolderKanban className="w-4 h-4 text-[#0A84FF]" />
             <h2 className="text-sm font-bold text-zinc-100">{t('projects.newModalTitle')}</h2>
           </div>
           <button
@@ -229,17 +231,16 @@ export default function NewProjectModal({
               <label className="block text-[11px] font-semibold text-zinc-400">
                 {t('projects.spotCount')}
               </label>
-              <select
-                value={spotCount}
-                onChange={(e) => setSpotCount(Number(e.target.value))}
-                className="w-full bg-zinc-950 border border-zinc-700 rounded-md px-2.5 py-1.5 text-xs text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
-              >
-                {[1, 2, 3, 4, 5, 6].map((n) => (
-                  <option key={n} value={n}>
-                    {n} {t('projects.spots')}
-                  </option>
-                ))}
-              </select>
+              <SegmentedControl
+                fullWidth
+                size="sm"
+                value={String(spotCount)}
+                onChange={(val) => setSpotCount(Number(val))}
+                options={[1, 2, 3, 4, 5, 6].map((n) => ({
+                  value: String(n),
+                  label: String(n)
+                }))}
+              />
             </div>
           </div>
 
@@ -296,20 +297,34 @@ export default function NewProjectModal({
           </div>
         </div>
 
-        <div className="px-4 py-3 border-t border-zinc-800 bg-zinc-950/60 flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-300"
-          >
-            {t('cueSheet.cancel')}
-          </button>
-          <button
-            type="submit"
-            className="px-3.5 py-1.5 rounded-md bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-white"
-          >
-            {t('projects.create')}
-          </button>
+        <div className="px-4 py-3 border-t border-zinc-800 bg-zinc-950/60 flex items-center justify-between gap-2">
+          {onSwitchToAiImport ? (
+            <button
+              type="button"
+              onClick={onSwitchToAiImport}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-200 transition-colors"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-violet-400" />
+              <span>{t('projects.importAiBtn')}</span>
+            </button>
+          ) : (
+            <span />
+          )}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-xs font-medium text-zinc-300"
+            >
+              {t('cueSheet.cancel')}
+            </button>
+            <button
+              type="submit"
+              className="px-3.5 py-1.5 rounded-md bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-white"
+            >
+              {t('projects.create')}
+            </button>
+          </div>
         </div>
       </form>
     </div>

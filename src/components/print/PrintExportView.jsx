@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { Printer, FileSpreadsheet, FileJson, ShieldCheck, Sparkles } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Printer, FileSpreadsheet, FileJson, ShieldCheck } from 'lucide-react';
 import { useLang, translateWithDict, translateBeamSize } from '../../i18n/LangContext.jsx';
 import {
   formatFrameLabel,
@@ -9,8 +9,7 @@ import {
 } from '../../utils/tracking.js';
 import {
   sanitizeOperatorForPublic,
-  sanitizeProjectForSpotcueExport,
-  formatPublicOperatorLabel
+  sanitizeProjectForSpotcueExport
 } from '../../utils/privacy.js';
 import ModuleHeader from '../ui/ModuleHeader.jsx';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
@@ -54,8 +53,7 @@ export default function PrintExportView({
   designerName = '',
   isReadOnly = false,
   onUpdateProject,
-  onRequestSeal,
-  onOpenImportModal
+  onRequestSeal
 }) {
   const { lang, t } = useLang();
 
@@ -69,6 +67,7 @@ export default function PrintExportView({
   const [orientation, setOrientation] = useState('landscape'); // 'landscape' | 'portrait'
   const [fontScale, setFontScale] = useState('normal'); // 'compact' | 'normal' | 'large'
   const [exportLang, setExportLang] = useState(lang);
+  const [previewZoomMode, setPreviewZoomMode] = useState('fit'); // 'fit' | 'actual'
 
   // Print Pro options
   const [includeCoverPage, setIncludeCoverPage] = useState(false);
@@ -86,6 +85,48 @@ export default function PrintExportView({
     color: true,
     fsNote: true
   });
+
+  const previewViewportRef = useRef(null);
+  const previewStackRef = useRef(null);
+  const [containerWidth, setContainerWidth] = useState(960);
+  const [naturalHeight, setNaturalHeight] = useState(0);
+
+  const naturalWidth =
+    orientation === 'landscape'
+      ? paperSize === 'letter'
+        ? 1050
+        : 1120
+      : paperSize === 'letter'
+        ? 790
+        : 770;
+
+  useEffect(() => {
+    const vp = previewViewportRef.current;
+    if (!vp || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect?.width) {
+          setContainerWidth(Math.max(320, entry.contentRect.width));
+        }
+      }
+    });
+    ro.observe(vp);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const stack = previewStackRef.current;
+    if (!stack || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.contentRect?.height) {
+          setNaturalHeight(entry.contentRect.height);
+        }
+      }
+    });
+    ro.observe(stack);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     if (
@@ -120,16 +161,6 @@ export default function PrintExportView({
 
   const publicOperators = operators.map((o) => sanitizeOperatorForPublic(o));
   const safeOpById = new Map(publicOperators.map((o) => [o.id, o]));
-
-  const handleQuickOperatorChange = (spotId, nextOpId) => {
-    if (isReadOnly) return;
-    onUpdateProject((proj) => ({
-      ...proj,
-      spots: (proj.spots || []).map((s) =>
-        s.id === spotId ? { ...s, operatorId: nextOpId } : s
-      )
-    }));
-  };
 
   const handleToggleSectionPageBreak = (sectionId) => {
     if (isReadOnly) return;
@@ -306,13 +337,10 @@ export default function PrintExportView({
     dotColor: s.accent
   }));
 
-  const operatorOptions = [
-    { value: '', label: `— ${t('print.unassignedOp')} —` },
-    ...publicOperators.map((op) => ({
-      value: op.id,
-      label: formatPublicOperatorLabel(op, '')
-    }))
-  ];
+  const availableWidth = Math.max(300, containerWidth - 36);
+  const fitScale = Math.min(1, availableWidth / naturalWidth);
+  const activeScale = previewZoomMode === 'fit' ? fitScale : 1;
+  const scalePct = Math.round(fitScale * 100);
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-zinc-950 print-only-container">
@@ -328,16 +356,6 @@ export default function PrintExportView({
         onChangeSubTab={setDocType}
         actions={
           <>
-            {onOpenImportModal && (
-              <button
-                type="button"
-                onClick={onOpenImportModal}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-semibold text-zinc-100 transition-colors"
-              >
-                <Sparkles className="w-3.5 h-3.5 text-violet-400" />
-                <span>{t('projects.importAiBtn')}</span>
-              </button>
-            )}
             <button
               type="button"
               onClick={handleExportCsv}
@@ -369,7 +387,7 @@ export default function PrintExportView({
       {/* Split Master-Detail Body */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden print-only-container">
         {/* Left Fixed Rail (Hidden when printing) */}
-        <aside className="no-print w-full lg:w-[310px] shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800 bg-zinc-900/40 overflow-y-auto p-4 space-y-4 text-xs">
+        <aside className="no-print w-full lg:w-[300px] shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800 bg-zinc-900/40 overflow-y-auto p-4 space-y-4 text-xs">
           {/* Individual Spot Selector */}
           {docType === 'individual' && (
             <div className="space-y-3 pb-3 border-b border-zinc-800">
@@ -571,34 +589,6 @@ export default function PrintExportView({
             </div>
           </div>
 
-          {/* Quick Daily Operator Assignment */}
-          <div className="space-y-2">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-              {t('print.quickOpsTitle')}
-            </div>
-            <div className="space-y-1.5">
-              {(project.spots || []).map((spot) => (
-                <div key={spot.id} className="flex items-center gap-2">
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: spot.accent }}
-                  />
-                  <span className="font-bold text-zinc-200 w-12 shrink-0 truncate">
-                    {spot.name}
-                  </span>
-                  <SelectPopover
-                    size="sm"
-                    className="flex-1 min-w-0"
-                    disabled={isReadOnly}
-                    value={spot.operatorId || ''}
-                    onChange={(val) => handleQuickOperatorChange(spot.id, val)}
-                    options={operatorOptions}
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-
           {/* Compact Privacy Notice */}
           <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3 py-2 flex items-start gap-2 text-[11px] text-emerald-200">
             <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
@@ -606,33 +596,74 @@ export default function PrintExportView({
           </div>
         </aside>
 
-        {/* Right Live Paginated Sheet Preview */}
-        <div className="flex-1 min-w-0 overflow-y-auto p-4 md:p-6 print-only-container">
-          <PrintSheetPreview
-            project={project}
-            operators={operators}
-            orderedCues={orderedCues}
-            trackingByCue={trackingByCue}
-            docType={docType}
-            selectedSpotId={selectedSpotId}
-            selectedMasterSpotIds={selectedMasterSpotIds}
-            individualMode={individualMode}
-            paperSize={paperSize}
-            orientation={orientation}
-            fontScale={fontScale}
-            exportLang={exportLang}
-            designerName={designerName}
-            includeCoverPage={includeCoverPage}
-            includeTechSheet={includeTechSheet}
-            breakPerSection={breakPerSection}
-            includeInternalContacts={includeInternalContacts}
-            visiblePrintCols={visiblePrintCols}
-            onToggleSectionPageBreak={handleToggleSectionPageBreak}
-            onToggleCuePageBreak={handleToggleCuePageBreak}
-            isReadOnly={isReadOnly}
-          />
+        {/* Right Live Paginated Sheet Preview with Fit-to-Width Visual Scaling */}
+        <div
+          ref={previewViewportRef}
+          className="flex-1 min-w-0 overflow-auto p-4 md:p-5 print-only-container"
+        >
+          <div className="no-print flex justify-end mb-2.5">
+            <SegmentedControl
+              size="sm"
+              value={previewZoomMode}
+              onChange={setPreviewZoomMode}
+              options={[
+                { value: 'fit', label: t('print.fitToWidth', { pct: scalePct }) },
+                { value: 'actual', label: t('print.actualSize') }
+              ]}
+            />
+          </div>
+
+          <div
+            className="print-scale-outer mx-auto overflow-hidden"
+            style={{
+              width: activeScale < 1 ? `${Math.round(naturalWidth * activeScale)}px` : '100%',
+              height:
+                activeScale < 1 && naturalHeight > 0
+                  ? `${Math.ceil(naturalHeight * activeScale)}px`
+                  : 'auto'
+            }}
+          >
+            <div
+              ref={previewStackRef}
+              className="print-scale-inner"
+              style={
+                activeScale < 1
+                  ? {
+                      width: `${naturalWidth}px`,
+                      transform: `scale(${activeScale})`,
+                      transformOrigin: 'top left'
+                    }
+                  : undefined
+              }
+            >
+              <PrintSheetPreview
+                project={project}
+                operators={operators}
+                orderedCues={orderedCues}
+                trackingByCue={trackingByCue}
+                docType={docType}
+                selectedSpotId={selectedSpotId}
+                selectedMasterSpotIds={selectedMasterSpotIds}
+                individualMode={individualMode}
+                paperSize={paperSize}
+                orientation={orientation}
+                fontScale={fontScale}
+                exportLang={exportLang}
+                designerName={designerName}
+                includeCoverPage={includeCoverPage}
+                includeTechSheet={includeTechSheet}
+                breakPerSection={breakPerSection}
+                includeInternalContacts={includeInternalContacts}
+                visiblePrintCols={visiblePrintCols}
+                onToggleSectionPageBreak={handleToggleSectionPageBreak}
+                onToggleCuePageBreak={handleToggleCuePageBreak}
+                isReadOnly={isReadOnly}
+              />
+            </div>
+          </div>
         </div>
       </div>
     </div>
   );
 }
+

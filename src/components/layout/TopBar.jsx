@@ -1,22 +1,72 @@
-import React from 'react';
-import { Lock, Save, Printer } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Lock, Save, Printer, ChevronDown, Users, ArrowRight } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
+import { sanitizeOperatorForPublic, formatPublicOperatorLabel } from '../../utils/privacy.js';
 import { ProjectAvatar } from '../inputs/CommandIcons.jsx';
+import SegmentedControl from '../ui/SegmentedControl.jsx';
+import SelectPopover from '../ui/SelectPopover.jsx';
 
 export default function TopBar({
   activeProject,
+  operators = [],
   activeView = '',
   isDirty,
   isSealed,
   isPreviewingHistory,
+  isReadOnly = false,
   mode,
   onOpenSaveModal,
   onOpenExport,
-  onNavigateHome
+  onNavigateHome,
+  onUpdateProject,
+  onOpenCast
 }) {
   const { t } = useLang();
+  const [preShowOpen, setPreShowOpen] = useState(false);
+  const [coords, setCoords] = useState({ top: 36, left: 16 });
+  const triggerRef = useRef(null);
+  const popoverRef = useRef(null);
 
   const isShowMode = mode === 'show';
+
+  useEffect(() => {
+    if (!preShowOpen) return;
+    const updatePos = () => {
+      if (!triggerRef.current) return;
+      const rect = triggerRef.current.getBoundingClientRect();
+      const left = Math.max(8, Math.min(rect.left, window.innerWidth - 336));
+      setCoords({ top: rect.bottom + 6, left });
+    };
+    updatePos();
+
+    const handleOutside = (e) => {
+      const inTrigger = triggerRef.current && triggerRef.current.contains(e.target);
+      const inPopover = popoverRef.current && popoverRef.current.contains(e.target);
+      const inSelectPortal =
+        e.target instanceof Element && Boolean(e.target.closest('[data-spotcue-select-portal]'));
+      if (!inTrigger && !inPopover && !inSelectPortal) {
+        setPreShowOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setPreShowOpen(false);
+    };
+    window.addEventListener('resize', updatePos);
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      window.removeEventListener('resize', updatePos);
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [preShowOpen]);
+
+  useEffect(() => {
+    if (isShowMode || isPreviewingHistory) {
+      setPreShowOpen(false);
+    }
+  }, [isShowMode, isPreviewingHistory]);
 
   let borderClasses = 'border-b border-zinc-800';
   if (isShowMode) {
@@ -24,6 +74,18 @@ export default function TopBar({
   } else if (isDirty && !isPreviewingHistory && activeProject) {
     borderClasses = 'border-b border-amber-400 shadow-[0_1px_12px_rgba(251,191,36,0.22)]';
   }
+
+  const publicOperators = operators.map((o) => sanitizeOperatorForPublic(o));
+  const operatorOptions = [
+    { value: '', label: `— ${t('print.unassignedOp')} —` },
+    ...publicOperators.map((op) => ({
+      value: op.id,
+      label: formatPublicOperatorLabel(op, '')
+    }))
+  ];
+
+  const castGroups = activeProject?.castGroups || ['Cast A'];
+  const canEditPreShow = Boolean(activeProject && onUpdateProject && !isReadOnly && !isShowMode && !isPreviewingHistory);
 
   return (
     <header
@@ -59,10 +121,27 @@ export default function TopBar({
                 </span>
               )}
 
-              {/* Cast pill */}
-              <span className="hidden sm:inline-flex items-center px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-700/90 text-[10px] font-medium text-zinc-200 shrink-0">
-                {activeProject.activeCast}
-              </span>
+              {/* Pre-Show Check Interactive Cast Pill */}
+              {canEditPreShow ? (
+                <button
+                  ref={triggerRef}
+                  type="button"
+                  onClick={() => setPreShowOpen((v) => !v)}
+                  title={t('preShow.title')}
+                  className={`hidden sm:inline-flex items-center gap-1 px-1.5 py-0.2 rounded border text-[10px] font-medium transition-colors shrink-0 ${
+                    preShowOpen
+                      ? 'bg-[#0A84FF]/20 border-[#0A84FF] text-white'
+                      : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-700/90 text-zinc-200'
+                  }`}
+                >
+                  <span>{activeProject.activeCast}</span>
+                  <ChevronDown className="w-2.5 h-2.5 text-zinc-400" />
+                </button>
+              ) : (
+                <span className="hidden sm:inline-flex items-center px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-700/90 text-[10px] font-medium text-zinc-200 shrink-0">
+                  {activeProject.activeCast}
+                </span>
+              )}
 
               {/* Version as clean plain monospace text */}
               <span className="inline-flex items-center gap-1 font-mono text-[11px] tabular-nums text-zinc-400 shrink-0">
@@ -127,6 +206,131 @@ export default function TopBar({
 
       {/* Right spacer */}
       <div className="shrink-0" />
+
+      {/* Portaled Pre-Show Check Popover */}
+      {preShowOpen &&
+        activeProject &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            style={{
+              position: 'fixed',
+              top: `${coords.top}px`,
+              left: `${coords.left}px`,
+              zIndex: 9990
+            }}
+            className="w-80 rounded-xl bg-zinc-900 border border-zinc-700 shadow-2xl p-3.5 space-y-3 text-xs"
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-zinc-800 pb-2">
+              <div>
+                <div className="font-bold text-zinc-100 flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-[#0A84FF]" />
+                  <span>{t('preShow.title')}</span>
+                </div>
+                <p className="text-[11px] text-zinc-400 mt-0.5">{t('preShow.subtitle')}</p>
+              </div>
+            </div>
+
+            {/* Active Cast */}
+            <div className="space-y-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                {t('preShow.tonightCast')}
+              </label>
+              {castGroups.length <= 3 ? (
+                <SegmentedControl
+                  fullWidth
+                  size="sm"
+                  value={activeProject.activeCast}
+                  onChange={(val) =>
+                    onUpdateProject((proj) => ({ ...proj, activeCast: val }))
+                  }
+                  options={castGroups.map((cg) => ({ value: cg, label: cg }))}
+                />
+              ) : (
+                <SelectPopover
+                  size="sm"
+                  value={activeProject.activeCast}
+                  onChange={(val) =>
+                    onUpdateProject((proj) => ({ ...proj, activeCast: val }))
+                  }
+                  options={castGroups.map((cg) => ({ value: cg, label: cg }))}
+                />
+              )}
+            </div>
+
+            {/* Target Display Mode */}
+            <div className="space-y-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                {t('cast.targetDisplayMode')}
+              </label>
+              <SegmentedControl
+                fullWidth
+                size="sm"
+                value={activeProject.targetDisplayMode || 'character'}
+                onChange={(val) =>
+                  onUpdateProject((proj) => ({ ...proj, targetDisplayMode: val }))
+                }
+                options={[
+                  { value: 'character', label: t('cast.modeCharacter') },
+                  { value: 'actor', label: t('cast.modeActor') },
+                  { value: 'both', label: t('cast.modeBoth') }
+                ]}
+              />
+            </div>
+
+            {/* Booth Operators */}
+            <div className="space-y-1.5 border-t border-zinc-800 pt-2.5">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                {t('preShow.tonightOperators')}
+              </label>
+              <div className="space-y-1.5 max-h-44 overflow-y-auto pr-0.5">
+                {(activeProject.spots || []).map((spot) => (
+                  <div key={spot.id} className="flex items-center gap-2">
+                    <span
+                      className="w-2 h-2 rounded-full shrink-0"
+                      style={{ backgroundColor: spot.accent }}
+                    />
+                    <span className="font-bold text-zinc-200 w-12 shrink-0 truncate">
+                      {spot.name}
+                    </span>
+                    <SelectPopover
+                      size="sm"
+                      className="flex-1 min-w-0"
+                      value={spot.operatorId || ''}
+                      onChange={(val) =>
+                        onUpdateProject((proj) => ({
+                          ...proj,
+                          spots: (proj.spots || []).map((s) =>
+                            s.id === spot.id ? { ...s, operatorId: val } : s
+                          )
+                        }))
+                      }
+                      options={operatorOptions}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {onOpenCast && (
+              <div className="border-t border-zinc-800 pt-2 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreShowOpen(false);
+                    onOpenCast();
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#60A5FA] hover:text-white transition-colors"
+                >
+                  <span>{t('preShow.openCastModule').replace(/\s*→$/, '')}</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
     </header>
   );
 }

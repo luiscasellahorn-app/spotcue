@@ -78,6 +78,24 @@ function normalizeBeamSizesList(rawList) {
   });
 }
 
+function normalizeSpotBeamSizesList(rawList) {
+  if (!Array.isArray(rawList) || rawList.length === 0) return [];
+  return rawList
+    .map((b) => {
+      if (b && typeof b === 'object') {
+        const code = String(b.code || '').trim();
+        const label = String(b.label || code).trim();
+        if (!code && !label) return null;
+        return { code: code || label.slice(0, 5).toUpperCase(), label: label || code };
+      }
+      const label = String(b || '').trim();
+      if (!label) return null;
+      const code = BEAM_CODE_FALLBACK[label.toLowerCase()] || label.slice(0, 5).toUpperCase();
+      return { code, label };
+    })
+    .filter(Boolean);
+}
+
 function migrateSingleProjectState(p, upgradeCols = false) {
   if (!p || typeof p !== 'object') return p;
   const nextBeamSizes = normalizeBeamSizesList(p.beamSizes);
@@ -87,16 +105,23 @@ function migrateSingleProjectState(p, upgradeCols = false) {
       : DEFAULT_POS_FALLBACK.map((pos) => ({ ...pos }));
 
   const nextSpots = Array.isArray(p.spots)
-    ? p.spots.map((s) => ({
-        ...s,
-        defaultIntensity: s.defaultIntensity !== undefined ? s.defaultIntensity : '100',
-        defaultSize: s.defaultSize !== undefined ? s.defaultSize : 'Half Body',
-        defaultColor: s.defaultColor !== undefined ? s.defaultColor : 'Open',
-        throwDistance: s.throwDistance !== undefined ? s.throwDistance : '',
-        beamAngle: s.beamAngle !== undefined ? s.beamAngle : '',
-        trimHeight: s.trimHeight !== undefined ? s.trimHeight : '',
-        intercomChannel: s.intercomChannel !== undefined ? s.intercomChannel : ''
-      }))
+    ? p.spots.map((s) => {
+        const spotBeams = normalizeSpotBeamSizesList(s.beamSizes);
+        return {
+          ...s,
+          defaultIntensity: s.defaultIntensity !== undefined ? s.defaultIntensity : '100',
+          defaultSize: s.defaultSize !== undefined ? s.defaultSize : 'Half Body',
+          defaultColor: s.defaultColor !== undefined ? s.defaultColor : 'Open',
+          throwDistance: s.throwDistance !== undefined ? s.throwDistance : '',
+          beamAngle: s.beamAngle !== undefined ? s.beamAngle : '',
+          trimHeight: s.trimHeight !== undefined ? s.trimHeight : '',
+          intercomChannel: s.intercomChannel !== undefined ? s.intercomChannel : '',
+          beamSizes:
+            spotBeams.length > 0
+              ? spotBeams
+              : (nextBeamSizes || []).map((b) => ({ ...b }))
+        };
+      })
     : p.spots;
 
   let nextSpotCols = p.spotCols;
@@ -125,7 +150,7 @@ function migrateSingleProjectState(p, upgradeCols = false) {
 
 function migrateWorkspaceLayout(ws) {
   if (!ws || !Array.isArray(ws.projects)) return ws;
-  if (ws.layoutRev === 5) return ws;
+  if (ws.layoutRev === 6) return ws;
 
   const projects = ws.projects.map((p) => {
     const upgraded = migrateSingleProjectState(p, true);
@@ -147,7 +172,7 @@ function migrateWorkspaceLayout(ws) {
 
   return {
     ...ws,
-    layoutRev: 5,
+    layoutRev: 6,
     folders,
     appPreferences: {
       ...ws.appPreferences,
@@ -355,11 +380,16 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
       accent: String(s.accent || '#A855F7'),
       fixtureModel: String(s.fixtureModel || ''),
       lensSetup: String(s.lensSetup || ''),
+      throwDistance: String(s.throwDistance || ''),
+      beamAngle: String(s.beamAngle || ''),
+      trimHeight: String(s.trimHeight || ''),
+      intercomChannel: String(s.intercomChannel || ''),
       operatorId,
       boothNotes: String(s.boothNotes || ''),
       defaultIntensity: s.defaultIntensity ?? '100',
       defaultSize: s.defaultSize ?? 'Half Body',
       defaultColor: s.defaultColor ?? 'Open',
+      beamSizes: normalizeSpotBeamSizesList(s.beamSizes),
       frames: Array.isArray(s.frames) ? s.frames : []
     };
   });
@@ -369,14 +399,21 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
       ? rawProject.castGroups.map((g) => String(g))
       : ['Cast A'];
 
+  const projectBeamSizes = normalizeBeamSizesList(rawProject.beamSizes);
+
   return {
     id: generateId(),
     folder: String(rawProject.folder || 'Season 2026'),
+    tags: Array.isArray(rawProject.tags) ? rawProject.tags.map((tg) => String(tg)) : [],
+    pinned: false,
     title: candidateTitle,
     venue: String(rawProject.venue || ''),
     logoText: String(rawProject.logoText || candidateTitle.slice(0, 2)).slice(0, 4).toUpperCase(),
     logoColor: String(rawProject.logoColor || '#0A84FF'),
     logoImage: sanitizeLogoDataUrl(rawProject.logoImage),
+    creativeTeam: Array.isArray(rawProject.creativeTeam) ? rawProject.creativeTeam : [],
+    intercomInfo: String(rawProject.intercomInfo || ''),
+    houseNotes: String(rawProject.houseNotes || ''),
     spotDensity: rawProject.spotDensity === 'stacked' ? 'stacked' : 'compact',
     activeCast: String(rawProject.activeCast || castGroups[0]),
     castGroups,
@@ -385,7 +422,7 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
       : 'character',
     defaultTimeMode: rawProject.defaultTimeMode === 'rel' ? 'rel' : 'tc',
     intensityFormat: rawProject.intensityFormat === 'percent' ? 'percent' : 'off_full',
-    beamSizes: normalizeBeamSizesList(rawProject.beamSizes),
+    beamSizes: projectBeamSizes,
     stagePositions:
       Array.isArray(rawProject.stagePositions) && rawProject.stagePositions.length > 0
         ? rawProject.stagePositions
@@ -393,7 +430,12 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
     globalWidth: typeof rawProject.globalWidth === 'number' ? rawProject.globalWidth : 192,
     globalCols: Array.isArray(rawProject.globalCols) ? rawProject.globalCols : undefined,
     spotCols: Array.isArray(rawProject.spotCols) ? rawProject.spotCols : undefined,
-    spots: normalizedSpots,
+    spots: normalizedSpots.map((sp) => ({
+      ...sp,
+      beamSizes: sp.beamSizes?.length
+        ? sp.beamSizes
+        : (projectBeamSizes || []).map((b) => ({ ...b }))
+    })),
     characters: Array.isArray(rawProject.characters) ? rawProject.characters : [],
     sections: Array.isArray(rawProject.sections) ? rawProject.sections : [],
     cues: Array.isArray(rawProject.cues) ? rawProject.cues : [],

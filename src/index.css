@@ -107,6 +107,14 @@
     padding: 0 !important;
   }
 
+  .print-scale-outer,
+  .print-scale-inner {
+    transform: none !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
   .print-page {
     box-shadow: none !important;
     border: none !important;

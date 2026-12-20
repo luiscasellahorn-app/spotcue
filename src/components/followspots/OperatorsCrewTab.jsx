@@ -39,11 +39,16 @@ export default function OperatorsCrewTab({
   return (
     <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden w-full">
       {/* Left Master Rail */}
-      <aside className="w-full lg:w-[310px] shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800 bg-zinc-900/40 overflow-y-auto p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
-            {t('followspots.operatorsTitle')} ({operators.length})
-          </h2>
+      <aside className="w-full lg:w-[290px] shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800 bg-zinc-900/40 overflow-y-auto p-4 space-y-3">
+        <div className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">
+              {t('followspots.operatorsTitle')} ({operators.length})
+            </h2>
+          </div>
+          <div className="inline-flex items-center px-2 py-0.5 rounded bg-sky-500/10 border border-sky-500/30 text-[10px] font-semibold text-sky-300">
+            {t('followspots.globalDirectoryBadge')}
+          </div>
         </div>
 
         <div className="space-y-2">

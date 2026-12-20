@@ -341,7 +341,7 @@ export default function ProjectsLibraryView({
                   }}
                   className="text-[10px] font-semibold text-[#60A5FA] hover:text-white inline-flex items-center gap-1"
                 >
-                  <FolderPlus className="w-3 h-3" />
+                  <Plus className="w-3 h-3" />
                   <span>{t('projects.newFolderBtn')}</span>
                 </button>
               )}

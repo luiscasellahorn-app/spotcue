@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { ProjectAvatar } from '../inputs/CommandIcons.jsx';
+import SelectPopover from '../ui/SelectPopover.jsx';
 
 export default function Sidebar({
   activeProject,
@@ -32,17 +33,17 @@ export default function Sidebar({
 
   const projectNav = [
     { id: 'cuesheet', label: t('nav.cueSheet'), icon: Table2 },
-    { id: 'cast', label: t('nav.cast'), icon: Users },
     { id: 'followspots', label: t('nav.followspots'), icon: Crosshair },
+    { id: 'cast', label: t('nav.cast'), icon: Users },
+    { id: 'showSettings', label: t('nav.showSettings'), icon: SlidersHorizontal },
+    { id: 'print', label: t('nav.printExport'), icon: Printer },
     {
       id: 'versions',
       label: t('nav.versions'),
       icon: History,
       badge: activeProject?.currentVersion || t('app.draft'),
       locked: isSealed
-    },
-    { id: 'print', label: t('nav.printExport'), icon: Printer },
-    { id: 'showSettings', label: t('nav.showSettings'), icon: SlidersHorizontal }
+    }
   ];
 
   const appNav = [
@@ -59,6 +60,11 @@ export default function Sidebar({
           ? 'bg-[#0A84FF]/15 text-[#409CFF] border border-[#0A84FF]/30'
           : 'text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 border border-transparent'
     } ${collapsed ? 'justify-center px-0' : ''}`;
+
+  const castOptions = (activeProject?.castGroups || []).map((cg) => ({
+    value: cg,
+    label: cg
+  }));
 
   return (
     <aside
@@ -114,18 +120,14 @@ export default function Sidebar({
               </div>
               <div className="flex items-center gap-1.5">
                 <span className="text-[10px] text-zinc-500 shrink-0">{t('app.castLabel')}:</span>
-                <select
-                  value={activeProject.activeCast}
+                <SelectPopover
+                  size="sm"
+                  className="flex-1 min-w-0"
                   disabled={isReadOnly}
-                  onChange={(e) => onChangeCast(e.target.value)}
-                  className="w-full bg-zinc-900 border border-zinc-700 rounded px-1.5 py-0.5 text-[11px] text-zinc-200 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
-                >
-                  {(activeProject.castGroups || []).map((cg) => (
-                    <option key={cg} value={cg}>
-                      {cg}
-                    </option>
-                  ))}
-                </select>
+                  value={activeProject.activeCast}
+                  onChange={(val) => onChangeCast(val)}
+                  options={castOptions}
+                />
               </div>
             </div>
           )}

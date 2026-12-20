@@ -1,13 +1,26 @@
 import React, { useState, useMemo } from 'react';
-import { Search, Plus } from 'lucide-react';
+import { Search, Plus, GripVertical } from 'lucide-react';
 import leeFilters from '../../data/leeFilters.json';
 import roscoFilters from '../../data/roscoFilters.json';
 import { useLang } from '../../i18n/LangContext.jsx';
 
-export default function GelCatalogGrid3Col({ onAddGel, disabled = false }) {
+export default function GelCatalogGrid3Col({
+  onAddGel,
+  disabled = false,
+  loadedFrames = [],
+  compact = false
+}) {
   const { t } = useLang();
   const [brandFilter, setBrandFilter] = useState('ALL'); // 'ALL' | 'LEE' | 'Rosco'
   const [search, setSearch] = useState('');
+
+  const slotByCode = useMemo(() => {
+    const map = new Map();
+    (loadedFrames || []).forEach((f) => {
+      if (f?.code) map.set(String(f.code).trim().toLowerCase(), f.slot);
+    });
+    return map;
+  }, [loadedFrames]);
 
   const filteredGels = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -28,18 +41,20 @@ export default function GelCatalogGrid3Col({ onAddGel, disabled = false }) {
   }, [brandFilter, search]);
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/90 p-4 space-y-3">
+    <div className={compact ? 'space-y-2.5' : 'rounded-xl border border-zinc-800 bg-zinc-900/90 p-4 space-y-3'}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-300">
-          {t('followspots.catalogTitle')} ({filteredGels.length})
-        </h3>
+        <div className="flex items-center gap-2 min-w-0">
+          <h4 className="text-[11px] font-bold uppercase tracking-wider text-zinc-400 truncate">
+            {compact ? t('followspots.colorLibraryColumn') : t('followspots.catalogTitle')} ({filteredGels.length})
+          </h4>
+        </div>
         <div className="inline-flex rounded bg-zinc-950 border border-zinc-800 p-0.5 text-[11px]">
           {['ALL', 'LEE', 'Rosco'].map((brand) => (
             <button
               key={brand}
               type="button"
               onClick={() => setBrandFilter(brand)}
-              className={`px-2.5 py-0.5 rounded font-semibold transition-colors ${
+              className={`px-2 py-0.5 rounded font-semibold transition-colors ${
                 brandFilter === brand
                   ? 'bg-[#0A84FF] text-white'
                   : 'text-zinc-400 hover:text-zinc-200'
@@ -62,44 +77,70 @@ export default function GelCatalogGrid3Col({ onAddGel, disabled = false }) {
         />
       </div>
 
-      {/* Compact 3-Column Grid with 28x28px swatch spanning 2 text lines */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-[300px] overflow-y-auto pr-1">
-        {filteredGels.map((gel) => (
-          <div
-            key={`${gel.brand}-${gel.code}`}
-            className="flex items-center justify-between gap-2 rounded-lg border border-zinc-800 bg-zinc-950/90 hover:border-zinc-700 px-2 py-1.5 transition-colors"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <span
-                className="w-7 h-7 rounded-full border border-white/25 shrink-0 shadow-inner"
-                style={{ backgroundColor: gel.hex }}
-              />
-              <div className="min-w-0 leading-tight">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-xs font-bold text-zinc-100">
-                    {gel.code}
-                  </span>
-                  <span className="text-[9px] uppercase font-bold px-1 rounded bg-zinc-800 text-zinc-400">
-                    {gel.brand}
-                  </span>
-                </div>
-                <div className="text-[11px] text-zinc-400 truncate mt-0.5" title={gel.name}>
-                  {gel.name}
+      <div
+        className={`grid gap-1.5 overflow-y-auto pr-1 ${
+          compact
+            ? 'grid-cols-1 sm:grid-cols-2 max-h-[300px]'
+            : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 max-h-[300px]'
+        }`}
+      >
+        {filteredGels.map((gel) => {
+          const loadedSlot = slotByCode.get(String(gel.code).trim().toLowerCase());
+          return (
+            <div
+              key={`${gel.brand}-${gel.code}`}
+              draggable={!disabled}
+              onDragStart={(e) => {
+                if (disabled) return;
+                e.dataTransfer.setData('application/x-spotcue-gel', JSON.stringify(gel));
+                e.dataTransfer.effectAllowed = 'copy';
+              }}
+              className={`flex items-center justify-between gap-2 rounded-lg border px-2 py-1.5 transition-colors ${
+                loadedSlot
+                  ? 'border-[#0A84FF]/40 bg-[#0A84FF]/5'
+                  : 'border-zinc-800 bg-zinc-950/90 hover:border-zinc-700'
+              } ${!disabled ? 'cursor-grab active:cursor-grabbing' : ''}`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                {!disabled && (
+                  <GripVertical className="w-3 h-3 text-zinc-600 shrink-0" />
+                )}
+                <span
+                  className="w-6 h-6 rounded-full border border-white/25 shrink-0 shadow-inner"
+                  style={{ backgroundColor: gel.hex }}
+                />
+                <div className="min-w-0 leading-tight">
+                  <div className="flex items-center gap-1">
+                    <span className="font-mono text-[11px] font-bold text-zinc-100">
+                      {gel.code}
+                    </span>
+                    <span className="text-[9px] uppercase font-bold px-1 rounded bg-zinc-800 text-zinc-400">
+                      {gel.brand}
+                    </span>
+                    {loadedSlot && (
+                      <span className="text-[9px] font-mono font-bold px-1 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                        ✓ {loadedSlot}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-zinc-400 truncate mt-0.5" title={gel.name}>
+                    {gel.name}
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <button
-              type="button"
-              disabled={disabled}
-              onClick={() => onAddGel(gel)}
-              title={`Add ${gel.code} (${gel.name})`}
-              className="w-6 h-6 rounded bg-zinc-900 hover:bg-[#0A84FF] border border-zinc-700 hover:border-[#0A84FF] flex items-center justify-center text-zinc-300 hover:text-white shrink-0 transition-colors disabled:opacity-40"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        ))}
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => onAddGel(gel)}
+                title={`Assign ${gel.code} (${gel.name})`}
+                className="w-6 h-6 rounded bg-zinc-900 hover:bg-[#0A84FF] border border-zinc-700 hover:border-[#0A84FF] flex items-center justify-center text-zinc-300 hover:text-white shrink-0 transition-colors disabled:opacity-40"
+              >
+                <Plus className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
