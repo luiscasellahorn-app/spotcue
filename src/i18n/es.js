@@ -206,6 +206,7 @@ export const es = {
     cueCounter: 'Cue {{current}} de {{total}}'
   },
   followspots: {
+    moduleSubtitle: 'Configurá seguidores, boomerangs de color, tamaños de iris y el directorio compartido de operadores.',
     tabSpots: 'Seguidores y Boomerang',
     tabCrew: 'Operadores / Crew',
     listTitle: 'SEGUIDORES',
@@ -278,6 +279,8 @@ export const es = {
     emailLabel: 'Email'
   },
   cast: {
+    moduleTitle: 'Elenco y Personajes',
+    moduleSubtitle: 'Gestioná elencos dinámicos, formato de visualización de targets y asignación de intérpretes.',
     castGroupsTitle: 'ELENCOS (CAST GROUPS)',
     newCastPlaceholder: 'Nuevo elenco...',
     addNewCast: '+ Nuevo',

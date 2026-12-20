@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { History, Lock, Eye, RotateCcw, Plus } from 'lucide-react';
+import { Lock, Eye, RotateCcw, Plus } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
+import ModuleHeader from '../ui/ModuleHeader.jsx';
 
 export default function VersionsView({
   project,
@@ -25,33 +26,36 @@ export default function VersionsView({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto p-6">
-      <div className="max-w-4xl mx-auto space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-lg font-bold text-zinc-100 flex items-center gap-2">
-              <History className="w-5 h-5 text-[#0A84FF]" />
-              <span>{t('versions.title')}</span>
-            </h1>
-            <p className="text-xs text-zinc-400 mt-0.5">{t('versions.subtitle')}</p>
-          </div>
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <ModuleHeader
+        layout="structured"
+        title={t('versions.title')}
+        subtitle={t('versions.subtitle')}
+        badge={
+          <span className="px-2 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[11px] font-mono text-zinc-300">
+            {versions.length}
+          </span>
+        }
+        actions={
           <button
             type="button"
             onClick={onOpenSaveModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-white"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-white transition-colors"
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>{t('versions.saveNow')}</span>
+            <span>{t('versions.saveNow').replace(/^\+\s*/, '')}</span>
           </button>
-        </div>
+        }
+      />
 
-        {versions.length === 0 ? (
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-8 text-center text-xs text-zinc-400">
-            {t('versions.noVersions')}
-          </div>
-        ) : (
-          <div className="space-y-3">
-            {versions.map((ver) => {
+      <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="max-w-5xl mx-auto space-y-3">
+          {versions.length === 0 ? (
+            <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-8 text-center text-xs text-zinc-400">
+              {t('versions.noVersions')}
+            </div>
+          ) : (
+            versions.map((ver) => {
               const isCurrent = ver.id === project.currentVersionId;
               const isPreviewing = ver.id === previewVersionId;
               const dateStr = new Date(ver.date).toLocaleString();
@@ -148,9 +152,9 @@ export default function VersionsView({
                   </div>
                 </div>
               );
-            })}
-          </div>
-        )}
+            })
+          )}
+        </div>
       </div>
     </div>
   );

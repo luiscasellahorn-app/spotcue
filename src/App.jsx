@@ -54,6 +54,8 @@ import ShowSettingsView from './components/views/ShowSettingsView.jsx';
 import PreferencesView from './components/views/PreferencesView.jsx';
 import BackupsView from './components/views/BackupsView.jsx';
 import AccountView from './components/views/AccountView.jsx';
+import { Plus } from 'lucide-react';
+import ModuleHeader from './components/ui/ModuleHeader.jsx';
 import SaveVersionModal from './components/modals/SaveVersionModal.jsx';
 import ExportSealModal from './components/modals/ExportSealModal.jsx';
 import NewProjectModal from './components/modals/NewProjectModal.jsx';
@@ -1458,59 +1460,76 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
     if (activeView === 'followspots') {
       return (
         <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div className="h-10 shrink-0 border-b border-zinc-800 bg-zinc-900/70 px-4 flex items-center gap-2">
-            <div className="inline-flex rounded-md bg-zinc-950 border border-zinc-800 p-0.5 text-xs">
-              <button
-                type="button"
-                onClick={() => setFollowspotsTab('spots')}
-                className={`px-3 py-1 rounded font-semibold transition-colors ${
-                  followspotsTab === 'spots'
-                    ? 'bg-[#0A84FF] text-white'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                {t('followspots.tabSpots')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setFollowspotsTab('crew')}
-                className={`px-3 py-1 rounded font-semibold transition-colors ${
-                  followspotsTab === 'crew'
-                    ? 'bg-[#0A84FF] text-white'
-                    : 'text-zinc-400 hover:text-zinc-200'
-                }`}
-              >
-                {t('followspots.tabCrew')}
-              </button>
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-6">
-            <div className="max-w-6xl mx-auto">
-              {followspotsTab === 'spots' ? (
-                <SpotsBoomerangTab
-                  project={effectiveProject}
-                  operators={workspace.operators}
-                  focusSpotId={focusSpotId}
-                  isReadOnly={isReadOnly}
-                  onUpdateProject={updateActiveProject}
-                  onJumpToCrew={() => {
+          <ModuleHeader
+            layout="split"
+            title={t('nav.followspots')}
+            subtitle={t('followspots.moduleSubtitle')}
+            subTabs={[
+              { value: 'spots', label: t('followspots.tabSpots') },
+              { value: 'crew', label: t('followspots.tabCrew') }
+            ]}
+            activeSubTab={followspotsTab}
+            onChangeSubTab={setFollowspotsTab}
+            actions={
+              followspotsTab === 'spots' && !isReadOnly ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const template = createFollowspotTemplate(
+                      (effectiveProject.spots || []).length,
+                      ''
+                    );
+                    updateActiveProject((proj) => ({
+                      ...proj,
+                      spots: [...(proj.spots || []), template]
+                    }));
+                    setFocusSpotId(template.id);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-white transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{t('followspots.addSpot').replace(/^\+\s*/, '')}</span>
+                </button>
+              ) : followspotsTab === 'crew' ? (
+                <button
+                  type="button"
+                  onClick={() => {
                     const created = handleAddOperator();
                     if (created?.id) setFocusOperatorId(created.id);
-                    setFollowspotsTab('crew');
                   }}
-                />
-              ) : (
-                <OperatorsCrewTab
-                  operators={workspace.operators}
-                  activeProject={effectiveProject}
-                  focusOperatorId={focusOperatorId}
-                  onAddOperator={handleAddOperator}
-                  onUpdateOperator={handleUpdateOperator}
-                  onDeleteOperator={handleDeleteOperator}
-                />
-              )}
-            </div>
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0A84FF] hover:bg-[#409CFF] text-xs font-semibold text-white transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>{t('followspots.addOperator').replace(/^\+\s*/, '')}</span>
+                </button>
+              ) : null
+            }
+          />
+
+          <div className="flex-1 flex min-h-0 overflow-hidden">
+            {followspotsTab === 'spots' ? (
+              <SpotsBoomerangTab
+                project={effectiveProject}
+                operators={workspace.operators}
+                focusSpotId={focusSpotId}
+                isReadOnly={isReadOnly}
+                onUpdateProject={updateActiveProject}
+                onJumpToCrew={() => {
+                  const created = handleAddOperator();
+                  if (created?.id) setFocusOperatorId(created.id);
+                  setFollowspotsTab('crew');
+                }}
+              />
+            ) : (
+              <OperatorsCrewTab
+                operators={workspace.operators}
+                activeProject={effectiveProject}
+                focusOperatorId={focusOperatorId}
+                onAddOperator={handleAddOperator}
+                onUpdateOperator={handleUpdateOperator}
+                onDeleteOperator={handleDeleteOperator}
+              />
+            )}
           </div>
         </div>
       );

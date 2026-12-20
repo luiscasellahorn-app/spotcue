@@ -3,6 +3,9 @@ import { Copy, X, Plus, Search, Trash2, AlertTriangle } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { generateId } from '../../utils/storage.js';
 import { formatTargetDisplay } from '../../utils/tracking.js';
+import ModuleHeader from '../ui/ModuleHeader.jsx';
+import SegmentedControl from '../ui/SegmentedControl.jsx';
+import SelectPopover from '../ui/SelectPopover.jsx';
 
 const CATEGORIES = ['Principal', 'Ensemble', 'Musician', 'Scenic / Prop'];
 
@@ -241,10 +244,27 @@ export default function CastConfigView({ project, isReadOnly, onUpdateProject })
     both: formatTargetDisplay(previewTarget, characters, project.activeCast, 'both', t('cast.unassignedActor')).display
   };
 
+  const categoryOptions = CATEGORIES.map((cat) => ({
+    value: cat,
+    label: cat
+  }));
+
   return (
-    <div className="flex-1 overflow-y-auto p-6">
-      <div className="max-w-6xl mx-auto space-y-5">
-        {/* Top Control Cards */}
+    <div className="flex-1 flex flex-col min-h-0 overflow-hidden">
+      <ModuleHeader
+        layout="structured"
+        title={t('cast.moduleTitle')}
+        subtitle={t('cast.moduleSubtitle')}
+        badge={
+          <span className="px-2 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[11px] font-mono text-zinc-300">
+            {characters.length}
+          </span>
+        }
+      />
+
+      <div className="flex-1 overflow-y-auto px-6 py-5">
+        <div className="max-w-5xl mx-auto space-y-5">
+          {/* Top Control Cards */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Dynamic Cast Groups */}
           <div className="lg:col-span-8 rounded-xl border border-zinc-800 bg-zinc-900 p-4 space-y-3">
@@ -365,29 +385,20 @@ export default function CastConfigView({ project, isReadOnly, onUpdateProject })
             <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
               {t('cast.targetDisplayMode')}
             </h2>
-            <div className="grid grid-cols-3 rounded-lg bg-zinc-950 border border-zinc-800 p-1 gap-1 text-xs">
-              {[
-                { id: 'character', label: t('cast.modeCharacter') },
-                { id: 'actor', label: t('cast.modeActor') },
-                { id: 'both', label: t('cast.modeBoth') }
-              ].map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  disabled={isReadOnly}
-                  onClick={() =>
-                    onUpdateProject((p) => ({ ...p, targetDisplayMode: opt.id }))
-                  }
-                  className={`py-1.5 rounded font-semibold transition-colors ${
-                    (project.targetDisplayMode || 'character') === opt.id
-                      ? 'bg-[#0A84FF] text-white'
-                      : 'text-zinc-400 hover:text-zinc-200'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              fullWidth
+              size="sm"
+              disabled={isReadOnly}
+              value={project.targetDisplayMode || 'character'}
+              onChange={(val) =>
+                onUpdateProject((p) => ({ ...p, targetDisplayMode: val }))
+              }
+              options={[
+                { value: 'character', label: t('cast.modeCharacter') },
+                { value: 'actor', label: t('cast.modeActor') },
+                { value: 'both', label: t('cast.modeBoth') }
+              ]}
+            />
             <div className="text-[11px] text-zinc-400 bg-zinc-950 border border-zinc-800/80 rounded px-2.5 py-1.5 truncate">
               <span className="text-zinc-500 mr-1.5">{t('cast.preview')}:</span>
               <span className="font-semibold text-zinc-100">
@@ -546,25 +557,21 @@ export default function CastConfigView({ project, isReadOnly, onUpdateProject })
 
                     {/* Category */}
                     <td className="px-3 py-2 align-top">
-                      <select
+                      <SelectPopover
+                        size="sm"
+                        className="w-36"
                         disabled={isReadOnly}
                         value={ch.category}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           onUpdateProject((proj) => ({
                             ...proj,
                             characters: proj.characters.map((c) =>
-                              c.id === ch.id ? { ...c, category: e.target.value } : c
+                              c.id === ch.id ? { ...c, category: val } : c
                             )
                           }))
                         }
-                        className="bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-xs text-zinc-200 focus:outline-none focus:border-[#0A84FF]"
-                      >
-                        {CATEGORIES.map((cat) => (
-                          <option key={cat} value={cat}>
-                            {cat}
-                          </option>
-                        ))}
-                      </select>
+                        options={categoryOptions}
+                      />
                     </td>
 
                     {/* Dynamic Cast Columns */}
@@ -688,6 +695,7 @@ export default function CastConfigView({ project, isReadOnly, onUpdateProject })
               })}
             </tbody>
           </table>
+        </div>
         </div>
       </div>
     </div>

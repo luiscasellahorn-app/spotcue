@@ -206,6 +206,7 @@ export const en = {
     cueCounter: 'Cue {{current}} of {{total}}'
   },
   followspots: {
+    moduleSubtitle: 'Configure booth rigs, boomerang color loads, beam iris presets and shared operator crew.',
     tabSpots: 'Spots & Boomerang',
     tabCrew: 'Operators / Crew',
     listTitle: 'FOLLOWSPOTS',
@@ -278,6 +279,8 @@ export const en = {
     emailLabel: 'Email'
   },
   cast: {
+    moduleTitle: 'Cast & Characters',
+    moduleSubtitle: 'Manage dynamic cast groups, target display format and character-to-actor assignments.',
     castGroupsTitle: 'CAST GROUPS',
     newCastPlaceholder: 'New cast name...',
     addNewCast: '+ New',
