@@ -1,9 +1,15 @@
 import React, { useId } from 'react';
-import { COMMANDS_META, formatFrameLabel, formatTargetDisplay } from '../../utils/tracking.js';
+import {
+  COMMANDS_META,
+  formatFrameLabel,
+  formatTargetDisplay,
+  hasActiveFrost
+} from '../../utils/tracking.js';
 import { getIntensityPillClasses } from '../../utils/intensity.js';
 import { parseDurationSeconds } from '../../utils/timecode.js';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { CommandIcon } from '../inputs/CommandIcons.jsx';
+import FrameSwatch from '../followspots/FrameSwatch.jsx';
 
 /**
  * Computes consistent pixel ramp width from duration (seconds), independent of total clip width.
@@ -347,9 +353,10 @@ export default function TimelineClip4Bands({
                 {(idx === 0 || colorChanged) && frameLbl && (
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-700 font-mono text-[9px] font-semibold text-zinc-200 shrink-0">
                     {seg.hex && (
-                      <span
-                        className="w-2 h-2 rounded-full border border-white/25"
-                        style={{ backgroundColor: seg.hex }}
+                      <FrameSwatch
+                        hex={seg.hex}
+                        diffused={hasActiveFrost(spot, seg.color, seg.modifiers || '')}
+                        sizeClass="w-2.5 h-2.5"
                       />
                     )}
                     <span>{frameLbl}</span>

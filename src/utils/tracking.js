@@ -390,6 +390,35 @@ export function findFrameForCode(spot, colorCode) {
   return (spot.frames || []).find((f) => f.code.trim().toLowerCase() === normalized) || null;
 }
 
+export function isFrostItem(item) {
+  if (!item || typeof item !== 'object') return false;
+  if (String(item.id || '').toLowerCase() === 'frost') return true;
+  return /frost/i.test(String(item.code || '')) || /frost/i.test(String(item.name || ''));
+}
+
+export function hasActiveFrost(spot, frameOrCode = null, modifiersStr = '') {
+  const frame =
+    frameOrCode && typeof frameOrCode === 'object'
+      ? frameOrCode
+      : findFrameForCode(spot, frameOrCode);
+  if (isFrostItem(frame)) return true;
+  if (typeof frameOrCode === 'string' && /frost/i.test(frameOrCode)) return true;
+
+  const spotMods = normalizeSpotModifiers(spot?.modifiers);
+  const frostCodes = new Set(
+    spotMods.filter((m) => isFrostItem(m)).map((m) => m.code.toUpperCase())
+  );
+
+  if (spotMods.some((m) => m.enabled && m.mode === 'fixed_on' && isFrostItem(m))) {
+    return true;
+  }
+
+  const activeCodes = parseModifiersString(modifiersStr);
+  return activeCodes.some(
+    (code) => frostCodes.has(code.toUpperCase()) || /frost/i.test(code)
+  );
+}
+
 export function formatFrameLabel(spot, colorCode, modifiersStr = '') {
   const mods = parseModifiersString(modifiersStr);
   const modSuffix = mods.length > 0 ? mods.map((m) => `+${m}`).join(' ') : '';

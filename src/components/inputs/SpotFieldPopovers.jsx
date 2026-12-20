@@ -10,7 +10,9 @@ import {
   findFrameForCode,
   getCueControllableModifiers,
   parseModifiersString,
-  serializeModifiersList
+  serializeModifiersList,
+  isFrostItem,
+  hasActiveFrost
 } from '../../utils/tracking.js';
 import { useLang } from '../../i18n/LangContext.jsx';
 import FrameSwatch from '../followspots/FrameSwatch.jsx';
@@ -720,6 +722,8 @@ export function ColorFrameCombobox({
 
   const visibleModBadges = showModifiersInColor ? activeModCodes : [];
   const firstModObj = visibleModBadges.length > 0 ? modByCode.get(visibleModBadges[0]) : null;
+  const effectiveModsForFrost = isExplicitNone ? '' : modifiersValue || inheritedModifiers || '';
+  const frostApplied = hasActiveFrost(spot, matchedFrame || activeCode, effectiveModsForFrost);
   const anyInherited =
     (isInherited && !value) ||
     (!modifiersValue && Boolean(inheritedModifiers) && visibleModBadges.length > 0 && !activeCode);
@@ -752,6 +756,7 @@ export function ColorFrameCombobox({
                 hex={matchedFrame.hex}
                 hex2={matchedFrame.hex2 || ''}
                 refImage={matchedFrame.refImage || ''}
+                diffused={frostApplied}
                 sizeClass="w-2.5 h-2.5"
               />
               <span className="ml-0.5 inline-flex items-baseline gap-1 min-w-0 truncate">
@@ -781,7 +786,11 @@ export function ColorFrameCombobox({
             >
               {anyInherited && <TrackPrefix />}
               {!activeCode && firstModObj && (
-                <FrameSwatch hex={firstModObj.hex} sizeClass="w-2.5 h-2.5" />
+                <FrameSwatch
+                  hex={firstModObj.hex}
+                  diffused={frostApplied || isFrostItem(firstModObj)}
+                  sizeClass="w-2.5 h-2.5"
+                />
               )}
               {activeCode && <span className="truncate">{activeCode}</span>}
               {visibleModBadges.map((mc) => (
@@ -898,6 +907,7 @@ export function ColorFrameCombobox({
                       hex={frame.hex}
                       hex2={frame.hex2 || ''}
                       refImage={frame.refImage || ''}
+                      diffused={isFrostItem(frame)}
                       sizeClass="w-3 h-3"
                     />
                     <span className="ml-0.5 inline-flex items-baseline gap-1.5 shrink-0">
@@ -939,9 +949,10 @@ export function ColorFrameCombobox({
                           : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:text-zinc-200 hover:border-zinc-500'
                       }`}
                     >
-                      <span
-                        className="w-2 h-2 rounded-full border border-white/25 shrink-0"
-                        style={{ backgroundColor: m.hex }}
+                      <FrameSwatch
+                        hex={m.hex}
+                        diffused={isFrostItem(m)}
+                        sizeClass="w-2.5 h-2.5"
                       />
                       <span>+{m.code}</span>
                     </button>
@@ -1060,9 +1071,10 @@ export function ModifiersCombobox({
                   }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full border border-white/25 shrink-0"
-                      style={{ backgroundColor: m.hex }}
+                    <FrameSwatch
+                      hex={m.hex}
+                      diffused={isFrostItem(m)}
+                      sizeClass="w-2.5 h-2.5"
                     />
                     <span className="font-mono font-bold text-zinc-100">+{m.code}</span>
                     <span className="text-[11px] text-zinc-400 truncate">{m.name}</span>

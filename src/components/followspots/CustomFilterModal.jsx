@@ -7,6 +7,7 @@ import { resizeProjectLogoFile } from '../../utils/storage.js';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
 import SelectPopover from '../ui/SelectPopover.jsx';
 import FrameSwatch from './FrameSwatch.jsx';
+import { isFrostItem } from '../../utils/tracking.js';
 
 function hexToRgb(hex) {
   const clean = String(hex || '').replace('#', '').trim();
@@ -51,7 +52,8 @@ export default function CustomFilterModal({ isOpen, onClose, onSave }) {
       allCatalog.map((g) => ({
         value: g.code,
         label: `${g.code} · ${g.name}`,
-        dotColor: g.hex
+        dotColor: g.hex,
+        dotDiffused: isFrostItem(g)
       })),
     [allCatalog]
   );
@@ -123,6 +125,11 @@ export default function CustomFilterModal({ isOpen, onClose, onSave }) {
               hex={effectiveHex}
               hex2={effectiveHex2}
               refImage={refImage}
+              diffused={
+                /frost/i.test(effectiveName) ||
+                /frost/i.test(effectiveCode) ||
+                (mode === 'combo' && (isFrostItem(gelA) || isFrostItem(gelB)))
+              }
               sizeClass="w-5 h-5"
             />
             <h2 className="text-sm font-bold text-zinc-100">

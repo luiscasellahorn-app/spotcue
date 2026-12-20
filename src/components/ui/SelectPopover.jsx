@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown, Check, Search } from 'lucide-react';
+import FrameSwatch from '../followspots/FrameSwatch.jsx';
 
 export default function SelectPopover({
   value,
@@ -111,12 +112,15 @@ export default function SelectPopover({
         }`}
       >
         <span className="flex items-center gap-2 min-w-0 truncate">
-          {selectedOption?.dotColor && (
-            <span
-              className="w-2 h-2 rounded-full shrink-0"
-              style={{ backgroundColor: selectedOption.dotColor }}
-            />
-          )}
+          {selectedOption?.dotColor &&
+            (selectedOption.dotDiffused ? (
+              <FrameSwatch hex={selectedOption.dotColor} diffused sizeClass="w-2.5 h-2.5" />
+            ) : (
+              <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{ backgroundColor: selectedOption.dotColor }}
+              />
+            ))}
           <span className={`truncate ${selectedOption ? 'text-zinc-100' : 'text-zinc-500'}`}>
             {selectedOption ? selectedOption.label : placeholder}
           </span>
@@ -179,12 +183,15 @@ export default function SelectPopover({
                       }`}
                     >
                       <span className="flex items-center gap-2 min-w-0">
-                        {opt.dotColor && (
-                          <span
-                            className="w-2 h-2 rounded-full shrink-0"
-                            style={{ backgroundColor: opt.dotColor }}
-                          />
-                        )}
+                        {opt.dotColor &&
+                          (opt.dotDiffused ? (
+                            <FrameSwatch hex={opt.dotColor} diffused sizeClass="w-2.5 h-2.5" />
+                          ) : (
+                            <span
+                              className="w-2 h-2 rounded-full shrink-0"
+                              style={{ backgroundColor: opt.dotColor }}
+                            />
+                          ))}
                         <span className="min-w-0">
                           <span className="block truncate">{opt.label}</span>
                           {opt.sublabel && (

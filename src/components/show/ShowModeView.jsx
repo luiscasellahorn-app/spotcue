@@ -5,11 +5,13 @@ import {
   COMMANDS_META,
   findFrameForCode,
   formatFrameLabel,
-  formatTargetDisplay
+  formatTargetDisplay,
+  hasActiveFrost
 } from '../../utils/tracking.js';
 import { getIntensityThermalClass } from '../../utils/intensity.js';
 import { sanitizeOperatorForPublic, formatPublicOperatorLabel } from '../../utils/privacy.js';
 import { CommandIcon } from '../inputs/CommandIcons.jsx';
+import FrameSwatch from '../followspots/FrameSwatch.jsx';
 
 export default function ShowModeView({
   project,
@@ -233,10 +235,11 @@ export default function ShowModeView({
                         </span>
                         {frameStr && (
                           <span className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold shrink-0">
-                            {frameObj && (
-                              <span
-                                className="w-2.5 h-2.5 rounded-full border border-white/25"
-                                style={{ backgroundColor: frameObj.hex }}
+                            {(frameObj || hasActiveFrost(spot, frameObj || colorCode, modStr)) && (
+                              <FrameSwatch
+                                hex={frameObj?.hex || '#E2E8F0'}
+                                diffused={hasActiveFrost(spot, frameObj || colorCode, modStr)}
+                                sizeClass="w-2.5 h-2.5"
                               />
                             )}
                             <span>{frameStr}</span>

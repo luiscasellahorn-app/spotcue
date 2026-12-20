@@ -4,6 +4,7 @@ import leeFilters from '../../data/leeFilters.json';
 import roscoFilters from '../../data/roscoFilters.json';
 import { useLang } from '../../i18n/LangContext.jsx';
 import FrameSwatch from './FrameSwatch.jsx';
+import { isFrostItem } from '../../utils/tracking.js';
 
 export default function GelCatalogGrid3Col({
   onAddGel,
@@ -181,6 +182,7 @@ export default function GelCatalogGrid3Col({
                   hex={gel.hex}
                   hex2={gel.hex2 || ''}
                   refImage={gel.refImage || ''}
+                  diffused={isFrostItem(gel)}
                   sizeClass="w-6 h-6"
                 />
                 <div className="min-w-0 leading-tight">

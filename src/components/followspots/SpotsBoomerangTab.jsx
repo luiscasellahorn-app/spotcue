@@ -12,7 +12,8 @@ import {
   normalizeSpotModifiers,
   getCueControllableModifiers,
   parseModifiersString,
-  serializeModifiersList
+  serializeModifiersList,
+  isFrostItem
 } from '../../utils/tracking.js';
 import { deepClone } from '../../utils/versioning.js';
 import SelectPopover from '../ui/SelectPopover.jsx';
@@ -762,7 +763,8 @@ export default function SpotsBoomerangTab({
       return {
         value: f.code,
         label: showCode ? `${f.slot} · ${f.code} (${f.name})` : `${f.slot} (${f.name})`,
-        dotColor: f.hex
+        dotColor: f.hex,
+        dotDiffused: isFrostItem(f)
       };
     })
   ];
@@ -1152,9 +1154,10 @@ export default function SpotsBoomerangTab({
                           checked={Boolean(mod.enabled)}
                           onChange={() => toggleModifierEnabled(mod.id)}
                         />
-                        <span
-                          className="w-3 h-3 rounded-full border border-white/25 shrink-0"
-                          style={{ backgroundColor: mod.hex }}
+                        <FrameSwatch
+                          hex={mod.hex}
+                          diffused={isFrostItem(mod)}
+                          sizeClass="w-3.5 h-3.5"
                         />
                         <span className="font-mono font-bold text-zinc-100 shrink-0">
                           {mod.code}
@@ -1308,9 +1311,10 @@ export default function SpotsBoomerangTab({
                                 : 'bg-zinc-900 border-zinc-700 text-zinc-400 hover:text-zinc-200'
                             } disabled:opacity-40`}
                           >
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: m.hex }}
+                            <FrameSwatch
+                              hex={m.hex}
+                              diffused={isFrostItem(m)}
+                              sizeClass="w-2.5 h-2.5"
                             />
                             <span>+{m.code}</span>
                           </button>
@@ -1464,6 +1468,7 @@ export default function SpotsBoomerangTab({
                               hex={frame.hex}
                               hex2={frame.hex2 || ''}
                               refImage={frame.refImage || ''}
+                              diffused={isFrostItem(frame)}
                               sizeClass="w-3.5 h-3.5"
                             />
                             <span className="ml-0.5 inline-flex items-baseline gap-1.5 shrink-0">
