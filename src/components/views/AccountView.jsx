@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import ModuleHeader from '../ui/ModuleHeader.jsx';
 import SettingsSection from '../ui/SettingsSection.jsx';
+import SettingsApplyBar from '../ui/SettingsApplyBar.jsx';
 
 export default function AccountView({
   appPreferences,
@@ -10,6 +11,34 @@ export default function AccountView({
   onSelectView
 }) {
   const { t } = useLang();
+
+  const [draftDesignerName, setDraftDesignerName] = useState(
+    appPreferences.designerName || ''
+  );
+  const [draftDefaultVenue, setDraftDefaultVenue] = useState(
+    appPreferences.defaultVenue || ''
+  );
+
+  useEffect(() => {
+    setDraftDesignerName(appPreferences.designerName || '');
+    setDraftDefaultVenue(appPreferences.defaultVenue || '');
+  }, [appPreferences.designerName, appPreferences.defaultVenue]);
+
+  const isDirty =
+    draftDesignerName !== (appPreferences.designerName || '') ||
+    draftDefaultVenue !== (appPreferences.defaultVenue || '');
+
+  const handleApply = () => {
+    onUpdatePreferences({
+      designerName: draftDesignerName.trim(),
+      defaultVenue: draftDefaultVenue.trim()
+    });
+  };
+
+  const handleDiscard = () => {
+    setDraftDesignerName(appPreferences.designerName || '');
+    setDraftDefaultVenue(appPreferences.defaultVenue || '');
+  };
 
   const appSubTabs = onSelectView
     ? [
@@ -43,8 +72,8 @@ export default function AccountView({
                 </label>
                 <input
                   type="text"
-                  value={appPreferences.designerName || ''}
-                  onChange={(e) => onUpdatePreferences({ designerName: e.target.value })}
+                  value={draftDesignerName}
+                  onChange={(e) => setDraftDesignerName(e.target.value)}
                   placeholder="e.g. Alex Mercer (LD)"
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
                 />
@@ -56,8 +85,8 @@ export default function AccountView({
                 </label>
                 <input
                   type="text"
-                  value={appPreferences.defaultVenue || ''}
-                  onChange={(e) => onUpdatePreferences({ defaultVenue: e.target.value })}
+                  value={draftDefaultVenue}
+                  onChange={(e) => setDraftDefaultVenue(e.target.value)}
                   placeholder="e.g. Royal Court Theatre"
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
                 />
@@ -75,6 +104,12 @@ export default function AccountView({
           </SettingsSection>
         </div>
       </div>
+
+      <SettingsApplyBar
+        isDirty={isDirty}
+        onApply={handleApply}
+        onDiscard={handleDiscard}
+      />
     </div>
   );
 }

@@ -23,6 +23,19 @@ function suggestLogoText(title) {
   return 'SC';
 }
 
+function getUniqueUntitledName(existingProjects, baseName) {
+  const cleanBase = String(baseName || 'Untitled Show').trim();
+  const used = new Set(
+    (existingProjects || []).map((p) => String(p.title || '').trim().toLowerCase())
+  );
+  if (!used.has(cleanBase.toLowerCase())) return cleanBase;
+  let n = 2;
+  while (used.has(`${cleanBase} ${n}`.toLowerCase())) {
+    n += 1;
+  }
+  return `${cleanBase} ${n}`;
+}
+
 export default function NewProjectModal({
   isOpen,
   existingProjects = [],
@@ -44,17 +57,21 @@ export default function NewProjectModal({
 
   useEffect(() => {
     if (isOpen) {
-      setTitle('');
+      const defaultTitle = getUniqueUntitledName(
+        existingProjects,
+        t('projects.untitledShow')
+      );
+      setTitle(defaultTitle);
       setVenue(defaultVenue || '');
       setFolder('Season 2026');
-      setLogoText('SC');
+      setLogoText(suggestLogoText(defaultTitle));
       setLogoTouched(false);
       setLogoColor(PROJECT_LOGO_COLORS[0]);
       setLogoImage('');
       setSpotCount(4);
       setError('');
     }
-  }, [isOpen, defaultVenue]);
+  }, [isOpen, defaultVenue]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!isOpen) return null;
 
@@ -85,11 +102,9 @@ export default function NewProjectModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const trimmed = title.trim();
-    if (!trimmed) {
-      setError(t('projects.titleRequired'));
-      return;
-    }
+    const trimmed =
+      title.trim() ||
+      getUniqueUntitledName(existingProjects, t('projects.untitledShow'));
     const duplicate = existingProjects.some(
       (p) => p.title.trim().toLowerCase() === trimmed.toLowerCase()
     );
@@ -137,14 +152,15 @@ export default function NewProjectModal({
         <div className="p-4 space-y-3.5 text-xs">
           <div className="space-y-1">
             <label className="block text-[11px] font-semibold text-zinc-400">
-              {t('projects.projectTitle')} *
+              {t('projects.projectTitle')}
             </label>
             <input
               type="text"
               autoFocus
               value={title}
+              onFocus={(e) => e.target.select()}
               onChange={(e) => handleTitleChange(e.target.value)}
-              placeholder="e.g. West Side Story Tour"
+              placeholder={t('projects.untitledShow')}
               className="w-full bg-zinc-950 border border-zinc-700 rounded-md px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
             />
             {error && <p className="text-[11px] text-rose-400">{error}</p>}

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Upload, Plus, Lock, GripVertical, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { PROJECT_LOGO_COLORS, DEFAULT_STAGE_POSITIONS } from '../../data/defaults.js';
@@ -9,6 +9,7 @@ import ModuleHeader from '../ui/ModuleHeader.jsx';
 import SettingsSection from '../ui/SettingsSection.jsx';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
 import InlineConfirmDelete from '../ui/InlineConfirmDelete.jsx';
+import SettingsApplyBar from '../ui/SettingsApplyBar.jsx';
 
 const STANDARD_CREATIVE_ROLES = [
   'Lighting Designer',
@@ -19,6 +20,27 @@ const STANDARD_CREATIVE_ROLES = [
   'Chief LX'
 ];
 
+function extractDraftFromProject(project) {
+  return {
+    title: project?.title || '',
+    venue: project?.venue || '',
+    folder: project?.folder || '',
+    logoText: project?.logoText || 'SC',
+    logoColor: project?.logoColor || '#0A84FF',
+    logoImage: project?.logoImage || '',
+    defaultTimeMode: project?.defaultTimeMode || 'tc',
+    intensityFormat: project?.intensityFormat || 'off_full',
+    creativeTeam: Array.isArray(project?.creativeTeam)
+      ? project.creativeTeam.map((m) => ({ ...m }))
+      : [],
+    intercomInfo: project?.intercomInfo || '',
+    houseNotes: project?.houseNotes || '',
+    stagePositions: (project?.stagePositions || DEFAULT_STAGE_POSITIONS).map((p) =>
+      typeof p === 'object' ? { ...p } : { code: String(p), label: String(p) }
+    )
+  };
+}
+
 export default function ShowSettingsView({
   project,
   allProjects = [],
@@ -28,7 +50,7 @@ export default function ShowSettingsView({
   const { t, resolveStagePosition } = useLang();
   const fileRef = useRef(null);
 
-  const [titleDraft, setTitleDraft] = useState(project?.title || '');
+  const [draft, setDraft] = useState(() => extractDraftFromProject(project));
   const [titleError, setTitleError] = useState('');
   const [customRoleDraft, setCustomRoleDraft] = useState('');
   const [newPosCode, setNewPosCode] = useState('');
@@ -38,34 +60,31 @@ export default function ShowSettingsView({
 
   useEffect(() => {
     if (!project) return;
-    setTitleDraft(project.title || '');
+    setDraft(extractDraftFromProject(project));
     setTitleError('');
-  }, [project?.id, project?.title]);
+    setLogoError('');
+  }, [project?.id, project?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const baseSnapshot = useMemo(() => extractDraftFromProject(project), [project]);
+  const isDirty = useMemo(
+    () => Boolean(project) && JSON.stringify(draft) !== JSON.stringify(baseSnapshot),
+    [project, draft, baseSnapshot]
+  );
 
   if (!project) return null;
 
-  const creativeTeam = Array.isArray(project.creativeTeam) ? project.creativeTeam : [];
-  const stagePositions = project.stagePositions || DEFAULT_STAGE_POSITIONS;
-
-  const handleTitleChange = (val) => {
-    setTitleDraft(val);
-    if (isReadOnly) return;
-    const clean = val.trim();
-    if (!clean) {
-      setTitleError(t('settings.titleError'));
-      return;
-    }
+  const validateTitle = (val) => {
+    const clean = String(val || '').trim();
+    if (!clean) return t('settings.titleError');
     const dup = allProjects.some(
       (p) => p.id !== project.id && p.title.trim().toLowerCase() === clean.toLowerCase()
     );
-    if (dup) {
-      setTitleError(t('settings.titleError'));
-      return;
-    }
-    setTitleError('');
-    if (clean !== project.title) {
-      onUpdateProject((proj) => ({ ...proj, title: clean }));
-    }
+    return dup ? t('settings.titleError') : '';
+  };
+
+  const handleTitleChange = (val) => {
+    setDraft((prev) => ({ ...prev, title: val }));
+    setTitleError(validateTitle(val));
   };
 
   const handleLogoUpload = async (e) => {
@@ -74,7 +93,7 @@ export default function ShowSettingsView({
     try {
       const dataUrl = await resizeProjectLogoFile(file, 128);
       setLogoError('');
-      onUpdateProject((proj) => ({ ...proj, logoImage: dataUrl }));
+      setDraft((prev) => ({ ...prev, logoImage: dataUrl }));
     } catch {
       setLogoError('Invalid image file.');
     } finally {
@@ -85,10 +104,10 @@ export default function ShowSettingsView({
   const addCreativeMember = (roleLabel) => {
     const cleanRole = String(roleLabel || '').trim();
     if (!cleanRole || isReadOnly) return;
-    onUpdateProject((proj) => ({
-      ...proj,
+    setDraft((prev) => ({
+      ...prev,
       creativeTeam: [
-        ...(Array.isArray(proj.creativeTeam) ? proj.creativeTeam : []),
+        ...prev.creativeTeam,
         { id: generateId(), role: cleanRole, name: '', phone: '', email: '' }
       ]
     }));
@@ -96,21 +115,17 @@ export default function ShowSettingsView({
 
   const updateCreativeMember = (id, patch) => {
     if (isReadOnly) return;
-    onUpdateProject((proj) => ({
-      ...proj,
-      creativeTeam: (Array.isArray(proj.creativeTeam) ? proj.creativeTeam : []).map((m) =>
-        m.id === id ? { ...m, ...patch } : m
-      )
+    setDraft((prev) => ({
+      ...prev,
+      creativeTeam: prev.creativeTeam.map((m) => (m.id === id ? { ...m, ...patch } : m))
     }));
   };
 
   const removeCreativeMember = (id) => {
     if (isReadOnly) return;
-    onUpdateProject((proj) => ({
-      ...proj,
-      creativeTeam: (Array.isArray(proj.creativeTeam) ? proj.creativeTeam : []).filter(
-        (m) => m.id !== id
-      )
+    setDraft((prev) => ({
+      ...prev,
+      creativeTeam: prev.creativeTeam.filter((m) => m.id !== id)
     }));
   };
 
@@ -119,14 +134,14 @@ export default function ShowSettingsView({
     const code = newPosCode.trim().toUpperCase().slice(0, 8);
     const label = newPosLabel.trim() || code;
     if (!code) return;
-    if (stagePositions.some((p) => (p.code || '').toUpperCase() === code)) {
+    if (draft.stagePositions.some((p) => (p.code || '').toUpperCase() === code)) {
       setNewPosCode('');
       setNewPosLabel('');
       return;
     }
-    onUpdateProject((proj) => ({
-      ...proj,
-      stagePositions: [...(proj.stagePositions || DEFAULT_STAGE_POSITIONS), { code, label }]
+    setDraft((prev) => ({
+      ...prev,
+      stagePositions: [...prev.stagePositions, { code, label }]
     }));
     setNewPosCode('');
     setNewPosLabel('');
@@ -134,15 +149,58 @@ export default function ShowSettingsView({
 
   const handleReorderPosition = (fromIdx, toIdx) => {
     if (isReadOnly || fromIdx === null || fromIdx === toIdx) return;
-    onUpdateProject((proj) => {
-      const list = [...(proj.stagePositions || DEFAULT_STAGE_POSITIONS)];
+    setDraft((prev) => {
+      const list = [...prev.stagePositions];
       if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length) {
-        return proj;
+        return prev;
       }
       const [moved] = list.splice(fromIdx, 1);
       list.splice(toIdx, 0, moved);
-      return { ...proj, stagePositions: list };
+      return { ...prev, stagePositions: list };
     });
+  };
+
+  const handleApply = () => {
+    if (isReadOnly) return;
+    const err = validateTitle(draft.title);
+    if (err) {
+      setTitleError(err);
+      return;
+    }
+    setTitleError('');
+    const cleanTitle = draft.title.trim();
+    const nextLogoText = (draft.logoText.trim() || cleanTitle.slice(0, 2))
+      .slice(0, 4)
+      .toUpperCase();
+
+    onUpdateProject((proj) => {
+      let next = {
+        ...proj,
+        title: cleanTitle,
+        venue: draft.venue.trim(),
+        folder: draft.folder.trim() || 'Season 2026',
+        logoText: nextLogoText,
+        logoColor: draft.logoColor,
+        logoImage: draft.logoImage,
+        defaultTimeMode: draft.defaultTimeMode,
+        creativeTeam: draft.creativeTeam.filter(
+          (m) => String(m.role || '').trim() || String(m.name || '').trim()
+        ),
+        intercomInfo: draft.intercomInfo.trim(),
+        houseNotes: draft.houseNotes.trim(),
+        stagePositions: draft.stagePositions
+      };
+      if (draft.intensityFormat !== proj.intensityFormat) {
+        next = convertProjectIntensities(next, draft.intensityFormat);
+      }
+      return next;
+    });
+  };
+
+  const handleDiscard = () => {
+    setDraft(extractDraftFromProject(project));
+    setTitleError('');
+    setLogoError('');
   };
 
   return (
@@ -157,7 +215,7 @@ export default function ShowSettingsView({
         <div className="max-w-5xl mx-auto">
           {/* 1. Show Identity & Cue Defaults */}
           <SettingsSection
-            title={project.title || t('settings.showTitle')}
+            title={draft.title.trim() || project.title || t('settings.showTitle')}
             description={t('settings.showSubtitle')}
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -168,7 +226,7 @@ export default function ShowSettingsView({
                 <input
                   type="text"
                   disabled={isReadOnly}
-                  value={titleDraft}
+                  value={draft.title}
                   onChange={(e) => handleTitleChange(e.target.value)}
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
                 />
@@ -182,9 +240,9 @@ export default function ShowSettingsView({
                 <input
                   type="text"
                   disabled={isReadOnly}
-                  value={project.venue || ''}
+                  value={draft.venue}
                   onChange={(e) =>
-                    onUpdateProject((proj) => ({ ...proj, venue: e.target.value }))
+                    setDraft((prev) => ({ ...prev, venue: e.target.value }))
                   }
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
                 />
@@ -197,9 +255,9 @@ export default function ShowSettingsView({
                 <input
                   type="text"
                   disabled={isReadOnly}
-                  value={project.folder || ''}
+                  value={draft.folder}
                   onChange={(e) =>
-                    onUpdateProject((proj) => ({ ...proj, folder: e.target.value }))
+                    setDraft((prev) => ({ ...prev, folder: e.target.value }))
                   }
                   className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
                 />
@@ -211,9 +269,9 @@ export default function ShowSettingsView({
                 </label>
                 <div className="flex items-center gap-2">
                   <ProjectAvatar
-                    logoImage={project.logoImage || ''}
-                    logoText={project.logoText || 'SC'}
-                    logoColor={project.logoColor || '#0A84FF'}
+                    logoImage={draft.logoImage}
+                    logoText={draft.logoText || 'SC'}
+                    logoColor={draft.logoColor || '#0A84FF'}
                     sizeClass="w-8 h-8"
                     roundedClass="rounded-md"
                   />
@@ -221,10 +279,10 @@ export default function ShowSettingsView({
                     type="text"
                     maxLength={4}
                     disabled={isReadOnly}
-                    value={project.logoText || ''}
+                    value={draft.logoText}
                     onChange={(e) =>
-                      onUpdateProject((proj) => ({
-                        ...proj,
+                      setDraft((prev) => ({
+                        ...prev,
                         logoText: e.target.value.toUpperCase().slice(0, 4)
                       }))
                     }
@@ -256,11 +314,11 @@ export default function ShowSettingsView({
                     onChange={handleLogoUpload}
                     className="hidden"
                   />
-                  {project.logoImage && !isReadOnly && (
+                  {draft.logoImage && !isReadOnly && (
                     <button
                       type="button"
                       onClick={() =>
-                        onUpdateProject((proj) => ({ ...proj, logoImage: '' }))
+                        setDraft((prev) => ({ ...prev, logoImage: '' }))
                       }
                       className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-zinc-950 hover:bg-rose-950/60 border border-zinc-800 text-xs text-rose-300"
                     >
@@ -283,10 +341,10 @@ export default function ShowSettingsView({
                       type="button"
                       disabled={isReadOnly}
                       onClick={() =>
-                        onUpdateProject((proj) => ({ ...proj, logoColor: hex }))
+                        setDraft((prev) => ({ ...prev, logoColor: hex }))
                       }
                       className={`w-6 h-6 rounded-full border-2 transition-transform ${
-                        project.logoColor === hex
+                        draft.logoColor === hex
                           ? 'border-white scale-110'
                           : 'border-transparent opacity-75 hover:opacity-100'
                       }`}
@@ -296,9 +354,9 @@ export default function ShowSettingsView({
                   <input
                     type="color"
                     disabled={isReadOnly}
-                    value={project.logoColor || '#0A84FF'}
+                    value={draft.logoColor || '#0A84FF'}
                     onChange={(e) =>
-                      onUpdateProject((proj) => ({ ...proj, logoColor: e.target.value }))
+                      setDraft((prev) => ({ ...prev, logoColor: e.target.value }))
                     }
                     className="w-6 h-6 bg-transparent border-0 cursor-pointer p-0"
                   />
@@ -314,9 +372,9 @@ export default function ShowSettingsView({
                 <SegmentedControl
                   fullWidth
                   disabled={isReadOnly}
-                  value={project.defaultTimeMode || 'tc'}
+                  value={draft.defaultTimeMode}
                   onChange={(val) =>
-                    onUpdateProject((proj) => ({ ...proj, defaultTimeMode: val }))
+                    setDraft((prev) => ({ ...prev, defaultTimeMode: val }))
                   }
                   options={[
                     { value: 'tc', label: 'TC', activeClass: 'bg-emerald-600 text-white shadow-sm' },
@@ -332,9 +390,9 @@ export default function ShowSettingsView({
                 <SegmentedControl
                   fullWidth
                   disabled={isReadOnly}
-                  value={project.intensityFormat || 'off_full'}
+                  value={draft.intensityFormat}
                   onChange={(val) =>
-                    onUpdateProject((proj) => convertProjectIntensities(proj, val))
+                    setDraft((prev) => ({ ...prev, intensityFormat: val }))
                   }
                   options={[
                     { value: 'off_full', label: t('settings.intensityOffFull') },
@@ -357,7 +415,7 @@ export default function ShowSettingsView({
             }
           >
             <div className="space-y-1.5">
-              {creativeTeam.map((member) => (
+              {draft.creativeTeam.map((member) => (
                 <div
                   key={member.id}
                   className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-center rounded-lg bg-zinc-950 border border-zinc-800 p-2"
@@ -464,9 +522,9 @@ export default function ShowSettingsView({
               <input
                 type="text"
                 disabled={isReadOnly}
-                value={project.intercomInfo || ''}
+                value={draft.intercomInfo}
                 onChange={(e) =>
-                  onUpdateProject((proj) => ({ ...proj, intercomInfo: e.target.value }))
+                  setDraft((prev) => ({ ...prev, intercomInfo: e.target.value }))
                 }
                 placeholder={t('settings.intercomInfoPlaceholder')}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
@@ -480,9 +538,9 @@ export default function ShowSettingsView({
               <textarea
                 rows={2}
                 disabled={isReadOnly}
-                value={project.houseNotes || ''}
+                value={draft.houseNotes}
                 onChange={(e) =>
-                  onUpdateProject((proj) => ({ ...proj, houseNotes: e.target.value }))
+                  setDraft((prev) => ({ ...prev, houseNotes: e.target.value }))
                 }
                 placeholder={t('settings.houseNotesPlaceholder')}
                 className="w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] resize-none disabled:opacity-50"
@@ -493,8 +551,8 @@ export default function ShowSettingsView({
           {/* 4. Stage Positions Taxonomy */}
           <SettingsSection title={t('settings.positionsTitle')}>
             <div className="divide-y divide-zinc-800/80 border border-zinc-800 rounded-lg bg-zinc-950 overflow-hidden max-h-64 overflow-y-auto">
-              {stagePositions.map((pos, idx) => {
-                const resolved = resolveStagePosition(pos, stagePositions);
+              {draft.stagePositions.map((pos, idx) => {
+                const resolved = resolveStagePosition(pos, draft.stagePositions);
                 return (
                   <div
                     key={`${resolved.code}-${idx}`}
@@ -524,10 +582,10 @@ export default function ShowSettingsView({
                       value={typeof pos === 'object' ? pos.label : resolved.label}
                       onChange={(e) => {
                         const val = e.target.value;
-                        onUpdateProject((proj) => ({
-                          ...proj,
-                          stagePositions: (proj.stagePositions || DEFAULT_STAGE_POSITIONS).map(
-                            (item, i) => (i === idx ? { code: resolved.code, label: val } : item)
+                        setDraft((prev) => ({
+                          ...prev,
+                          stagePositions: prev.stagePositions.map((item, i) =>
+                            i === idx ? { code: resolved.code, label: val } : item
                           )
                         }));
                       }}
@@ -538,11 +596,9 @@ export default function ShowSettingsView({
                       disabled={isReadOnly}
                       confirmLabel={t('cueSheet.confirm')}
                       onConfirm={() =>
-                        onUpdateProject((proj) => ({
-                          ...proj,
-                          stagePositions: (proj.stagePositions || DEFAULT_STAGE_POSITIONS).filter(
-                            (_, i) => i !== idx
-                          )
+                        setDraft((prev) => ({
+                          ...prev,
+                          stagePositions: prev.stagePositions.filter((_, i) => i !== idx)
                         }))
                       }
                     />
@@ -586,13 +642,21 @@ export default function ShowSettingsView({
                   className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-xs font-semibold text-zinc-200 hover:text-white transition-colors shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>{t('followspots.add')}</span>
+                  <span>{t('followspots.add').replace(/^\+\s*/, '')}</span>
                 </button>
               </div>
             )}
           </SettingsSection>
         </div>
       </div>
+
+      <SettingsApplyBar
+        isDirty={isDirty}
+        isReadOnly={isReadOnly}
+        error={titleError}
+        onApply={handleApply}
+        onDiscard={handleDiscard}
+      />
     </div>
   );
 }

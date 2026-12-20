@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import ModuleHeader from '../ui/ModuleHeader.jsx';
 import SettingsSection from '../ui/SettingsSection.jsx';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
 import ToggleSwitch from '../ui/ToggleSwitch.jsx';
+import SettingsApplyBar from '../ui/SettingsApplyBar.jsx';
 
 export default function PreferencesView({
   appPreferences,
@@ -11,6 +12,46 @@ export default function PreferencesView({
   onSelectView
 }) {
   const { lang, setLang, t } = useLang();
+
+  const [draftLang, setDraftLang] = useState(lang);
+  const [draftSidebarCollapsed, setDraftSidebarCollapsed] = useState(
+    Boolean(appPreferences.sidebarCollapsed)
+  );
+  const [draftShowTooltips, setDraftShowTooltips] = useState(
+    appPreferences.showTooltips !== false
+  );
+
+  useEffect(() => {
+    setDraftLang(lang);
+    setDraftSidebarCollapsed(Boolean(appPreferences.sidebarCollapsed));
+    setDraftShowTooltips(appPreferences.showTooltips !== false);
+  }, [lang, appPreferences.sidebarCollapsed, appPreferences.showTooltips]);
+
+  const isDirty =
+    draftLang !== lang ||
+    draftSidebarCollapsed !== Boolean(appPreferences.sidebarCollapsed) ||
+    draftShowTooltips !== (appPreferences.showTooltips !== false);
+
+  const handleApply = () => {
+    if (draftLang !== lang) {
+      setLang(draftLang);
+    }
+    if (
+      draftSidebarCollapsed !== Boolean(appPreferences.sidebarCollapsed) ||
+      draftShowTooltips !== (appPreferences.showTooltips !== false)
+    ) {
+      onUpdatePreferences({
+        sidebarCollapsed: draftSidebarCollapsed,
+        showTooltips: draftShowTooltips
+      });
+    }
+  };
+
+  const handleDiscard = () => {
+    setDraftLang(lang);
+    setDraftSidebarCollapsed(Boolean(appPreferences.sidebarCollapsed));
+    setDraftShowTooltips(appPreferences.showTooltips !== false);
+  };
 
   const appSubTabs = onSelectView
     ? [
@@ -43,8 +84,8 @@ export default function PreferencesView({
                 {t('settings.uiLangLabel')}
               </span>
               <SegmentedControl
-                value={lang}
-                onChange={setLang}
+                value={draftLang}
+                onChange={setDraftLang}
                 options={[
                   { value: 'en', label: 'English (EN)' },
                   { value: 'es', label: 'Español (ES)' }
@@ -58,10 +99,8 @@ export default function PreferencesView({
                 {t('settings.sidebarDefaultLabel')}
               </span>
               <SegmentedControl
-                value={appPreferences.sidebarCollapsed ? 'collapsed' : 'expanded'}
-                onChange={(val) =>
-                  onUpdatePreferences({ sidebarCollapsed: val === 'collapsed' })
-                }
+                value={draftSidebarCollapsed ? 'collapsed' : 'expanded'}
+                onChange={(val) => setDraftSidebarCollapsed(val === 'collapsed')}
                 options={[
                   { value: 'expanded', label: t('settings.sidebarExpanded') },
                   { value: 'collapsed', label: t('settings.sidebarCollapsed') }
@@ -72,14 +111,20 @@ export default function PreferencesView({
             {/* Show Tooltips */}
             <div className="pt-4 border-t border-zinc-800">
               <ToggleSwitch
-                checked={appPreferences.showTooltips !== false}
-                onChange={(next) => onUpdatePreferences({ showTooltips: next })}
+                checked={draftShowTooltips}
+                onChange={setDraftShowTooltips}
                 label={t('settings.tooltipsLabel')}
               />
             </div>
           </SettingsSection>
         </div>
       </div>
+
+      <SettingsApplyBar
+        isDirty={isDirty}
+        onApply={handleApply}
+        onDiscard={handleDiscard}
+      />
     </div>
   );
 }
