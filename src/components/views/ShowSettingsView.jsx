@@ -59,9 +59,11 @@ export default function ShowSettingsView({
   const [newPosCode, setNewPosCode] = useState('');
   const [newPosLabel, setNewPosLabel] = useState('');
   const [dragPosIdx, setDragPosIdx] = useState(null);
+  const [posDragOver, setPosDragOver] = useState(null); // { idx, pos: 'before' | 'after' }
   const [newBeamCode, setNewBeamCode] = useState('');
   const [newBeamLabel, setNewBeamLabel] = useState('');
   const [dragBeamIdx, setDragBeamIdx] = useState(null);
+  const [beamDragOver, setBeamDragOver] = useState(null); // { idx, pos: 'before' | 'after' }
   const [logoError, setLogoError] = useState('');
 
   useEffect(() => {
@@ -153,15 +155,17 @@ export default function ShowSettingsView({
     setNewPosLabel('');
   };
 
-  const handleReorderPosition = (fromIdx, toIdx) => {
+  const handleReorderPosition = (fromIdx, toIdx, pos = 'before') => {
     if (isReadOnly || fromIdx === null || fromIdx === toIdx) return;
     setDraft((prev) => {
       const list = [...prev.stagePositions];
       if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length) {
         return prev;
       }
+      const rawTarget = pos === 'after' ? toIdx + 1 : toIdx;
+      const insertIdx = Math.max(0, fromIdx < rawTarget ? rawTarget - 1 : rawTarget);
       const [moved] = list.splice(fromIdx, 1);
-      list.splice(toIdx, 0, moved);
+      list.splice(insertIdx, 0, moved);
       return { ...prev, stagePositions: list };
     });
   };
@@ -193,15 +197,17 @@ export default function ShowSettingsView({
     setNewBeamLabel('');
   };
 
-  const handleReorderBeamSize = (fromIdx, toIdx) => {
+  const handleReorderBeamSize = (fromIdx, toIdx, pos = 'before') => {
     if (isReadOnly || fromIdx === null || fromIdx === toIdx) return;
     setDraft((prev) => {
       const list = [...prev.beamSizes];
       if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length) {
         return prev;
       }
+      const rawTarget = pos === 'after' ? toIdx + 1 : toIdx;
+      const insertIdx = Math.max(0, fromIdx < rawTarget ? rawTarget - 1 : rawTarget);
       const [moved] = list.splice(fromIdx, 1);
-      list.splice(toIdx, 0, moved);
+      list.splice(insertIdx, 0, moved);
       return { ...prev, beamSizes: list };
     });
   };
@@ -606,23 +612,55 @@ export default function ShowSettingsView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-0.5">
               {draft.stagePositions.map((pos, idx) => {
                 const resolved = resolveStagePosition(pos, draft.stagePositions);
+                const posDrop = posDragOver?.idx === idx ? posDragOver.pos : null;
                 return (
                   <div
                     key={`${resolved.code}-${idx}`}
                     draggable={!isReadOnly}
-                    onDragStart={() => setDragPosIdx(idx)}
+                    onDragStart={(e) => {
+                      setDragPosIdx(idx);
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', String(idx));
+                    }}
                     onDragOver={(e) => {
-                      if (!isReadOnly) e.preventDefault();
+                      if (isReadOnly || dragPosIdx === null || dragPosIdx === idx) return;
+                      e.preventDefault();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const pos = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+                      setPosDragOver({ idx, pos });
                     }}
-                    onDrop={() => {
-                      handleReorderPosition(dragPosIdx, idx);
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget)) {
+                        setPosDragOver((prev) => (prev?.idx === idx ? null : prev));
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const pos = posDragOver?.idx === idx ? posDragOver.pos : 'before';
+                      handleReorderPosition(dragPosIdx, idx, pos);
                       setDragPosIdx(null);
+                      setPosDragOver(null);
                     }}
-                    onDragEnd={() => setDragPosIdx(null)}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-950 hover:border-zinc-700 transition-colors ${
+                    onDragEnd={() => {
+                      setDragPosIdx(null);
+                      setPosDragOver(null);
+                    }}
+                    className={`relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-950 hover:border-zinc-700 transition-colors ${
                       dragPosIdx === idx ? 'opacity-50' : ''
                     }`}
                   >
+                    {posDrop === 'before' && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-0 inset-x-0 h-[2.5px] rounded-full bg-[#0A84FF] shadow-[0_0_8px_rgba(10,132,255,0.95)] z-30"
+                      />
+                    )}
+                    {posDrop === 'after' && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute bottom-0 inset-x-0 h-[2.5px] rounded-full bg-[#0A84FF] shadow-[0_0_8px_rgba(10,132,255,0.95)] z-30"
+                      />
+                    )}
                     {!isReadOnly && (
                       <GripVertical className="w-3.5 h-3.5 text-zinc-600 cursor-grab shrink-0" />
                     )}
@@ -709,23 +747,55 @@ export default function ShowSettingsView({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto pr-0.5">
               {draft.beamSizes.map((sz, idx) => {
                 const item = resolveBeamSize(sz, draft.beamSizes);
+                const beamDrop = beamDragOver?.idx === idx ? beamDragOver.pos : null;
                 return (
                   <div
                     key={`${item.code}-${idx}`}
                     draggable={!isReadOnly}
-                    onDragStart={() => setDragBeamIdx(idx)}
+                    onDragStart={(e) => {
+                      setDragBeamIdx(idx);
+                      e.dataTransfer.effectAllowed = 'move';
+                      e.dataTransfer.setData('text/plain', String(idx));
+                    }}
                     onDragOver={(e) => {
-                      if (!isReadOnly) e.preventDefault();
+                      if (isReadOnly || dragBeamIdx === null || dragBeamIdx === idx) return;
+                      e.preventDefault();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      const pos = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+                      setBeamDragOver({ idx, pos });
                     }}
-                    onDrop={() => {
-                      handleReorderBeamSize(dragBeamIdx, idx);
+                    onDragLeave={(e) => {
+                      if (!e.currentTarget.contains(e.relatedTarget)) {
+                        setBeamDragOver((prev) => (prev?.idx === idx ? null : prev));
+                      }
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const pos = beamDragOver?.idx === idx ? beamDragOver.pos : 'before';
+                      handleReorderBeamSize(dragBeamIdx, idx, pos);
                       setDragBeamIdx(null);
+                      setBeamDragOver(null);
                     }}
-                    onDragEnd={() => setDragBeamIdx(null)}
-                    className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-950 hover:border-zinc-700 transition-colors ${
+                    onDragEnd={() => {
+                      setDragBeamIdx(null);
+                      setBeamDragOver(null);
+                    }}
+                    className={`relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-950 hover:border-zinc-700 transition-colors ${
                       dragBeamIdx === idx ? 'opacity-50' : ''
                     }`}
                   >
+                    {beamDrop === 'before' && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-0 inset-x-0 h-[2.5px] rounded-full bg-[#0A84FF] shadow-[0_0_8px_rgba(10,132,255,0.95)] z-30"
+                      />
+                    )}
+                    {beamDrop === 'after' && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute bottom-0 inset-x-0 h-[2.5px] rounded-full bg-[#0A84FF] shadow-[0_0_8px_rgba(10,132,255,0.95)] z-30"
+                      />
+                    )}
                     {!isReadOnly && (
                       <GripVertical className="w-3.5 h-3.5 text-zinc-600 cursor-grab shrink-0" />
                     )}

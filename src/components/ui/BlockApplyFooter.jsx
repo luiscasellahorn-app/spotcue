@@ -23,16 +23,7 @@ export default function BlockApplyFooter({
   if (isReadOnly) return null;
 
   return (
-    <div className="border-t border-zinc-800/80 pt-3 mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-      <div className="min-w-0">
-        {isDirty && (
-          <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-amber-300">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
-            <span>{t('followspots.pendingBlockHint')}</span>
-          </span>
-        )}
-      </div>
-
+    <div className="border-t border-zinc-800/80 pt-3 mt-3 flex flex-wrap items-center justify-end gap-2 text-xs">
       <div className="flex items-center gap-2 flex-wrap justify-end">
         {isDirty && onDiscard && (
           <button

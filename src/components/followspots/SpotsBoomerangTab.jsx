@@ -2,7 +2,8 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   GripVertical,
   Plus,
-  Star
+  Star,
+  Check
 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { generateId } from '../../utils/storage.js';
@@ -24,6 +25,51 @@ import BlockApplyFooter from '../ui/BlockApplyFooter.jsx';
 import GelCatalogGrid3Col from './GelCatalogGrid3Col.jsx';
 import FrameSwatch from './FrameSwatch.jsx';
 import SpotTagColorPicker from './SpotTagColorPicker.jsx';
+
+function computeReorderInsertIndex(fromIdx, targetIdx, pos, minIdx = 0) {
+  const rawTarget = pos === 'after' ? targetIdx + 1 : targetIdx;
+  const adjusted = fromIdx < rawTarget ? rawTarget - 1 : rawTarget;
+  return Math.max(minIdx, adjusted);
+}
+
+function CardStatusBadges({
+  isDirty = false,
+  isReadOnly = false,
+  showSync = false,
+  isSyncedAll = false,
+  t
+}) {
+  return (
+    <div className="inline-flex items-center gap-1.5 flex-wrap">
+      {showSync && (
+        <span
+          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${
+            isSyncedAll
+              ? 'bg-sky-500/10 border-sky-500/30 text-sky-300'
+              : 'bg-zinc-800/80 border-zinc-700 text-zinc-300'
+          }`}
+        >
+          <span>
+            {isSyncedAll ? `✓ ${t('followspots.syncedAllSpots')}` : t('followspots.customPerSpot')}
+          </span>
+        </span>
+      )}
+      {!isReadOnly && (
+        isDirty ? (
+          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border bg-amber-500/15 border-amber-500/40 text-[10px] font-semibold text-amber-300">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-400 shrink-0" />
+            <span>{t('followspots.pendingBlockHint')}</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-emerald-500/10 border-emerald-500/25 text-[10px] font-semibold text-emerald-300">
+            <Check className="w-3 h-3 shrink-0" />
+            <span>{t('followspots.appliedBadge')}</span>
+          </span>
+        )
+      )}
+    </div>
+  );
+}
 import CustomFilterModal from './CustomFilterModal.jsx';
 
 function renumberBoomerangSlots(frames) {
@@ -230,8 +276,11 @@ export default function SpotsBoomerangTab({
   const [newFuncHex, setNewFuncHex] = useState('#A5F3FC');
   const [customModalOpen, setCustomModalOpen] = useState(false);
   const [dragSpotId, setDragSpotId] = useState(null);
+  const [spotDragOver, setSpotDragOver] = useState(null); // { id, pos: 'before' | 'after' }
   const [dragBeamIdx, setDragBeamIdx] = useState(null);
+  const [beamDragOver, setBeamDragOver] = useState(null); // { idx, pos: 'before' | 'after' }
   const [dragFrameIdx, setDragFrameIdx] = useState(null);
+  const [frameDragOver, setFrameDragOver] = useState(null); // { idx, pos: 'before' | 'after' }
   const [dropZoneActive, setDropZoneActive] = useState(null); // 'boomerang' | 'beams' | null
 
   const patchDraftSpot = (patch) => {
@@ -490,15 +539,16 @@ export default function SpotsBoomerangTab({
     }
   };
 
-  const reorderSpots = (draggedId, targetId) => {
+  const reorderSpots = (draggedId, targetId, pos = 'before') => {
     if (!draggedId || !targetId || draggedId === targetId) return;
     onUpdateProject((proj) => {
       const list = [...(proj.spots || [])];
       const fromIdx = list.findIndex((s) => s.id === draggedId);
       const toIdx = list.findIndex((s) => s.id === targetId);
       if (fromIdx === -1 || toIdx === -1) return proj;
+      const insertIdx = computeReorderInsertIndex(fromIdx, toIdx, pos, 0);
       const [moved] = list.splice(fromIdx, 1);
-      list.splice(toIdx, 0, moved);
+      list.splice(insertIdx, 0, moved);
       return { ...proj, spots: list };
     });
   };
@@ -563,7 +613,7 @@ export default function SpotsBoomerangTab({
       : draftBeamLibrary;
   }, [draftSpot, draftBeamLibrary]);
 
-  const assignBeamSizeToSpot = (beamItem) => {
+  const assignBeamSizeToSpot = (beamItem, insertAtIdx = null) => {
     if (!draftSpot || isReadOnly) return;
     const item = resolveBeamSize(beamItem, draftBeamLibrary);
     const current = [...spotBeamSizes];
@@ -571,7 +621,15 @@ export default function SpotsBoomerangTab({
       (b) => resolveBeamSize(b, draftBeamLibrary).code.toLowerCase() === item.code.toLowerCase()
     );
     if (already) return;
-    const nextList = [...current, { code: item.code, label: item.value }];
+    const newEntry = { code: item.code, label: item.value };
+    let nextList;
+    if (typeof insertAtIdx === 'number') {
+      const clamped = Math.max(0, Math.min(current.length, insertAtIdx));
+      nextList = [...current];
+      nextList.splice(clamped, 0, newEntry);
+    } else {
+      nextList = [...current, newEntry];
+    }
     const patch = { beamSizes: nextList };
     if (nextList.length === 1) {
       patch.defaultSize = item.value;
@@ -615,12 +673,13 @@ export default function SpotsBoomerangTab({
     setNewBeamLabel('');
   };
 
-  const reorderSpotBeamSize = (fromIdx, toIdx) => {
+  const reorderSpotBeamSize = (fromIdx, toIdx, pos = 'before') => {
     if (!draftSpot || isReadOnly || fromIdx === null || fromIdx === toIdx) return;
     const list = [...spotBeamSizes];
     if (fromIdx < 0 || fromIdx >= list.length || toIdx < 0 || toIdx >= list.length) return;
+    const insertIdx = computeReorderInsertIndex(fromIdx, toIdx, pos, 0);
     const [m] = list.splice(fromIdx, 1);
-    list.splice(toIdx, 0, m);
+    list.splice(insertIdx, 0, m);
     patchDraftSpot({ beamSizes: list });
   };
 
@@ -661,7 +720,7 @@ export default function SpotsBoomerangTab({
   };
 
   // --- Draft Color Frames Handlers ---
-  const handleAddGelToBoomerang = (gel) => {
+  const handleAddGelToBoomerang = (gel, insertAtIdx = null) => {
     if (!draftSpot || isReadOnly) return;
     const frames = [...(draftSpot.frames || [])];
     const newFrame = {
@@ -674,7 +733,14 @@ export default function SpotsBoomerangTab({
       ...(gel.hex2 ? { hex2: gel.hex2 } : {}),
       ...(gel.refImage ? { refImage: gel.refImage } : {})
     };
-    const renumbered = renumberBoomerangSlots([...frames, newFrame]);
+    if (typeof insertAtIdx === 'number') {
+      const minIdx = frames[0]?.brand === 'Open' ? 1 : 0;
+      const clamped = Math.max(minIdx, Math.min(frames.length, insertAtIdx));
+      frames.splice(clamped, 0, newFrame);
+    } else {
+      frames.push(newFrame);
+    }
+    const renumbered = renumberBoomerangSlots(frames);
     const patch = { frames: renumbered };
     if (renumbered.length === 1) {
       patch.defaultColor = renumbered[0].code;
@@ -707,13 +773,15 @@ export default function SpotsBoomerangTab({
     });
   };
 
-  const reorderFrame = (fromIdx, toIdx) => {
+  const reorderFrame = (fromIdx, toIdx, pos = 'before') => {
     if (!draftSpot || isReadOnly || fromIdx === null || fromIdx === toIdx) return;
     const frames = [...(draftSpot.frames || [])];
     if (fromIdx < 0 || fromIdx >= frames.length || toIdx < 0 || toIdx >= frames.length) return;
-    if (frames[0]?.brand === 'Open' && (fromIdx === 0 || toIdx === 0)) return;
+    const minIdx = frames[0]?.brand === 'Open' ? 1 : 0;
+    if (fromIdx < minIdx) return;
+    const insertIdx = computeReorderInsertIndex(fromIdx, toIdx, pos, minIdx);
     const [m] = frames.splice(fromIdx, 1);
-    frames.splice(toIdx, 0, m);
+    frames.splice(insertIdx, 0, m);
     patchDraftSpot({ frames: renumberBoomerangSlots(frames) });
   };
 
@@ -800,25 +868,59 @@ export default function SpotsBoomerangTab({
             const bdaySoon = op ? isBirthdayUpcoming(op.birthday) : false;
             const cueCount = countCuesForSpot(spot.id);
 
+            const spotDropPos = spotDragOver?.id === spot.id ? spotDragOver.pos : null;
+
             return (
               <div
                 key={spot.id}
                 draggable={!isReadOnly}
-                onDragStart={() => setDragSpotId(spot.id)}
-                onDragOver={(e) => {
-                  if (!isReadOnly) e.preventDefault();
+                onDragStart={(e) => {
+                  setDragSpotId(spot.id);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', spot.id);
                 }}
-                onDrop={() => {
-                  if (!isReadOnly && dragSpotId) reorderSpots(dragSpotId, spot.id);
+                onDragOver={(e) => {
+                  if (isReadOnly || !dragSpotId || dragSpotId === spot.id) return;
+                  e.preventDefault();
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  const pos = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+                  setSpotDragOver({ id: spot.id, pos });
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget)) {
+                    setSpotDragOver((prev) => (prev?.id === spot.id ? null : prev));
+                  }
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const pos = spotDragOver?.id === spot.id ? spotDragOver.pos : 'before';
+                  if (!isReadOnly && dragSpotId) reorderSpots(dragSpotId, spot.id, pos);
                   setDragSpotId(null);
+                  setSpotDragOver(null);
+                }}
+                onDragEnd={() => {
+                  setDragSpotId(null);
+                  setSpotDragOver(null);
                 }}
                 onClick={() => setSelectedSpotId(spot.id)}
-                className={`rounded-lg border p-2.5 cursor-pointer transition-colors ${
+                className={`relative rounded-lg border p-2.5 cursor-pointer transition-colors ${
                   isSelected
                     ? 'border-[#0A84FF] bg-[#0A84FF]/10'
                     : 'border-zinc-800 bg-zinc-950 hover:border-zinc-700'
                 }`}
               >
+                {spotDropPos === 'before' && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute top-0 inset-x-0 h-[2.5px] rounded-full bg-[#0A84FF] shadow-[0_0_8px_rgba(10,132,255,0.95)] z-30"
+                  />
+                )}
+                {spotDropPos === 'after' && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute bottom-0 inset-x-0 h-[2.5px] rounded-full bg-[#0A84FF] shadow-[0_0_8px_rgba(10,132,255,0.95)] z-30"
+                  />
+                )}
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex items-start gap-2 min-w-0">
                     <GripVertical className="w-3.5 h-3.5 text-zinc-600 mt-0.5 shrink-0 cursor-grab" />
@@ -884,7 +986,7 @@ export default function SpotsBoomerangTab({
             {/* 1. Technical Sheet */}
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-4">
               <div className="border-b border-zinc-800 pb-2.5">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 flex-wrap">
                   <span
                     className="w-3 h-3 rounded-full shrink-0"
                     style={{ backgroundColor: draftSpot.accent }}
@@ -892,6 +994,12 @@ export default function SpotsBoomerangTab({
                   <h2 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
                     {t('followspots.technicalSheet')} — {draftSpot.name}
                   </h2>
+                  <CardStatusBadges
+                    isDirty={techDirty}
+                    isReadOnly={isReadOnly}
+                    showSync={false}
+                    t={t}
+                  />
                 </div>
                 <p className="text-[11px] text-zinc-500 mt-0.5 pl-5">
                   {t('followspots.techSheetTip')}
@@ -1111,9 +1219,18 @@ export default function SpotsBoomerangTab({
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-3">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-zinc-800 pb-2.5">
                 <div>
-                  <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-                    {t('followspots.opticalSwitchesTitle')} — {draftSpot.name}
-                  </h3>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                      {t('followspots.opticalSwitchesTitle')} — {draftSpot.name}
+                    </h3>
+                    <CardStatusBadges
+                      isDirty={switchesDirty}
+                      isReadOnly={isReadOnly}
+                      showSync={spots.length > 1}
+                      isSyncedAll={switchesSyncedAll}
+                      t={t}
+                    />
+                  </div>
                   <p className="text-[11px] text-zinc-500 mt-0.5">
                     {t('followspots.opticalSwitchesTip')}
                   </p>
@@ -1235,9 +1352,18 @@ export default function SpotsBoomerangTab({
             {/* 3. Default Cue Values */}
             <div className="rounded-xl border border-zinc-800 bg-zinc-900 p-4 sm:p-5 space-y-3">
               <div className="border-b border-zinc-800 pb-2.5">
-                <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-                  {t('followspots.defaultsTitle')} — {draftSpot.name}
-                </h3>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                    {t('followspots.defaultsTitle')} — {draftSpot.name}
+                  </h3>
+                  <CardStatusBadges
+                    isDirty={defaultsDirty}
+                    isReadOnly={isReadOnly}
+                    showSync={spots.length > 1}
+                    isSyncedAll={defaultsSyncedAll}
+                    t={t}
+                  />
+                </div>
                 <p className="text-[11px] text-zinc-500 mt-0.5">
                   {t('followspots.defaultsTip')}
                 </p>
@@ -1344,19 +1470,13 @@ export default function SpotsBoomerangTab({
                     <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
                       {t('followspots.boomerangTitle')} — {draftSpot.name} ({draftSpot.frames?.length || 0})
                     </h3>
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${
-                        boomerangSyncedAll
-                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                          : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-                      }`}
-                    >
-                      <span>
-                        {boomerangSyncedAll
-                          ? `✓ ${t('followspots.syncedAllSpots')}`
-                          : t('followspots.customPerSpot')}
-                      </span>
-                    </span>
+                    <CardStatusBadges
+                      isDirty={framesDirty}
+                      isReadOnly={isReadOnly}
+                      showSync={spots.length > 1}
+                      isSyncedAll={boomerangSyncedAll}
+                      t={t}
+                    />
                   </div>
                   <p className="text-[11px] text-zinc-500 mt-0.5">
                     {t('followspots.boomerangTip')}
@@ -1434,25 +1554,82 @@ export default function SpotsBoomerangTab({
                         frame.code.trim().toLowerCase() !== frame.slot.trim().toLowerCase();
                       const numKey = isOpenSlot ? '0' : frame.slot.replace(/^F/i, '');
 
+                      const frameDropPos = frameDragOver?.idx === idx ? frameDragOver.pos : null;
+
                       return (
                         <div
                           key={frame.id}
                           draggable={!isReadOnly && !isOpenSlot}
-                          onDragStart={() => !isOpenSlot && setDragFrameIdx(idx)}
-                          onDragOver={(e) => {
-                            if (!isReadOnly && !isOpenSlot) e.preventDefault();
+                          onDragStart={(e) => {
+                            if (isOpenSlot) return;
+                            setDragFrameIdx(idx);
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', String(idx));
                           }}
-                          onDrop={() => {
-                            if (dragFrameIdx !== null) {
-                              reorderFrame(dragFrameIdx, idx);
-                              setDragFrameIdx(null);
+                          onDragOver={(e) => {
+                            if (isReadOnly) return;
+                            const isGelDrag = e.dataTransfer.types.includes('application/x-spotcue-gel');
+                            if (dragFrameIdx === null && !isGelDrag) return;
+                            if (dragFrameIdx === idx) return;
+                            e.preventDefault();
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const rawPos = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+                            const pos = isOpenSlot ? 'after' : rawPos;
+                            setFrameDragOver({ idx, pos });
+                          }}
+                          onDragLeave={(e) => {
+                            if (!e.currentTarget.contains(e.relatedTarget)) {
+                              setFrameDragOver((prev) => (prev?.idx === idx ? null : prev));
                             }
                           }}
-                          onDragEnd={() => setDragFrameIdx(null)}
-                          className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 text-xs hover:bg-zinc-900/60 transition-colors ${
+                          onDrop={(e) => {
+                            const dropPos =
+                              frameDragOver?.idx === idx
+                                ? frameDragOver.pos
+                                : isOpenSlot
+                                  ? 'after'
+                                  : 'before';
+                            const rawGel = e.dataTransfer.getData('application/x-spotcue-gel');
+                            if (rawGel) {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setDropZoneActive(null);
+                              setFrameDragOver(null);
+                              try {
+                                const gel = JSON.parse(rawGel);
+                                if (gel?.code) {
+                                  handleAddGelToBoomerang(gel, dropPos === 'after' ? idx + 1 : idx);
+                                }
+                              } catch {}
+                              return;
+                            }
+                            if (dragFrameIdx !== null) {
+                              e.preventDefault();
+                              reorderFrame(dragFrameIdx, idx, dropPos);
+                              setDragFrameIdx(null);
+                            }
+                            setFrameDragOver(null);
+                          }}
+                          onDragEnd={() => {
+                            setDragFrameIdx(null);
+                            setFrameDragOver(null);
+                          }}
+                          className={`relative flex items-center justify-between gap-1.5 px-2.5 py-1.5 text-xs hover:bg-zinc-900/60 transition-colors ${
                             dragFrameIdx === idx ? 'opacity-50' : ''
                           }`}
                         >
+                          {frameDropPos === 'before' && (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute top-0 inset-x-0 h-[2.5px] rounded-full bg-[#0A84FF] shadow-[0_0_8px_rgba(10,132,255,0.95)] z-30"
+                            />
+                          )}
+                          {frameDropPos === 'after' && (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute bottom-0 inset-x-0 h-[2.5px] rounded-full bg-[#0A84FF] shadow-[0_0_8px_rgba(10,132,255,0.95)] z-30"
+                            />
+                          )}
                           <div className="flex items-center gap-2 min-w-0">
                             {!isReadOnly && !isOpenSlot ? (
                               <GripVertical className="w-3.5 h-3.5 text-zinc-600 cursor-grab shrink-0" />
@@ -1534,19 +1711,13 @@ export default function SpotsBoomerangTab({
                     <h3 className="text-xs font-bold uppercase tracking-wider text-zinc-200">
                       {t('followspots.beamSizesTitle')} — {draftSpot.name} ({spotBeamSizes.length})
                     </h3>
-                    <span
-                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${
-                        beamsSyncedAll
-                          ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
-                          : 'bg-amber-500/10 border-amber-500/30 text-amber-300'
-                      }`}
-                    >
-                      <span>
-                        {beamsSyncedAll
-                          ? `✓ ${t('followspots.syncedAllSpots')}`
-                          : t('followspots.customPerSpot')}
-                      </span>
-                    </span>
+                    <CardStatusBadges
+                      isDirty={beamsDirty}
+                      isReadOnly={isReadOnly}
+                      showSync={spots.length > 1}
+                      isSyncedAll={beamsSyncedAll}
+                      t={t}
+                    />
                   </div>
                   <p className="text-[11px] text-zinc-500 mt-0.5">
                     {t('followspots.beamSizesTip')}
@@ -1695,25 +1866,75 @@ export default function SpotsBoomerangTab({
                         resolveBeamSize(draftSpot.defaultSize || '', draftBeamLibrary).value.toLowerCase() ===
                         item.value.toLowerCase();
 
+                      const beamDropPos = beamDragOver?.idx === idx ? beamDragOver.pos : null;
+
                       return (
                         <div
                           key={`${item.code}-${idx}`}
                           draggable={!isReadOnly}
-                          onDragStart={() => setDragBeamIdx(idx)}
-                          onDragOver={(e) => {
-                            if (!isReadOnly) e.preventDefault();
+                          onDragStart={(e) => {
+                            setDragBeamIdx(idx);
+                            e.dataTransfer.effectAllowed = 'move';
+                            e.dataTransfer.setData('text/plain', String(idx));
                           }}
-                          onDrop={() => {
-                            if (dragBeamIdx !== null) {
-                              reorderSpotBeamSize(dragBeamIdx, idx);
-                              setDragBeamIdx(null);
+                          onDragOver={(e) => {
+                            if (isReadOnly) return;
+                            const isBeamDrag = e.dataTransfer.types.includes('application/x-spotcue-beam');
+                            if (dragBeamIdx === null && !isBeamDrag) return;
+                            if (dragBeamIdx === idx) return;
+                            e.preventDefault();
+                            const rect = e.currentTarget.getBoundingClientRect();
+                            const pos = e.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+                            setBeamDragOver({ idx, pos });
+                          }}
+                          onDragLeave={(e) => {
+                            if (!e.currentTarget.contains(e.relatedTarget)) {
+                              setBeamDragOver((prev) => (prev?.idx === idx ? null : prev));
                             }
                           }}
-                          onDragEnd={() => setDragBeamIdx(null)}
-                          className={`flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs hover:bg-zinc-900/60 transition-colors ${
+                          onDrop={(e) => {
+                            const dropPos = beamDragOver?.idx === idx ? beamDragOver.pos : 'before';
+                            const rawBeam = e.dataTransfer.getData('application/x-spotcue-beam');
+                            if (rawBeam) {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              setDropZoneActive(null);
+                              setBeamDragOver(null);
+                              try {
+                                const beam = JSON.parse(rawBeam);
+                                if (beam) {
+                                  assignBeamSizeToSpot(beam, dropPos === 'after' ? idx + 1 : idx);
+                                }
+                              } catch {}
+                              return;
+                            }
+                            if (dragBeamIdx !== null) {
+                              e.preventDefault();
+                              reorderSpotBeamSize(dragBeamIdx, idx, dropPos);
+                              setDragBeamIdx(null);
+                            }
+                            setBeamDragOver(null);
+                          }}
+                          onDragEnd={() => {
+                            setDragBeamIdx(null);
+                            setBeamDragOver(null);
+                          }}
+                          className={`relative flex items-center justify-between gap-2 px-2.5 py-1.5 text-xs hover:bg-zinc-900/60 transition-colors ${
                             dragBeamIdx === idx ? 'opacity-50' : ''
                           }`}
                         >
+                          {beamDropPos === 'before' && (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute top-0 inset-x-0 h-[2.5px] rounded-full bg-[#0A84FF] shadow-[0_0_8px_rgba(10,132,255,0.95)] z-30"
+                            />
+                          )}
+                          {beamDropPos === 'after' && (
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute bottom-0 inset-x-0 h-[2.5px] rounded-full bg-[#0A84FF] shadow-[0_0_8px_rgba(10,132,255,0.95)] z-30"
+                            />
+                          )}
                           <div className="flex items-center gap-2 min-w-0">
                             {!isReadOnly && (
                               <GripVertical className="w-3.5 h-3.5 text-zinc-600 cursor-grab shrink-0" />
