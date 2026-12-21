@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Plus, GripVertical } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { DEFAULT_STAGE_POSITIONS, DEFAULT_BEAM_SIZES } from '../../data/defaults.js';
@@ -18,17 +18,35 @@ import BlockApplyFooter from '../ui/BlockApplyFooter.jsx';
 import ResetDefaultsButton from '../ui/ResetDefaultsButton.jsx';
 
 function extractStagePositions(project) {
-  return (project?.stagePositions || DEFAULT_STAGE_POSITIONS).map((p) =>
-    typeof p === 'object' ? { ...p } : { code: String(p), label: String(p) }
-  );
+  return (project?.stagePositions || DEFAULT_STAGE_POSITIONS).map((p) => {
+    const obj = typeof p === 'object' ? p : { code: String(p), label: String(p) };
+    return {
+      _uid: generateId(),
+      code: String(obj.code || ''),
+      label: String(obj.label || '')
+    };
+  });
 }
 
 function extractBeamSizes(project) {
-  return (project?.beamSizes || DEFAULT_BEAM_SIZES).map((b) =>
-    typeof b === 'object'
-      ? { ...b }
-      : { code: String(b).slice(0, 5).toUpperCase(), label: String(b) }
-  );
+  return (project?.beamSizes || DEFAULT_BEAM_SIZES).map((b) => {
+    const obj =
+      typeof b === 'object'
+        ? b
+        : { code: String(b).slice(0, 5).toUpperCase(), label: String(b) };
+    return {
+      _uid: generateId(),
+      code: String(obj.code || ''),
+      label: String(obj.label || '')
+    };
+  });
+}
+
+function stripUidList(list = []) {
+  return list.map((item) => ({
+    code: String(item?.code || '').trim(),
+    label: String(item?.label || '').trim()
+  }));
 }
 
 function toCategoryEntries(list = [], fallback = []) {
@@ -57,17 +75,20 @@ export default function ShowLibrariesTab({
   const { t, resolveStagePosition, resolveBeamSize } = useLang();
   const activePresets = useMemo(() => resolveDefaultPresets(userDefaults), [userDefaults]);
 
+  // Autofocus refs for button-first creation
+  const posCodeRefs = useRef({});
+  const beamCodeRefs = useRef({});
+  const catInputRefs = useRef({});
+
   // Card 1: Stage Positions
   const [posDraft, setPosDraft] = useState(() => extractStagePositions(project));
-  const [newPosCode, setNewPosCode] = useState('');
-  const [newPosLabel, setNewPosLabel] = useState('');
+  const [posError, setPosError] = useState('');
   const [dragPosIdx, setDragPosIdx] = useState(null);
   const [posDragOver, setPosDragOver] = useState(null);
 
   // Card 2: Beam Sizes
   const [beamDraft, setBeamDraft] = useState(() => extractBeamSizes(project));
-  const [newBeamCode, setNewBeamCode] = useState('');
-  const [newBeamLabel, setNewBeamLabel] = useState('');
+  const [beamError, setBeamError] = useState('');
   const [dragBeamIdx, setDragBeamIdx] = useState(null);
   const [beamDragOver, setBeamDragOver] = useState(null);
 
@@ -80,11 +101,6 @@ export default function ShowLibrariesTab({
     ),
     performerRoles: toCategoryEntries(project?.performerRoles, DEFAULT_PERFORMER_ROLES)
   }));
-  const [newCatInputs, setNewCatInputs] = useState({
-    castCategories: '',
-    characterCategories: '',
-    performerRoles: ''
-  });
   const [catErrors, setCatErrors] = useState({
     castCategories: '',
     characterCategories: '',
@@ -96,7 +112,9 @@ export default function ShowLibrariesTab({
   useEffect(() => {
     if (!project) return;
     setPosDraft(extractStagePositions(project));
+    setPosError('');
     setBeamDraft(extractBeamSizes(project));
+    setBeamError('');
     setCatsDraft({
       castCategories: toCategoryEntries(project.castCategories, DEFAULT_CAST_CATEGORIES),
       characterCategories: toCategoryEntries(
@@ -108,15 +126,25 @@ export default function ShowLibrariesTab({
     setCatErrors({ castCategories: '', characterCategories: '', performerRoles: '' });
   }, [project?.id, project?.updatedAt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const posBase = useMemo(() => extractStagePositions(project), [project]);
+  const posBase = useMemo(
+    () => stripUidList(project?.stagePositions || DEFAULT_STAGE_POSITIONS),
+    [project?.stagePositions]
+  );
   const posDirty = useMemo(
-    () => Boolean(project) && JSON.stringify(posDraft) !== JSON.stringify(posBase),
+    () =>
+      Boolean(project) &&
+      JSON.stringify(stripUidList(posDraft)) !== JSON.stringify(posBase),
     [project, posDraft, posBase]
   );
 
-  const beamBase = useMemo(() => extractBeamSizes(project), [project]);
+  const beamBase = useMemo(
+    () => stripUidList(project?.beamSizes || DEFAULT_BEAM_SIZES),
+    [project?.beamSizes]
+  );
   const beamDirty = useMemo(
-    () => Boolean(project) && JSON.stringify(beamDraft) !== JSON.stringify(beamBase),
+    () =>
+      Boolean(project) &&
+      JSON.stringify(stripUidList(beamDraft)) !== JSON.stringify(beamBase),
     [project, beamDraft, beamBase]
   );
 
@@ -178,17 +206,34 @@ export default function ShowLibrariesTab({
   // --- Stage Positions handlers ---
   const handleAddPosition = () => {
     if (isReadOnly) return;
-    const code = newPosCode.trim().toUpperCase().slice(0, 8);
-    const label = newPosLabel.trim() || code;
-    if (!code) return;
-    if (posDraft.some((p) => (p.code || '').toUpperCase() === code)) {
-      setNewPosCode('');
-      setNewPosLabel('');
-      return;
+    const newUid = generateId();
+    setPosDraft((prev) => [...prev, { _uid: newUid, code: '', label: '' }]);
+    setPosError('');
+    requestAnimationFrame(() => {
+      const el = posCodeRefs.current[newUid];
+      el?.scrollIntoView({ block: 'nearest' });
+      el?.focus();
+    });
+  };
+
+  const handleApplyPositions = () => {
+    if (isReadOnly) return;
+    for (const p of posDraft) {
+      if (!String(p.code || '').trim()) {
+        setPosError(t('settings.posCodeRequiredError'));
+        return;
+      }
     }
-    setPosDraft((prev) => [...prev, { code, label }]);
-    setNewPosCode('');
-    setNewPosLabel('');
+    setPosError('');
+    const cleanPositions = posDraft.map((p) => {
+      const code = String(p.code || '').trim().toUpperCase().slice(0, 8);
+      const label = String(p.label || '').trim() || code;
+      return { code, label };
+    });
+    onUpdateProject((proj) => ({
+      ...proj,
+      stagePositions: cleanPositions
+    }));
   };
 
   const handleReorderPosition = (fromIdx, toIdx, pos = 'before') => {
@@ -209,26 +254,34 @@ export default function ShowLibrariesTab({
   // --- Beam Sizes handlers ---
   const handleAddBeamSize = () => {
     if (isReadOnly) return;
-    const code = newBeamCode.trim().toUpperCase().slice(0, 6);
-    const label = newBeamLabel.trim() || code;
-    if (!code && !label) return;
-    const finalCode = code || label.slice(0, 5).toUpperCase();
-    const finalLabel = label || finalCode;
-    const dup = beamDraft.some((b) => {
-      const item = resolveBeamSize(b, beamDraft);
-      return (
-        item.code.toLowerCase() === finalCode.toLowerCase() ||
-        item.label.toLowerCase() === finalLabel.toLowerCase()
-      );
+    const newUid = generateId();
+    setBeamDraft((prev) => [...prev, { _uid: newUid, code: '', label: '' }]);
+    setBeamError('');
+    requestAnimationFrame(() => {
+      const el = beamCodeRefs.current[newUid];
+      el?.scrollIntoView({ block: 'nearest' });
+      el?.focus();
     });
-    if (dup) {
-      setNewBeamCode('');
-      setNewBeamLabel('');
-      return;
+  };
+
+  const handleApplyBeamSizes = () => {
+    if (isReadOnly) return;
+    for (const b of beamDraft) {
+      if (!String(b.code || '').trim()) {
+        setBeamError(t('settings.beamCodeRequiredError'));
+        return;
+      }
     }
-    setBeamDraft((prev) => [...prev, { code: finalCode, label: finalLabel }]);
-    setNewBeamCode('');
-    setNewBeamLabel('');
+    setBeamError('');
+    const cleanBeams = beamDraft.map((b) => {
+      const code = String(b.code || '').trim().toUpperCase().slice(0, 6);
+      const label = String(b.label || '').trim() || code;
+      return { code, label };
+    });
+    onUpdateProject((proj) => ({
+      ...proj,
+      beamSizes: cleanBeams
+    }));
   };
 
   const handleReorderBeamSize = (fromIdx, toIdx, pos = 'before') => {
@@ -249,24 +302,15 @@ export default function ShowLibrariesTab({
   // --- Category list handlers ---
   const handleAddCategory = (key) => {
     if (isReadOnly) return;
-    const clean = String(newCatInputs[key] || '').trim();
-    if (!clean) {
-      setCatErrors((prev) => ({ ...prev, [key]: t('settings.categoryEmptyError') }));
-      return;
-    }
-    const dup = catsDraft[key].some(
-      (item) => item.value.trim().toLowerCase() === clean.toLowerCase()
-    );
-    if (dup) {
-      setCatErrors((prev) => ({ ...prev, [key]: t('settings.categoryDupError') }));
-      return;
-    }
+    const newId = generateId();
     setCatsDraft((prev) => ({
       ...prev,
-      [key]: [...prev[key], { id: generateId(), original: '', value: clean }]
+      [key]: [...prev[key], { id: newId, original: '', value: '' }]
     }));
-    setNewCatInputs((prev) => ({ ...prev, [key]: '' }));
     setCatErrors((prev) => ({ ...prev, [key]: '' }));
+    requestAnimationFrame(() => {
+      catInputRefs.current[newId]?.focus();
+    });
   };
 
   const handleReorderCategory = (key, fromIdx, toIdx, pos = 'before') => {
@@ -359,9 +403,21 @@ export default function ShowLibrariesTab({
   };
 
   const categoryColumns = [
-    { key: 'castCategories', title: t('settings.castCategoriesCol') },
-    { key: 'characterCategories', title: t('settings.characterCategoriesCol') },
-    { key: 'performerRoles', title: t('settings.performerRolesCol') }
+    {
+      key: 'castCategories',
+      title: t('settings.castCategoriesCol'),
+      addLabel: t('settings.addCategoryBtn')
+    },
+    {
+      key: 'characterCategories',
+      title: t('settings.characterCategoriesCol'),
+      addLabel: t('settings.addCategoryBtn')
+    },
+    {
+      key: 'performerRoles',
+      title: t('settings.performerRolesCol'),
+      addLabel: t('settings.addRoleItemBtn')
+    }
   ];
 
   return (
@@ -381,8 +437,20 @@ export default function ShowLibrariesTab({
 
           <ResetDefaultsButton
             isReadOnly={isReadOnly}
-            isAtDefaults={areCodeLabelListsEqual(posDraft, activePresets.stagePositions)}
-            onReset={() => setPosDraft(resolveDefaultPresets(userDefaults).stagePositions)}
+            isAtDefaults={areCodeLabelListsEqual(
+              stripUidList(posDraft),
+              activePresets.stagePositions
+            )}
+            onReset={() => {
+              setPosDraft(
+                resolveDefaultPresets(userDefaults).stagePositions.map((p) => ({
+                  _uid: generateId(),
+                  code: p.code,
+                  label: p.label
+                }))
+              );
+              setPosError('');
+            }}
           />
         </div>
 
@@ -390,9 +458,10 @@ export default function ShowLibrariesTab({
           {posDraft.map((pos, idx) => {
             const resolved = resolveStagePosition(pos, posDraft);
             const posDrop = posDragOver?.idx === idx ? posDragOver.pos : null;
+            const isEmptyCode = !String(pos.code || '').trim();
             return (
               <div
-                key={`${resolved.code}-${idx}`}
+                key={pos._uid}
                 draggable={!isReadOnly}
                 onDragStart={(e) => {
                   setDragPosIdx(idx);
@@ -422,9 +491,11 @@ export default function ShowLibrariesTab({
                   setDragPosIdx(null);
                   setPosDragOver(null);
                 }}
-                className={`relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-950 hover:border-zinc-700 transition-colors ${
-                  dragPosIdx === idx ? 'opacity-50' : ''
-                }`}
+                className={`relative flex items-center gap-1.5 px-2 py-1.5 rounded-lg border bg-zinc-950 transition-colors ${
+                  isEmptyCode && posError
+                    ? 'border-rose-500'
+                    : 'border-zinc-800 hover:border-zinc-700'
+                } ${dragPosIdx === idx ? 'opacity-50' : ''}`}
               >
                 {posDrop === 'before' && (
                   <span
@@ -441,28 +512,45 @@ export default function ShowLibrariesTab({
                 {!isReadOnly && (
                   <GripVertical className="w-3.5 h-3.5 text-zinc-600 cursor-grab shrink-0" />
                 )}
-                <span className="font-mono font-bold text-[11px] px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-100 shrink-0">
-                  {resolved.code}
-                </span>
+                <input
+                  ref={(el) => {
+                    if (el) posCodeRefs.current[pos._uid] = el;
+                    else delete posCodeRefs.current[pos._uid];
+                  }}
+                  type="text"
+                  maxLength={8}
+                  disabled={isReadOnly}
+                  value={pos.code}
+                  onChange={(e) => {
+                    const val = e.target.value.toUpperCase();
+                    setPosDraft((prev) =>
+                      prev.map((item, i) => (i === idx ? { ...item, code: val } : item))
+                    );
+                    if (posError) setPosError('');
+                  }}
+                  placeholder={t('settings.posCodePlaceholder')}
+                  className="w-16 shrink-0 h-[28px] bg-zinc-900 border border-zinc-800 rounded-md px-1.5 text-center font-mono font-bold text-[11px] uppercase text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
+                />
                 <input
                   type="text"
                   disabled={isReadOnly}
-                  value={typeof pos === 'object' ? pos.label : resolved.label}
+                  value={pos.label}
                   onChange={(e) => {
                     const val = e.target.value;
                     setPosDraft((prev) =>
-                      prev.map((item, i) =>
-                        i === idx ? { code: resolved.code, label: val } : item
-                      )
+                      prev.map((item, i) => (i === idx ? { ...item, label: val } : item))
                     );
                   }}
-                  placeholder={resolved.label}
-                  className="flex-1 min-w-0 bg-transparent text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none"
+                  placeholder={resolved.label || t('settings.posLabelPlaceholder')}
+                  className="flex-1 min-w-0 h-[28px] bg-zinc-900 border border-zinc-800 rounded-md px-2 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
                 />
                 <InlineConfirmDelete
                   disabled={isReadOnly}
                   confirmLabel={t('cueSheet.confirm')}
-                  onConfirm={() => setPosDraft((prev) => prev.filter((_, i) => i !== idx))}
+                  onConfirm={() => {
+                    setPosDraft((prev) => prev.filter((_, i) => i !== idx));
+                    if (posError) setPosError('');
+                  }}
                 />
               </div>
             );
@@ -470,55 +558,27 @@ export default function ShowLibrariesTab({
         </div>
 
         {!isReadOnly && (
-          <div className="flex items-center gap-1.5 pt-0.5">
-            <input
-              type="text"
-              maxLength={8}
-              value={newPosCode}
-              onChange={(e) => setNewPosCode(e.target.value.toUpperCase())}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddPosition();
-                }
-              }}
-              placeholder={t('settings.posCodePlaceholder')}
-              className="w-24 shrink-0 bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1.5 font-mono text-xs uppercase text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-            />
-            <input
-              type="text"
-              value={newPosLabel}
-              onChange={(e) => setNewPosLabel(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddPosition();
-                }
-              }}
-              placeholder={t('settings.posLabelPlaceholder')}
-              className="flex-1 min-w-0 max-w-xs bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-            />
+          <div className="space-y-1 pt-0.5">
             <button
               type="button"
               onClick={handleAddPosition}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-xs font-semibold text-zinc-200 hover:text-white transition-colors shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 h-[30px] rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{t('settings.addPosBtn')}</span>
             </button>
+            {posError && <p className="text-rose-400 text-[10.5px]">{posError}</p>}
           </div>
         )}
 
         <BlockApplyFooter
           isDirty={posDirty}
           isReadOnly={isReadOnly}
-          onApply={() =>
-            onUpdateProject((proj) => ({
-              ...proj,
-              stagePositions: posDraft
-            }))
-          }
-          onDiscard={() => setPosDraft(extractStagePositions(project))}
+          onApply={handleApplyPositions}
+          onDiscard={() => {
+            setPosDraft(extractStagePositions(project));
+            setPosError('');
+          }}
         />
       </section>
 
@@ -538,10 +598,19 @@ export default function ShowLibrariesTab({
           <ResetDefaultsButton
             isReadOnly={isReadOnly}
             isAtDefaults={areCodeLabelListsEqual(
-              beamDraft.map((b) => resolveBeamSize(b, beamDraft)),
+              stripUidList(beamDraft),
               activePresets.beamLibrary
             )}
-            onReset={() => setBeamDraft(resolveDefaultPresets(userDefaults).beamLibrary)}
+            onReset={() => {
+              setBeamDraft(
+                resolveDefaultPresets(userDefaults).beamLibrary.map((b) => ({
+                  _uid: generateId(),
+                  code: b.code,
+                  label: b.label
+                }))
+              );
+              setBeamError('');
+            }}
           />
         </div>
 
@@ -549,9 +618,10 @@ export default function ShowLibrariesTab({
           {beamDraft.map((sz, idx) => {
             const item = resolveBeamSize(sz, beamDraft);
             const beamDrop = beamDragOver?.idx === idx ? beamDragOver.pos : null;
+            const isEmptyCode = !String(sz.code || '').trim();
             return (
               <div
-                key={`${item.code}-${idx}`}
+                key={sz._uid}
                 draggable={!isReadOnly}
                 onDragStart={(e) => {
                   setDragBeamIdx(idx);
@@ -581,9 +651,11 @@ export default function ShowLibrariesTab({
                   setDragBeamIdx(null);
                   setBeamDragOver(null);
                 }}
-                className={`relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-zinc-800 bg-zinc-950 hover:border-zinc-700 transition-colors ${
-                  dragBeamIdx === idx ? 'opacity-50' : ''
-                }`}
+                className={`relative flex items-center gap-1.5 px-2 py-1.5 rounded-lg border bg-zinc-950 transition-colors ${
+                  isEmptyCode && beamError
+                    ? 'border-rose-500'
+                    : 'border-zinc-800 hover:border-zinc-700'
+                } ${dragBeamIdx === idx ? 'opacity-50' : ''}`}
               >
                 {beamDrop === 'before' && (
                   <span
@@ -600,30 +672,45 @@ export default function ShowLibrariesTab({
                 {!isReadOnly && (
                   <GripVertical className="w-3.5 h-3.5 text-zinc-600 cursor-grab shrink-0" />
                 )}
-                <span className="font-mono font-bold text-[11px] px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-100 shrink-0">
-                  {item.code}
-                </span>
+                <input
+                  ref={(el) => {
+                    if (el) beamCodeRefs.current[sz._uid] = el;
+                    else delete beamCodeRefs.current[sz._uid];
+                  }}
+                  type="text"
+                  maxLength={6}
+                  disabled={isReadOnly}
+                  value={sz.code}
+                  onChange={(e) => {
+                    const val = e.target.value.toUpperCase();
+                    setBeamDraft((prev) =>
+                      prev.map((b, i) => (i === idx ? { ...b, code: val } : b))
+                    );
+                    if (beamError) setBeamError('');
+                  }}
+                  placeholder={t('followspots.beamCodePlaceholder')}
+                  className="w-16 shrink-0 h-[28px] bg-zinc-900 border border-zinc-800 rounded-md px-1.5 text-center font-mono font-bold text-[11px] uppercase text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
+                />
                 <input
                   type="text"
                   disabled={isReadOnly}
-                  value={typeof sz === 'object' ? sz.label : item.label}
+                  value={sz.label}
                   onChange={(e) => {
                     const val = e.target.value;
                     setBeamDraft((prev) =>
-                      prev.map((b, i) =>
-                        i === idx ? { code: item.code, label: val } : b
-                      )
+                      prev.map((b, i) => (i === idx ? { ...b, label: val } : b))
                     );
                   }}
-                  placeholder={item.label}
-                  className="flex-1 min-w-0 bg-transparent text-xs text-zinc-200 placeholder-zinc-600 focus:outline-none"
+                  placeholder={item.label || t('followspots.addBeamPlaceholder')}
+                  className="flex-1 min-w-0 h-[28px] bg-zinc-900 border border-zinc-800 rounded-md px-2 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
                 />
                 <InlineConfirmDelete
                   disabled={isReadOnly || beamDraft.length <= 1}
                   confirmLabel={t('cueSheet.confirm')}
-                  onConfirm={() =>
-                    setBeamDraft((prev) => prev.filter((_, i) => i !== idx))
-                  }
+                  onConfirm={() => {
+                    setBeamDraft((prev) => prev.filter((_, i) => i !== idx));
+                    if (beamError) setBeamError('');
+                  }}
                 />
               </div>
             );
@@ -631,55 +718,27 @@ export default function ShowLibrariesTab({
         </div>
 
         {!isReadOnly && (
-          <div className="flex items-center gap-1.5 pt-0.5">
-            <input
-              type="text"
-              maxLength={6}
-              value={newBeamCode}
-              onChange={(e) => setNewBeamCode(e.target.value.toUpperCase())}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddBeamSize();
-                }
-              }}
-              placeholder={t('followspots.beamCodePlaceholder')}
-              className="w-24 shrink-0 bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1.5 font-mono text-xs uppercase text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-            />
-            <input
-              type="text"
-              value={newBeamLabel}
-              onChange={(e) => setNewBeamLabel(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  handleAddBeamSize();
-                }
-              }}
-              placeholder={t('followspots.addBeamPlaceholder')}
-              className="flex-1 min-w-0 max-w-xs bg-zinc-950 border border-zinc-800 rounded-md px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-            />
+          <div className="space-y-1 pt-0.5">
             <button
               type="button"
               onClick={handleAddBeamSize}
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-xs font-semibold text-zinc-200 hover:text-white transition-colors shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 h-[30px] rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-xs font-semibold text-zinc-200 hover:text-white transition-colors"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>{t('followspots.addSizeBtn')}</span>
             </button>
+            {beamError && <p className="text-rose-400 text-[10.5px]">{beamError}</p>}
           </div>
         )}
 
         <BlockApplyFooter
           isDirty={beamDirty}
           isReadOnly={isReadOnly}
-          onApply={() =>
-            onUpdateProject((proj) => ({
-              ...proj,
-              beamSizes: beamDraft
-            }))
-          }
-          onDiscard={() => setBeamDraft(extractBeamSizes(project))}
+          onApply={handleApplyBeamSizes}
+          onDiscard={() => {
+            setBeamDraft(extractBeamSizes(project));
+            setBeamError('');
+          }}
         />
       </section>
 
@@ -717,7 +776,7 @@ export default function ShowLibrariesTab({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {categoryColumns.map(({ key, title }) => {
+          {categoryColumns.map(({ key, title, addLabel }) => {
             const list = catsDraft[key] || [];
             const colError = catErrors[key];
             return (
@@ -808,6 +867,10 @@ export default function ShowLibrariesTab({
                           <GripVertical className="w-3.5 h-3.5 text-zinc-600 cursor-grab shrink-0" />
                         )}
                         <input
+                          ref={(el) => {
+                            if (el) catInputRefs.current[entry.id] = el;
+                            else delete catInputRefs.current[entry.id];
+                          }}
                           type="text"
                           disabled={isReadOnly}
                           value={entry.value}
@@ -823,7 +886,8 @@ export default function ShowLibrariesTab({
                               setCatErrors((prev) => ({ ...prev, [key]: '' }));
                             }
                           }}
-                          className="flex-1 min-w-0 bg-transparent text-xs text-zinc-200 focus:outline-none"
+                          placeholder={t('settings.newCategoryPlaceholder')}
+                          className="flex-1 min-w-0 h-[28px] bg-zinc-900 border border-zinc-800 rounded-md px-2 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
                         />
                         <InlineConfirmDelete
                           disabled={isReadOnly || list.length <= 1}
@@ -843,34 +907,14 @@ export default function ShowLibrariesTab({
 
                 {!isReadOnly && (
                   <div className="space-y-1 mt-auto pt-1">
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        value={newCatInputs[key]}
-                        onChange={(e) => {
-                          setNewCatInputs((prev) => ({ ...prev, [key]: e.target.value }));
-                          if (colError) {
-                            setCatErrors((prev) => ({ ...prev, [key]: '' }));
-                          }
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddCategory(key);
-                          }
-                        }}
-                        placeholder={t('settings.newCategoryPlaceholder')}
-                        className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-md px-2 py-1 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleAddCategory(key)}
-                        aria-label={title}
-                        className="inline-flex items-center justify-center w-7 h-7 rounded-md bg-zinc-800 hover:bg-[#0A84FF] text-zinc-200 hover:text-white transition-colors shrink-0"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleAddCategory(key)}
+                      className="inline-flex items-center gap-1.5 px-2.5 h-[28px] rounded-md bg-zinc-800/90 hover:bg-[#0A84FF] text-[11px] font-semibold text-zinc-200 hover:text-white transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{addLabel}</span>
+                    </button>
                     {colError && <p className="text-rose-400 text-[10.5px]">{colError}</p>}
                   </div>
                 )}

@@ -1778,6 +1778,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
         <ShowSettingsView
           project={effectiveProject}
           allProjects={workspace.projects}
+          operators={workspace.operators}
           isReadOnly={isReadOnly}
           userDefaults={workspace.appPreferences?.userDefaults || null}
           onUpdateProject={updateActiveProject}

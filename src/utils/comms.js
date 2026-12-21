@@ -3,17 +3,17 @@
 export const COMMS_MODES = Object.freeze(['intercom', 'radio', 'both']);
 
 export const DEFAULT_INTERCOM_CHANNELS = Object.freeze([
-  { code: 'Ch A', label: 'Spots' },
-  { code: 'Ch B', label: 'SM' },
-  { code: 'Ch C', label: 'Dimmers' },
-  { code: 'Ch D', label: 'Audio / Video' }
+  { code: 'A', label: 'Spots', units: '6' },
+  { code: 'B', label: 'SM', units: '3' },
+  { code: 'C', label: 'Dimmers', units: '2' },
+  { code: 'D', label: 'Audio / Video', units: '2' }
 ]);
 
 export const DEFAULT_RADIO_CHANNELS = Object.freeze([
-  { code: 'Ch 1', label: 'Prod' },
-  { code: 'Ch 2', label: 'Deck' },
-  { code: 'Ch 3', label: 'Audio' },
-  { code: 'Ch 4', label: 'LX' }
+  { code: '1', label: 'Prod', units: '4' },
+  { code: '2', label: 'Deck', units: '4' },
+  { code: '3', label: 'Audio', units: '3' },
+  { code: '4', label: 'LX', units: '6' }
 ]);
 
 export const DEFAULT_COMMS_STATION_ROLES = Object.freeze([
@@ -27,32 +27,42 @@ export const DEFAULT_COMMS_STATION_ROLES = Object.freeze([
 const DEMO_POPULATED_STATIONS = [
   {
     role: 'Spot Caller',
-    intercom: 'Ch A (Spots)',
-    radio: 'Ch 4 (LX)',
+    person: 'Marcus Sterling',
+    intercom: 'A · Spots',
+    radio: '4 · LX',
+    qty: '1',
     notes: 'Primary calling headset'
   },
   {
     role: 'LX Booth / Desk',
-    intercom: 'Ch C (Dimmers)',
-    radio: 'Ch 4 (LX)',
+    person: '',
+    intercom: 'C · Dimmers',
+    radio: '4 · LX',
+    qty: '1',
     notes: 'Console & dimmer room'
   },
   {
     role: 'Stage Manager',
-    intercom: 'Ch B (SM)',
-    radio: 'Ch 1 (Prod)',
+    person: 'Nora Gallagher',
+    intercom: 'B · SM',
+    radio: '1 · Prod',
+    qty: '1',
     notes: 'Prompt desk'
   },
   {
     role: 'LD / ALD',
-    intercom: 'Ch A (Spots)',
-    radio: 'Ch 4 (LX)',
+    person: 'Alex Mercer',
+    intercom: 'A · Spots',
+    radio: '4 · LX',
+    qty: '1',
     notes: 'Tech table / FOH'
   },
   {
     role: 'Deck / Stage Crew',
-    intercom: 'Ch B (SM)',
-    radio: 'Ch 2 (Deck)',
+    person: '',
+    intercom: 'B · SM',
+    radio: '2 · Deck',
+    qty: '2',
     notes: 'SL / SR wings'
   }
 ];
@@ -68,13 +78,20 @@ function fallbackId() {
   });
 }
 
+export function stripChPrefix(raw) {
+  return String(raw || '')
+    .trim()
+    .replace(/^ch\.?\s+/i, '')
+    .trim();
+}
+
 export function formatCommsChannel(entry) {
   if (!entry) return '';
-  if (typeof entry === 'string') return entry.trim();
-  const code = String(entry.code || '').trim();
+  if (typeof entry === 'string') return normalizeLegacyChannelString(entry);
+  const code = stripChPrefix(entry.code);
   const label = String(entry.label || '').trim();
   if (!code) return label;
-  return label ? `${code} (${label})` : code;
+  return label ? `${code} · ${label}` : code;
 }
 
 export function parseCommsChannelInput(rawText) {
@@ -82,13 +99,70 @@ export function parseCommsChannelInput(rawText) {
   if (!clean) return { code: '', label: '' };
   const parenMatch = clean.match(/^(.+?)\s*\((.+)\)$/);
   if (parenMatch) {
-    return { code: parenMatch[1].trim(), label: parenMatch[2].trim() };
+    return {
+      code: stripChPrefix(parenMatch[1]),
+      label: parenMatch[2].trim()
+    };
   }
   const sepMatch = clean.match(/^(.+?)\s*[·:\-]\s*(.+)$/);
   if (sepMatch) {
-    return { code: sepMatch[1].trim(), label: sepMatch[2].trim() };
+    return {
+      code: stripChPrefix(sepMatch[1]),
+      label: sepMatch[2].trim()
+    };
   }
-  return { code: clean, label: '' };
+  return { code: stripChPrefix(clean), label: '' };
+}
+
+export function normalizeLegacyChannelString(rawText) {
+  const clean = String(rawText || '').trim();
+  if (!clean) return '';
+  const parsed = parseCommsChannelInput(clean);
+  if (!parsed.code) return parsed.label;
+  return parsed.label ? `${parsed.code} · ${parsed.label}` : parsed.code;
+}
+
+export function getNextChannelCode(existingList = [], type = 'intercom') {
+  const codes = (existingList || [])
+    .map((item) => stripChPrefix(typeof item === 'string' ? item : item?.code))
+    .filter(Boolean);
+
+  if (type === 'radio') {
+    let maxNum = 0;
+    codes.forEach((c) => {
+      const m = c.match(/^(\d+)$/);
+      if (m) {
+        const n = parseInt(m[1], 10);
+        if (n > maxNum) maxNum = n;
+      }
+    });
+    return String(maxNum + 1);
+  }
+
+  // Intercom: next uppercase letter A..Z
+  let maxCharCode = 64; // 'A' - 1
+  const upperSet = new Set(codes.map((c) => c.toUpperCase()));
+  codes.forEach((c) => {
+    const up = c.toUpperCase();
+    if (/^[A-Z]$/.test(up)) {
+      const code = up.charCodeAt(0);
+      if (code > maxCharCode) maxCharCode = code;
+    }
+  });
+  if (maxCharCode < 90) {
+    return String.fromCharCode(maxCharCode + 1);
+  }
+  for (let i = 1; i <= 99; i += 1) {
+    const candidate = `IC${i}`;
+    if (!upperSet.has(candidate)) return candidate;
+  }
+  return 'Z1';
+}
+
+function normalizeUnitsValue(val) {
+  if (val === undefined || val === null) return '';
+  const cleaned = String(val).replace(/[^\d]/g, '').slice(0, 3);
+  return cleaned;
 }
 
 function normalizeChannelDirectory(rawList, defaults, generateIdFn = fallbackId) {
@@ -98,12 +172,18 @@ function normalizeChannelDirectory(rawList, defaults, generateIdFn = fallbackId)
     .map((item) => {
       if (typeof item === 'string') {
         const parsed = parseCommsChannelInput(item);
-        return { id: generateIdFn(), code: parsed.code, label: parsed.label };
+        return {
+          id: generateIdFn(),
+          code: parsed.code,
+          label: parsed.label,
+          units: ''
+        };
       }
       return {
         id: String(item?.id || generateIdFn()),
-        code: String(item?.code || '').trim(),
-        label: String(item?.label || '').trim()
+        code: stripChPrefix(item?.code),
+        label: String(item?.label || '').trim(),
+        units: normalizeUnitsValue(item?.units)
       };
     })
     .filter((item) => item.code || item.label);
@@ -117,8 +197,10 @@ export function createDefaultCommsConfig(
     ? DEMO_POPULATED_STATIONS
     : DEFAULT_COMMS_STATION_ROLES.map((role) => ({
         role,
+        person: '',
         intercom: '',
         radio: '',
+        qty: '1',
         notes: ''
       }));
 
@@ -127,18 +209,22 @@ export function createDefaultCommsConfig(
     intercomChannels: DEFAULT_INTERCOM_CHANNELS.map((c) => ({
       id: generateIdFn(),
       code: c.code,
-      label: c.label
+      label: c.label,
+      units: c.units
     })),
     radioChannels: DEFAULT_RADIO_CHANNELS.map((c) => ({
       id: generateIdFn(),
       code: c.code,
-      label: c.label
+      label: c.label,
+      units: c.units
     })),
     channels: stations.map((s) => ({
       id: generateIdFn(),
       role: s.role,
+      person: s.person || '',
       intercom: s.intercom,
       radio: s.radio,
+      qty: s.qty || '1',
       notes: s.notes
     }))
   };
@@ -163,8 +249,13 @@ export function normalizeCommsConfig(raw, generateIdFn = fallbackId) {
     ? raw.channels.map((ch) => ({
         id: String(ch?.id || generateIdFn()),
         role: String(ch?.role || '').trim(),
-        intercom: String(ch?.intercom || '').trim(),
-        radio: String(ch?.radio || '').trim(),
+        person: String(ch?.person || '').trim(),
+        intercom: normalizeLegacyChannelString(ch?.intercom),
+        radio: normalizeLegacyChannelString(ch?.radio),
+        qty:
+          ch?.qty !== undefined && String(ch.qty).trim() !== ''
+            ? normalizeUnitsValue(ch.qty) || '1'
+            : '1',
         notes: String(ch?.notes || '').trim()
       }))
     : createDefaultCommsConfig(generateIdFn, { populated: false }).channels;
@@ -211,7 +302,8 @@ export function appendCommsChannel(
     {
       id: generateIdFn(),
       code: parsed.code,
-      label: parsed.label
+      label: parsed.label,
+      units: ''
     }
   ];
 
@@ -233,7 +325,7 @@ export function normalizeCreativeTeamMember(member, generateIdFn = fallbackId) {
     whatsapp: String(member?.whatsapp || '').trim(),
     email: String(member?.email || '').trim(),
     venueExt: String(member?.venueExt || '').trim(),
-    intercomChannel: String(member?.intercomChannel || '').trim(),
-    radioChannel: String(member?.radioChannel || '').trim()
+    intercomChannel: normalizeLegacyChannelString(member?.intercomChannel),
+    radioChannel: normalizeLegacyChannelString(member?.radioChannel)
   };
 }

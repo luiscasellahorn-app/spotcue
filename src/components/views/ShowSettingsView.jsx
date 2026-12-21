@@ -9,6 +9,7 @@ import ShowLibrariesTab from '../settings/ShowLibrariesTab.jsx';
 export default function ShowSettingsView({
   project,
   allProjects = [],
+  operators = [],
   isReadOnly = false,
   userDefaults = null,
   onUpdateProject
@@ -62,6 +63,7 @@ export default function ShowSettingsView({
           {activeSubTab === 'comms' && (
             <ShowCommsTab
               project={project}
+              operators={operators}
               isReadOnly={isReadOnly}
               onUpdateProject={onUpdateProject}
             />

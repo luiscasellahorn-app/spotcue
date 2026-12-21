@@ -2,7 +2,11 @@
 // No React component may access localStorage directly.
 import { normalizeSpotModifiers } from './tracking.js';
 import { normalizeProjectCastModel } from './castModel.js';
-import { normalizeCommsConfig, normalizeCreativeTeamMember } from './comms.js';
+import {
+  normalizeCommsConfig,
+  normalizeCreativeTeamMember,
+  normalizeLegacyChannelString
+} from './comms.js';
 
 export const SPOTCUE_STORAGE_KEY = 'spotcue_workspace_v1';
 export const CURRENT_SCHEMA_VERSION = 1;
@@ -120,8 +124,14 @@ function migrateSingleProjectState(p, upgradeCols = false) {
           trimHeight: s.trimHeight !== undefined ? s.trimHeight : '',
           powerCircuit: s.powerCircuit !== undefined ? s.powerCircuit : '',
           dmxAddress: s.dmxAddress !== undefined ? s.dmxAddress : '',
-          intercomChannel: s.intercomChannel !== undefined ? s.intercomChannel : '',
-          radioChannel: s.radioChannel !== undefined ? s.radioChannel : '',
+          intercomChannel:
+            s.intercomChannel !== undefined
+              ? normalizeLegacyChannelString(s.intercomChannel)
+              : '',
+          radioChannel:
+            s.radioChannel !== undefined
+              ? normalizeLegacyChannelString(s.radioChannel)
+              : '',
           modifiers: normalizeSpotModifiers(s.modifiers),
           modifiersPlacement: s.modifiersPlacement === 'separate' ? 'separate' : 'color',
           defaultModifiers: s.defaultModifiers !== undefined ? String(s.defaultModifiers) : '',
@@ -177,14 +187,14 @@ function normalizeOperatorRecord(op) {
     email: String(op.email || ''),
     venueExt: String(op.venueExt || ''),
     breakRoom: String(op.breakRoom || ''),
-    intercomChannel: String(op.intercomChannel || ''),
-    handyChannel: String(op.handyChannel || '')
+    intercomChannel: normalizeLegacyChannelString(op.intercomChannel),
+    handyChannel: normalizeLegacyChannelString(op.handyChannel)
   };
 }
 
 function migrateWorkspaceLayout(ws) {
   if (!ws || !Array.isArray(ws.projects)) return ws;
-  if (ws.layoutRev === 12) return ws;
+  if (ws.layoutRev === 13) return ws;
 
   const projects = ws.projects.map((p) => {
     const upgraded = migrateSingleProjectState(p, true);
@@ -210,7 +220,7 @@ function migrateWorkspaceLayout(ws) {
 
   return {
     ...ws,
-    layoutRev: 12,
+    layoutRev: 13,
     folders,
     operators,
     appPreferences: {
