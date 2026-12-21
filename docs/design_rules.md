@@ -1,0 +1,107 @@
+# SpotCue — Reglas Innegociables de Diseño Visual, UX y Editorial
+
+> **Fuente complementaria a `docs/spotcue_arquitectura_ui_ux.md`.**
+> Este documento consolida las decisiones reales tomadas durante la construcción de SpotCue y las reglas obligatorias que cualquier sesión futura debe respetar antes de proponer o escribir código de UI.
+
+---
+
+## 1. Flujo de Trabajo Obligatorio (Anti-Bucle de UI)
+
+Toda modificación visual, de layout o de documentos impresos sigue **estrictamente** este orden:
+
+1. **Boceto / maqueta visual primero:** antes de tocar componentes React, presentar **1 o 2 propuestas visuales concretas** (artefacto HTML interactivo o maqueta fiel con datos y proporciones reales) para alinear jerarquía, densidad y composición.
+2. **Aprobación del usuario:** recién al aprobar la composición se implementa en React + Tailwind.
+3. **Implementación limpia y modular:** respetando el árbol de `src/components/` y los tokens del sistema.
+4. **Auditoría de Director de Arte sobre capturas reales antes de pushear:** nunca aprobar un cambio solo por `"0 errores de consola"` o `"build verde"`; revisar cada captura contra la checklist de la Sección 6.
+
+- **Revisión del usuario:** el usuario prueba interactivamente en **Vercel** (`https://spotcue-nu.vercel.app/`), que despliega desde `origin/main`. Todo push a `main` debe llegar auditado visualmente.
+- **Vistas congeladas:** prohibido alterar módulos marcados como **🔒 Congelados** sin instrucción explícita.
+
+---
+
+## 2. Sistema de Diseño Global y Convenciones Aprobadas
+
+### Shell de la Aplicación
+- **`TopBar` (`src/components/layout/TopBar.jsx`, `h-11`):**
+  - Palabra `SpotCue` + `ProjectAvatar` (App Icon 1:1) + título y sala/venue.
+  - Selector de `Cast` en recuadro con popover pre-show (cambio rápido de elenco y asignación de operadores del día).
+  - Versión en texto limpio (`v1.1`, sin recuadro) + estado `Saved` / `Edited` (sin recuadro) + botones `Save` y `Export`.
+- **`StatusBar` (`src/components/layout/StatusBar.jsx`, `h-7`, referencia QLab):**
+  - Switch `EDIT | SHOW` **solo texto** (sin íconos) con LED rojo externo a la derecha (encendido y pulsante en `SHOW`).
+  - El selector de idioma **NO** va en la barra inferior; vive exclusivamente en `Preferences`.
+  - Centro/derecha reservados para futura telemetría de consola/timecode/red (Etapa 2).
+
+### Encabezados y Navegación (`src/components/ui/ModuleHeader.jsx`)
+- Dos arquetipos consistentes: `structured` (`max-w-5xl` centrado) y `split` (ancho completo con rail izquierdo fijo).
+- **Sub-tabs en línea base** con borde inferior `#0A84FF` (`border-b-2`). Prohibido usar switches deslizantes para sub-módulos y prohibido nombrar pestañas con barra `/` (ej.: usar `Followspots` y `Crew`, nunca `Operators / Crew`).
+
+### Formularios, Controles y Guardado
+- **Edición en borrador con confirmación (`SettingsSection.jsx`, `BlockApplyFooter.jsx`, `SettingsApplyBar.jsx`):** en módulos de configuración (`Show Settings`, `Followspots`, `Cast`, `Default Values`), los cambios no mutan el proyecto en vivo al tipear; se confirman explícitamente con **Aplicar cambios / Descartar**.
+- **Botón `+` sin redundancia:** si un botón lleva ícono `<Plus />`, el texto es **solo el sustantivo** (`Role`, `Channel`, `Station`, `Position`, `Category`, `Rol`, `Canal`, `Estación`), jamás `"Add Role"` ni `"Agregar Rol"`.
+- **Fechas universales (`src/utils/dates.js`):** siempre formato **`DD MMM YYYY`** con mes en 3 letras (`01 May 2026`, `21 Dic 2026`).
+- **Valores por defecto en 2 niveles (`src/utils/defaultPresets.js`, `UserDefaultsView.jsx`):** botón `Defaults` por bloque (`ResetDefaultsButton.jsx`) + presets personales del usuario capturables desde cualquier show.
+- **Drag & Drop:** siempre con indicador azul de inserción y cápsulas de estado/sincronización agrupadas en el encabezado del bloque.
+
+---
+
+## 3. Leyes Innegociables de Proporción, Espacio y Composición (*Sized-to-Content*)
+
+1. **Ancho acorde al dato real:** campos cortos de 3–10 caracteres (nombre de seguidor, código de posición, ID de canal, cantidad, tiro, ángulo, duración) **jamás** se estiran a lo ancho. Se agrupan en la misma línea o usan anchos fijos razonables.
+2. **Cero brechas `justify-between`:** prohibido empujar la etiqueta a la izquierda y el valor a la derecha dentro de contenedores anchos dejando cientos de píxeles vacíos en el medio. Etiqueta y valor siempre juntos (apilados verticalmente o par compacto).
+3. **Cero espacio muerto (>40%) en tarjetas o columnas de tablas:** si un dato es breve, compactar columnas, combinar en flujo horizontal o rediseñar la grilla.
+4. **Cero truncamiento (`...`) en datos técnicos críticos:** nunca recortar direcciones DMX, circuitos de energía, canales de comms, códigos de gelatina o nombres de personajes/operadores.
+5. **Cero datos repetitivos o de relleno:**
+   - No repetir el título del show debajo de un logo apaisado que ya contiene ese nombre.
+   - No escribir texto obvio de relleno (ej. `"Followspot"` en la columna *Notas* cuando la estación ya dice `FS 1 · FOH Port`).
+   - No prefijar `"Ch "` dentro de campos que ya pertenecen a columnas `Intercom` o `Radio` (solo `A · Spots`, `4 · LX`).
+6. **Coherencia de chrome:** todos los inputs y desplegables editables dentro de una misma fila o tabla comparten exactamente el mismo borde, fondo, radio y altura.
+
+---
+
+## 4. Mapa de Módulos: Congelados, Estables y Pendientes
+
+### 🔒 CONGELADOS (NO modificar diseño ni layout salvo pedido expreso)
+- **`Cue Sheet` (`src/components/cuesheet/`):** pozos oscuros sin grillas pesadas, texto alineado a la izquierda, acciones completas en MAYÚSCULAS (`STANDBY`, `SNAP IN`, `FADE OUT`, etc.), regla automática `Fade 0s → Snap`, secciones sticky, numeración jerárquica de duplicados (`1.1`, `1.1.1`), selección acumulativa de spots, columnas anchas priorizando `Action` y `Target`.
+- **`Timeline` (`src/components/timeline/`):** `Q#` centrado al inicio del cue, estela roja de salida, snap full-height, inspector manual / doble clic, edición batch multiselección, cabecera izquierda compacta (`114px`).
+- **`CueInspector` y `ShowModeView`.**
+
+### ✅ ESTABLES (funcionales y estructurados — solo pulido menor al final)
+- **`Followspots` (`Followspots` + `Crew`):** ficha técnica compacta, color de columna (4 presets + `+` custom), switches ópticos (`FROST` con swatch difuso, `CTO`), Boomerang con `Open` movible y gel dual custom, biblioteca a la izquierda / rack del seguidor a la derecha, duplicar seguidor, nuevo seguidor hereda configuración técnica y limpia identidad. `Crew` con avatar 1:1 (zero-shift), tarjeta intermedia de contacto/ubicación en teatro y notas personales separadas.
+- **`Cast` (`Elencos` / `Personajes` / `Artistas`):** pensado para giras y cruceros con historial y archivo, fechas `DD MMM YYYY`, creación bidireccional desde cues, categorías editables en `Show Settings`, sellado al exportar.
+- **`Show Settings` (`General`, `Team`, `Comms`, `Libraries`):** doble identidad gráfica (`App Icon 1:1` para UI oscura vs `Production Logo` apaisado para impresión), catálogo de canales Intercom/Radio sin `"Ch "` con `Units`, matriz de comunicaciones sincronizada con Followspots (`Assigned`, `Qty`, carga asignada).
+
+### 🔧 FOCO PRIORITARIO ACTUAL — `Print & Export Pro` (`src/components/print/`)
+- **Motor técnico listo y validado:** 5 tamaños de papel (`A4`, `Letter`, `Legal`, `Oficio`, `A3`), `Master` (`Auto-Fit` / `Split` `1A`–`1B`), `Individual` (`Compact` / `Aligned` / `All Spots Packet`), `Font Scale` real, paginación de secciones (3 modos + tijeras externas `no-print`), zoom `Fit` en barra de sub-tabs, exportación CSV y `.spotcue` con auto-sellado.
+- **Pendiente de rediseño visual fino (siempre boceto primero):**
+  1. **Carátula:** si existe `productionLogo` apaisado que ya trae el nombre de la obra, NO duplicar el título gigante debajo. Diseñar como pieza editorial/teatral auténtica (tipografía, filetes finos, acento de marca, aire intencional) y no como caja SaaS con tarjetas vacías.
+  2. **Ficha Técnica:** proporciones reales en Equipos y Matriz de Comms (sin columnas con cientos de píxeles vacíos ni relleno `"Followspot"`, sin recortar DMX/circuitos), contenida limpiamente en 1 página A4 Horizontal por defecto.
+  3. **Panel Izquierdo de Print:** más compacto, escaneable y jerarquizado (evitar un muro plano de controles con igual peso visual).
+  4. **Activos Demo (`src/data/demoArtwork.js`):** logos PNG de alta calidad estética, sin typos ni aspecto genérico, cumpliendo `SAFE_DATA_IMAGE_RE` (≤ 360k chars).
+
+### 📋 PENDIENTE POST-PRINT
+- Pulido visual de vistas secundarias (`ProjectsLibraryView`, `VersionsView`, `BackupsView`, `PreferencesView`, `AccountView`) y verificación final de compilación/instalación PWA.
+- Opcional al final de todo: minijuego / entrenador de seguidor (no prioritario ahora).
+
+---
+
+## 5. Reglas Duras de Impresión, Privacidad y Arquitectura
+
+- **Cero jerga de software en papel:** jamás imprimir `"Active Cast"` / `"Elenco Activo"`, `"Version v1.1"` (doble versión), `"DRAFT"`, `"SEALED"`, columna `"Defaults"` en Ficha Técnica ni prefijos redundantes como `"Short Throw"`.
+- **Frontera estricta de privacidad (`src/utils/privacy.js`):** `birthday`, `teamSport`, `drink`, `vibesNotes` y `avatarImage` jamás deben aparecer en Impresión, PDF, CSV ni `.spotcue`. Los contactos internos (`phone`, `whatsapp`, `venueExt`, `email`) van **apagados por defecto** en impresión.
+- **Persistencia desacoplada (`src/utils/storage.js`):** ningún componente UI accede a `localStorage` ni `IndexedDB` directamente. IDs generados con `generateId()`. Toda migración en `storage.js` debe alinear IDs de snapshots (`alignSnapshotEntityIds`) para que proyectos no editados permanezcan en estado `Saved`. `SAFE_DATA_IMAGE_RE` solo acepta `data:image/(png|jpeg|jpg|webp);base64,...` (no SVG).
+
+---
+
+## 6. Checklist Obligatoria de Auditoría Visual (Director de Arte) Antes de Pushear
+
+Antes de hacer `git push origin main` en cualquier cambio de UI o impresión, verificar **todos** los puntos mirando las capturas reales:
+
+- [ ] ¿Se presentó boceto/maqueta visual y fue aprobado antes de codear el layout definitivo?
+- [ ] ¿Hay cero títulos, versiones (`Version v1.1`) o etiquetas duplicadas?
+- [ ] ¿Ninguna tarjeta ni columna tiene >40% de espacio muerto sin intención editorial?
+- [ ] ¿Cero textos técnicos recortados con `...` (DMX, circuitos, canales, códigos de gel)?
+- [ ] ¿Cero datos de relleno obvios (ej. `"Followspot"` en notas de `FS 1`)?
+- [ ] ¿Los documentos impresos parecen diseño editorial de teatro/producción y no un dashboard SaaS?
+- [ ] ¿Carátula y Ficha Técnica entran limpiamente en 1 página A4 Horizontal?
+- [ ] ¿`npm run build` pasa con 0 errores y 0 errores de consola en navegador?
+- [ ] ¿Se respetaron la privacidad (`src/utils/privacy.js`) y las vistas congeladas (`Cue Sheet`, `Timeline`)?
