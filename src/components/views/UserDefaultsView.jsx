@@ -749,9 +749,7 @@ export default function UserDefaultsView({
                 <label className="block text-[11px] font-semibold text-zinc-400">
                   {t('print.paperSize')}
                 </label>
-                <SegmentedControl
-                  fullWidth
-                  size="sm"
+                <SelectPopover
                   value={draft.printOptions.paperSize}
                   onChange={(val) =>
                     setDraft((prev) => ({
@@ -760,8 +758,11 @@ export default function UserDefaultsView({
                     }))
                   }
                   options={[
-                    { value: 'a4', label: 'A4' },
-                    { value: 'letter', label: 'Letter' }
+                    { value: 'a4', label: 'A4', sublabel: '210 × 297 mm' },
+                    { value: 'letter', label: 'Letter', sublabel: '8.5 × 11 in' },
+                    { value: 'legal', label: 'Legal', sublabel: '8.5 × 14 in' },
+                    { value: 'oficio', label: 'Oficio', sublabel: '216 × 330 mm' },
+                    { value: 'a3', label: 'A3', sublabel: '297 × 420 mm' }
                   ]}
                 />
               </div>
@@ -805,6 +806,51 @@ export default function UserDefaultsView({
                     { value: 'compact', label: t('print.fontCompact') },
                     { value: 'normal', label: t('print.fontNormal') },
                     { value: 'large', label: t('print.fontLarge') }
+                  ]}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-zinc-800">
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-zinc-400">
+                  {t('print.spotLayout')}
+                </label>
+                <SegmentedControl
+                  fullWidth
+                  size="sm"
+                  value={draft.printOptions.masterLayoutMode || 'autofit'}
+                  onChange={(val) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      printOptions: { ...prev.printOptions, masterLayoutMode: val }
+                    }))
+                  }
+                  options={[
+                    { value: 'autofit', label: t('print.layoutAutoFit') },
+                    { value: 'split', label: t('print.layoutSplit') }
+                  ]}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-zinc-400">
+                  {t('print.colorFormat')}
+                </label>
+                <SegmentedControl
+                  fullWidth
+                  size="sm"
+                  value={draft.printOptions.colorFormat || 'swatch_frame_code'}
+                  onChange={(val) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      printOptions: { ...prev.printOptions, colorFormat: val }
+                    }))
+                  }
+                  options={[
+                    { value: 'frame', label: t('print.colorFrameOnly') },
+                    { value: 'frame_code', label: t('print.colorFrameCode') },
+                    { value: 'swatch_frame_code', label: t('print.colorSwatchFull') }
                   ]}
                 />
               </div>

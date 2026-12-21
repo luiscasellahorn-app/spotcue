@@ -121,6 +121,7 @@
     margin: 0 !important;
     width: 100% !important;
     max-width: none !important;
+    min-height: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
     color: #09090b !important;
@@ -135,12 +136,17 @@
     page-break-after: auto;
   }
 
+  thead {
+    display: table-header-group;
+  }
+
   .print-sheet-root {
     box-shadow: none !important;
     border: none !important;
     margin: 0 !important;
     width: 100% !important;
     max-width: none !important;
+    min-height: 0 !important;
     padding: 0 !important;
     background: #ffffff !important;
     color: #09090b !important;

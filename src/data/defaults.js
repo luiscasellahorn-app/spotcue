@@ -237,7 +237,9 @@ export function createDemoWorkspace() {
     radioChannel: '4 · LX',
     operatorId: opCharly.id,
     boothNotes: 'Keep edge slightly soft during ballads.',
-    modifiers: DEFAULT_SPOT_MODIFIERS.map((m) => ({ ...m })),
+    modifiers: DEFAULT_SPOT_MODIFIERS.map((m) =>
+      m.id === 'frost' ? { ...m, enabled: true, mode: 'cue' } : { ...m }
+    ),
     modifiersPlacement: 'color',
     defaultModifiers: '',
     defaultIntensity: '100',
@@ -269,7 +271,9 @@ export function createDemoWorkspace() {
     radioChannel: '4 · LX',
     operatorId: opHan.id,
     boothNotes: 'Match FS 1 trim on center duet.',
-    modifiers: DEFAULT_SPOT_MODIFIERS.map((m) => ({ ...m })),
+    modifiers: DEFAULT_SPOT_MODIFIERS.map((m) =>
+      m.id === 'cto' ? { ...m, enabled: true, mode: 'cue' } : { ...m }
+    ),
     modifiersPlacement: 'color',
     defaultModifiers: '',
     defaultIntensity: '100',
@@ -384,11 +388,20 @@ export function createDemoWorkspace() {
       category: 'Ensemble',
       visualId: 'Sapphire sash ensemble',
       casts: { 'Cast A': '', 'Cast B': '' }
+    },
+    {
+      id: generateId(),
+      name: 'Aerialist',
+      category: 'Specialty',
+      visualId: 'Silver silk harness',
+      casts: { 'Cast A': 'Clara Novak', 'Cast B': 'Lucas Paz' }
     }
   ];
 
   const ogSec1 = { id: generateId(), title: '01 - Overture', collapsed: false };
   const ogSec2 = { id: generateId(), title: '02 - Act I: Central Duet', collapsed: false };
+  const ogSec3 = { id: generateId(), title: '03 - Act II: Deck Gala & Aerial', collapsed: false };
+  const ogSec4 = { id: generateId(), title: '04 - Grand Finale & Bows', collapsed: false };
 
   const ogCues = [
     {
@@ -410,6 +423,7 @@ export function createDemoWorkspace() {
           intensity: '75%',
           size: 'Waist',
           color: 'L201',
+          modifiers: 'FROST',
           time: '2s',
           spotNotes: 'Pick up at podium edge'
         },
@@ -429,6 +443,30 @@ export function createDemoWorkspace() {
       id: generateId(),
       sectionId: ogSec1.id,
       num: '2',
+      flag: 'none',
+      timeMode: 'tc',
+      timecode: '01:12',
+      isVisual: false,
+      trigger: 'Host crosses to podium mic',
+      lxQ: '12',
+      notes: '',
+      spots: {
+        [ogSpot1.id]: {
+          cmd: 'adjust',
+          target: '',
+          pos: 'POD',
+          intensity: 'FULL',
+          size: 'Half Body',
+          color: '',
+          time: '1.5s',
+          spotNotes: 'Tighten to lectern'
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec1.id,
+      num: '3',
       flag: 'none',
       timeMode: 'tc',
       timecode: '01:30',
@@ -454,6 +492,7 @@ export function createDemoWorkspace() {
           intensity: 'FULL',
           size: 'Full Body',
           color: 'L205',
+          modifiers: 'CTO',
           time: '2s',
           spotNotes: ''
         }
@@ -461,8 +500,42 @@ export function createDemoWorkspace() {
     },
     {
       id: generateId(),
+      sectionId: ogSec1.id,
+      num: '4',
+      flag: 'none',
+      timeMode: 'tc',
+      timecode: '01:55',
+      isVisual: false,
+      trigger: 'Overture chorus swell',
+      lxQ: '16',
+      notes: 'Hold LS1 center through modulation',
+      spots: {
+        [ogSpot2.id]: {
+          cmd: 'adjust',
+          target: '',
+          pos: '',
+          intensity: '75%',
+          size: '',
+          color: '',
+          time: '3s',
+          spotNotes: ''
+        },
+        [ogSpot3.id]: {
+          cmd: 'standby',
+          target: 'Solo Dancer',
+          pos: 'DSL',
+          intensity: '',
+          size: 'Head & Shoulders',
+          color: 'L202',
+          time: '',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
       sectionId: ogSec2.id,
-      num: '3',
+      num: '5',
       flag: 'attention',
       timeMode: 'rel',
       timecode: '02:15',
@@ -478,6 +551,7 @@ export function createDemoWorkspace() {
           intensity: 'FULL',
           size: 'Full Body',
           color: 'L205',
+          modifiers: 'FROST',
           time: '3s',
           spotNotes: 'Soft edge on riser'
         },
@@ -506,7 +580,7 @@ export function createDemoWorkspace() {
     {
       id: generateId(),
       sectionId: ogSec2.id,
-      num: '4',
+      num: '6',
       flag: 'none',
       timeMode: 'tc',
       timecode: '03:05',
@@ -515,7 +589,7 @@ export function createDemoWorkspace() {
       lxQ: '22',
       notes: 'Dual spot balance on bridge',
       spots: {
-        // FS 1 intentionally blank -> auto-tracks LS1 from Q3!
+        // FS 1 intentionally blank -> auto-tracks LS1 from Q5!
         [ogSpot2.id]: {
           cmd: 'snap_in',
           target: 'LS2',
@@ -551,7 +625,7 @@ export function createDemoWorkspace() {
     {
       id: generateId(),
       sectionId: ogSec2.id,
-      num: '5',
+      num: '7',
       flag: 'critical',
       timeMode: 'tc',
       timecode: '04:10',
@@ -605,14 +679,14 @@ export function createDemoWorkspace() {
     {
       id: generateId(),
       sectionId: ogSec2.id,
-      num: '6',
+      num: '8',
       flag: 'none',
-      timeMode: 'rel',
-      timecode: '05:00',
+      timeMode: 'tc',
+      timecode: '04:48',
       isVisual: false,
-      trigger: 'Final chord · Finale ensemble',
-      lxQ: '35',
-      notes: 'Hold New Dancer through curtain call',
+      trigger: 'Duet button · Piano resolve',
+      lxQ: '32',
+      notes: 'Hold 1 beat after piano decays',
       spots: {
         [ogSpot1.id]: {
           cmd: 'iris_out',
@@ -633,14 +707,444 @@ export function createDemoWorkspace() {
           color: '',
           time: '2s',
           spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec2.id,
+      num: '9',
+      flag: 'none',
+      timeMode: 'rel',
+      timecode: '05:10',
+      isVisual: false,
+      trigger: 'Host banter · Stage left apron',
+      lxQ: '34',
+      notes: '',
+      spots: {
+        [ogSpot1.id]: {
+          cmd: 'fade_in',
+          target: 'Host',
+          pos: 'DSL',
+          intensity: 'FULL',
+          size: 'Half Body',
+          color: 'Open',
+          time: '1.5s',
+          spotNotes: ''
+        },
+        [ogSpot4.id]: {
+          cmd: 'standby',
+          target: 'Aerialist',
+          pos: 'USC',
+          intensity: '',
+          size: 'Pinspot',
+          color: 'L202',
+          time: '',
+          spotNotes: 'Track hoist bar'
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec2.id,
+      num: '10',
+      flag: 'none',
+      timeMode: 'tc',
+      timecode: '05:45',
+      isVisual: false,
+      trigger: 'Host exits · Blackout into Act II',
+      lxQ: '36',
+      notes: '',
+      spots: {
+        [ogSpot1.id]: {
+          cmd: 'fade_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '1.5s',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec3.id,
+      num: '11',
+      flag: 'attention',
+      timeMode: 'tc',
+      timecode: '06:20',
+      isVisual: true,
+      trigger: 'Aerialist descends from fly grid',
+      lxQ: '40',
+      notes: 'Watch winch travel speed',
+      spots: {
+        [ogSpot4.id]: {
+          cmd: 'iris_in',
+          target: 'Aerialist',
+          pos: 'USC',
+          intensity: 'FULL',
+          size: 'Pinspot',
+          color: 'L202',
+          time: '2s',
+          spotNotes: 'Keep tight iris on silks'
         },
         [ogSpot3.id]: {
           cmd: 'fade_in',
+          target: 'Aerialist',
+          pos: 'USC',
+          intensity: '75%',
+          size: 'Half Body',
+          color: 'L161',
+          time: '3s',
+          spotNotes: 'Cross fill from Balcony L'
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec3.id,
+      num: '12',
+      flag: 'none',
+      timeMode: 'tc',
+      timecode: '07:05',
+      isVisual: false,
+      trigger: 'Aerialist spin · Percussion break',
+      lxQ: '44',
+      notes: '',
+      spots: {
+        [ogSpot4.id]: {
+          cmd: 'adjust',
+          target: '',
+          pos: 'CS',
+          intensity: '',
+          size: 'Full Body',
+          color: 'R54',
+          time: '1s',
+          spotNotes: ''
+        },
+        [ogSpot3.id]: {
+          cmd: 'adjust',
+          target: '',
+          pos: 'CS',
+          intensity: 'FULL',
+          size: '',
+          color: '',
+          time: '1s',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec3.id,
+      num: '13',
+      flag: 'none',
+      timeMode: 'tc',
+      timecode: '07:42',
+      isVisual: true,
+      trigger: 'Ensemble enters SL & SR wings',
+      lxQ: '48',
+      notes: 'Keep FS 3 & 4 locked on Aerialist',
+      spots: {
+        [ogSpot1.id]: {
+          cmd: 'fade_in',
+          target: 'Solo Dancer',
+          pos: 'SL',
+          intensity: '75%',
+          size: 'Full Body',
+          color: 'L201',
+          time: '2s',
+          spotNotes: ''
+        },
+        [ogSpot2.id]: {
+          cmd: 'fade_in',
+          target: 'New Dancer',
+          pos: 'SR',
+          intensity: '75%',
+          size: 'Full Body',
+          color: 'R302',
+          time: '2s',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec3.id,
+      num: '14',
+      flag: 'critical',
+      timeMode: 'tc',
+      timecode: '08:18',
+      isVisual: true,
+      trigger: 'Aerial drop catch · Cymbal crash',
+      lxQ: '52',
+      notes: 'SNAP OUT FS 1 & 2 on cymbal hit',
+      spots: {
+        [ogSpot1.id]: {
+          cmd: 'snap_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '0s',
+          spotNotes: ''
+        },
+        [ogSpot2.id]: {
+          cmd: 'snap_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '0s',
+          spotNotes: ''
+        },
+        [ogSpot4.id]: {
+          cmd: 'adjust',
+          target: '',
+          pos: '',
+          intensity: '',
+          size: 'Head',
+          color: 'Open',
+          time: '0.5s',
+          spotNotes: 'Flash white on catch'
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec3.id,
+      num: '15',
+      flag: 'none',
+      timeMode: 'tc',
+      timecode: '08:50',
+      isVisual: false,
+      trigger: 'Aerialist lands & exits USC',
+      lxQ: '55',
+      notes: '',
+      spots: {
+        [ogSpot3.id]: {
+          cmd: 'fade_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '2s',
+          spotNotes: ''
+        },
+        [ogSpot4.id]: {
+          cmd: 'fade_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '2s',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec4.id,
+      num: '16',
+      flag: 'attention',
+      timeMode: 'tc',
+      timecode: '09:30',
+      isVisual: false,
+      trigger: 'Finale fanfare · Principals enter DSC',
+      lxQ: '60',
+      notes: 'All 4 spots in together on downbeat',
+      spots: {
+        [ogSpot1.id]: {
+          cmd: 'snap_in',
+          target: 'LS1',
+          pos: 'DSC',
+          intensity: 'FULL',
+          size: 'Half Body',
+          color: 'L205',
+          time: '0s',
+          spotNotes: ''
+        },
+        [ogSpot2.id]: {
+          cmd: 'snap_in',
+          target: 'LS2',
+          pos: 'DSC',
+          intensity: 'FULL',
+          size: 'Half Body',
+          color: 'L205',
+          modifiers: 'CTO',
+          time: '0s',
+          spotNotes: ''
+        },
+        [ogSpot3.id]: {
+          cmd: 'fade_in',
+          target: 'Host',
+          pos: 'DSL',
+          intensity: 'FULL',
+          size: 'Half Body',
+          color: 'Open',
+          time: '1s',
+          spotNotes: ''
+        },
+        [ogSpot4.id]: {
+          cmd: 'fade_in',
+          target: 'Solo Dancer',
+          pos: 'DSR',
+          intensity: 'FULL',
+          size: 'Half Body',
+          color: 'L204',
+          time: '1s',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec4.id,
+      num: '17',
+      flag: 'none',
+      timeMode: 'tc',
+      timecode: '10:15',
+      isVisual: false,
+      trigger: 'Company line forms across apron',
+      lxQ: '64',
+      notes: 'Widen to Full Body for company chorus',
+      spots: {
+        [ogSpot1.id]: {
+          cmd: 'adjust',
+          target: '',
+          pos: 'APR',
+          intensity: '',
+          size: 'Full Body',
+          color: 'Open',
+          time: '2s',
+          spotNotes: ''
+        },
+        [ogSpot2.id]: {
+          cmd: 'adjust',
+          target: '',
+          pos: 'APR',
+          intensity: '',
+          size: 'Full Body',
+          color: 'Open',
+          time: '2s',
+          spotNotes: ''
+        },
+        [ogSpot3.id]: {
+          cmd: 'adjust',
+          target: '',
+          pos: 'APR',
+          intensity: '',
+          size: 'Full Body',
+          color: '',
+          time: '2s',
+          spotNotes: ''
+        },
+        [ogSpot4.id]: {
+          cmd: 'adjust',
+          target: '',
+          pos: 'APR',
+          intensity: '',
+          size: 'Full Body',
+          color: 'Open',
+          time: '2s',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec4.id,
+      num: '18',
+      flag: 'none',
+      timeMode: 'rel',
+      timecode: '10:55',
+      isVisual: true,
+      trigger: 'Final chord · Confetti cannons',
+      lxQ: '68',
+      notes: 'Hold FULL through applause',
+      spots: {
+        // All 4 spots track through confetti!
+        [ogSpot3.id]: {
+          cmd: 'slide',
           target: 'New Dancer',
           pos: 'DSC',
           intensity: 'FULL',
           size: 'Full Body',
           color: 'L204',
+          time: '1s',
+          spotNotes: 'Pick up feature bow'
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec4.id,
+      num: '19',
+      flag: 'none',
+      timeMode: 'rel',
+      timecode: '11:30',
+      isVisual: true,
+      trigger: 'Curtain call · Final company bow',
+      lxQ: '72',
+      notes: '',
+      spots: {
+        [ogSpot1.id]: {
+          cmd: 'fade_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '3s',
+          spotNotes: ''
+        },
+        [ogSpot2.id]: {
+          cmd: 'fade_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '3s',
+          spotNotes: ''
+        }
+      }
+    },
+    {
+      id: generateId(),
+      sectionId: ogSec4.id,
+      num: '20',
+      flag: 'none',
+      timeMode: 'rel',
+      timecode: '11:55',
+      isVisual: false,
+      trigger: 'House lights up · Walkout music',
+      lxQ: '75',
+      notes: 'End of show · Strike booms after house clears',
+      spots: {
+        [ogSpot3.id]: {
+          cmd: 'iris_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
+          time: '2s',
+          spotNotes: ''
+        },
+        [ogSpot4.id]: {
+          cmd: 'fade_out',
+          target: '',
+          pos: '',
+          intensity: 'OFF',
+          size: '',
+          color: '',
           time: '2s',
           spotNotes: ''
         }
@@ -748,7 +1252,9 @@ export function createDemoWorkspace() {
       { id: generateId(), name: 'Julian Mercer', role: 'Vocalist', avatarImage: '', contractTag: 'Contract 2026', visualNotes: '' },
       { id: generateId(), name: 'Tomás Herrera', role: 'Vocalist', avatarImage: '', contractTag: 'Contract 2026', visualNotes: '' },
       { id: generateId(), name: 'Nadia Kim', role: 'Dancer', avatarImage: '', contractTag: 'Contract 2026', visualNotes: '' },
-      { id: generateId(), name: 'Lucas Meyer', role: 'Swing', avatarImage: '', contractTag: 'Swing Cover', visualNotes: 'Covers Solo Dancer & Host' }
+      { id: generateId(), name: 'Lucas Meyer', role: 'Swing', avatarImage: '', contractTag: 'Swing Cover', visualNotes: 'Covers Solo Dancer & Host' },
+      { id: generateId(), name: 'Clara Novak', role: 'Specialty', avatarImage: '', contractTag: 'Contract 2026', visualNotes: 'Silver silk harness' },
+      { id: generateId(), name: 'Lucas Paz', role: 'Specialty', avatarImage: '', contractTag: 'Contract 2026', visualNotes: 'Aerialist alternate' }
     ],
     targetDisplayMode: 'character',
     defaultTimeMode: 'tc',
@@ -763,7 +1269,7 @@ export function createDemoWorkspace() {
     spotCols: DEFAULT_SPOT_COLS.map((c) => ({ ...c })),
     spots: [ogSpot1, ogSpot2, ogSpot3, ogSpot4],
     characters: ogCharacters,
-    sections: [ogSec1, ogSec2],
+    sections: [ogSec1, ogSec2, ogSec3, ogSec4],
     cues: ogCues,
     versions: [],
     currentVersion: 'v1.1',

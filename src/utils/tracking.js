@@ -462,6 +462,16 @@ export function computeProjectTracking(project) {
     for (const spot of spots) {
       const action = { ...createEmptySpotAction(), ...(cue.spots?.[spot.id] || {}) };
       const prev = runningBySpot[spot.id];
+      const previousEffective = {
+        active: Boolean(prev.active),
+        target: prev.target || '',
+        pos: prev.pos || '',
+        intensity: prev.intensity || '',
+        intensityNum: prev.intensityNum || 0,
+        size: prev.size || '',
+        color: prev.color || '',
+        modifiers: prev.modifiers || ''
+      };
       const cmd = action.cmd || '';
       const meta = cmd ? COMMANDS_META[cmd] : null;
 
@@ -563,7 +573,8 @@ export function computeProjectTracking(project) {
         isTracked,
         isStandby,
         isExiting,
-        previousIntensityNum: prev.intensityNum,
+        previousIntensityNum: previousEffective.intensityNum,
+        previousEffective,
         effective,
         frameObj
       };

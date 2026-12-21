@@ -109,9 +109,17 @@ export function resolveDefaultPresets(userDefaults = null) {
     printOptions: {
       docType: ud.printOptions?.docType === 'individual' ? 'individual' : 'master',
       individualMode: ud.printOptions?.individualMode === 'aligned' ? 'aligned' : 'compact',
-      paperSize: ud.printOptions?.paperSize === 'letter' ? 'letter' : 'a4',
+      masterLayoutMode: ud.printOptions?.masterLayoutMode === 'split' ? 'split' : 'autofit',
+      paperSize: ['a4', 'letter', 'legal', 'oficio', 'a3'].includes(ud.printOptions?.paperSize)
+        ? ud.printOptions.paperSize
+        : 'a4',
       orientation: ud.printOptions?.orientation === 'portrait' ? 'portrait' : 'landscape',
       fontScale: ud.printOptions?.fontScale || 'normal',
+      colorFormat: ['frame', 'frame_code', 'swatch_frame_code'].includes(
+        ud.printOptions?.colorFormat
+      )
+        ? ud.printOptions.colorFormat
+        : 'swatch_frame_code',
       includeCoverPage: Boolean(ud.printOptions?.includeCoverPage),
       includeTechSheet: Boolean(ud.printOptions?.includeTechSheet),
       breakPerSection: Boolean(ud.printOptions?.breakPerSection),

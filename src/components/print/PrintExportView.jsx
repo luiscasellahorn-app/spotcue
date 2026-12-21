@@ -2,7 +2,6 @@ import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Printer, FileSpreadsheet, FileJson, ShieldCheck } from 'lucide-react';
 import { useLang, translateWithDict, translateBeamSize } from '../../i18n/LangContext.jsx';
 import {
-  formatFrameLabel,
   formatTargetDisplay,
   computeProjectTracking,
   getOrderedCues
@@ -11,6 +10,11 @@ import {
   sanitizeOperatorForPublic,
   sanitizeProjectForSpotcueExport
 } from '../../utils/privacy.js';
+import {
+  PAPER_SIZES,
+  getPaperDimensions,
+  formatPrintColor
+} from '../../utils/printLayout.js';
 import ModuleHeader from '../ui/ModuleHeader.jsx';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
 import ToggleSwitch from '../ui/ToggleSwitch.jsx';
@@ -72,11 +76,14 @@ export default function PrintExportView({
   const [selectedMasterSpotIds, setSelectedMasterSpotIds] = useState(() =>
     (project?.spots || []).map((s) => s.id)
   );
+  const [masterLayoutMode, setMasterLayoutMode] = useState(
+    () => defaultPrint.masterLayoutMode
+  );
   const [individualMode, setIndividualMode] = useState(() => defaultPrint.individualMode);
   const [paperSize, setPaperSize] = useState(() => defaultPrint.paperSize);
   const [orientation, setOrientation] = useState(() => defaultPrint.orientation);
   const [fontScale, setFontScale] = useState(() => defaultPrint.fontScale);
-  const [exportLang, setExportLang] = useState(lang);
+  const [colorFormat, setColorFormat] = useState(() => defaultPrint.colorFormat);
   const [previewZoomMode, setPreviewZoomMode] = useState('fit'); // 'fit' | 'actual'
 
   // Print Pro options
@@ -95,14 +102,11 @@ export default function PrintExportView({
   const [containerWidth, setContainerWidth] = useState(960);
   const [naturalHeight, setNaturalHeight] = useState(0);
 
-  const naturalWidth =
-    orientation === 'landscape'
-      ? paperSize === 'letter'
-        ? 1050
-        : 1120
-      : paperSize === 'letter'
-        ? 790
-        : 770;
+  const paperDims = useMemo(
+    () => getPaperDimensions(paperSize, orientation),
+    [paperSize, orientation]
+  );
+  const naturalWidth = paperDims.widthPx;
 
   useEffect(() => {
     const vp = previewViewportRef.current;
@@ -133,6 +137,7 @@ export default function PrintExportView({
   }, []);
 
   useEffect(() => {
+    if (selectedSpotId === '__all__') return;
     if (
       project?.spots?.length &&
       !project.spots.some((s) => s.id === selectedSpotId)
@@ -158,8 +163,8 @@ export default function PrintExportView({
       styleEl.id = styleId;
       document.head.appendChild(styleEl);
     }
-    styleEl.textContent = `@media print { @page { size: ${paperSize} ${orientation}; margin: 10mm; } }`;
-  }, [paperSize, orientation]);
+    styleEl.textContent = `@media print { @page { size: ${paperDims.cssSize}; margin: 10mm; } }`;
+  }, [paperDims.cssSize]);
 
   if (!project) return null;
 
@@ -215,15 +220,22 @@ export default function PrintExportView({
 
   const handleExportCsv = () => {
     onRequestSeal(t('print.exportCsv'), (sealedProject, sealedVersion) => {
-      const te = (key, vars) => translateWithDict(exportLang, key, vars);
+      const te = (key, vars) => translateWithDict(lang, key, vars);
       const cues = getOrderedCues(sealedProject);
       const tracking = computeProjectTracking(sealedProject);
       const unassignedLabel = te('cast.unassignedActor');
 
-      const spotsToExport =
-        docType === 'individual'
-          ? (sealedProject.spots || []).filter((s) => s.id === selectedSpotId)
-          : sealedProject.spots || [];
+      const allProjSpots = sealedProject.spots || [];
+      let spotsToExport = allProjSpots;
+      if (docType === 'individual') {
+        spotsToExport =
+          selectedSpotId === '__all__'
+            ? allProjSpots
+            : allProjSpots.filter((s) => s.id === selectedSpotId);
+      } else if (selectedMasterSpotIds.length > 0) {
+        const filtered = allProjSpots.filter((s) => selectedMasterSpotIds.includes(s.id));
+        if (filtered.length > 0) spotsToExport = filtered;
+      }
 
       const headers = [
         'Section',
@@ -256,7 +268,12 @@ export default function PrintExportView({
       const rows = [headers.map(escapeCsvCell).join(',')];
 
       cues.forEach((cue) => {
-        if (docType === 'individual' && individualMode === 'compact' && spotsToExport[0]) {
+        if (
+          docType === 'individual' &&
+          selectedSpotId !== '__all__' &&
+          individualMode === 'compact' &&
+          spotsToExport[0]
+        ) {
           const act = cue.spots?.[spotsToExport[0].id];
           if (!act || (!act.cmd && !act.target && !act.pos && !act.intensity && !act.color)) {
             return;
@@ -302,6 +319,10 @@ export default function PrintExportView({
             String(act.modifiers || '').toUpperCase() === 'NONE'
               ? ''
               : act.modifiers || (inherit ? eff.modifiers : '');
+          const formattedColor =
+            colorCode || modStr
+              ? formatPrintColor(sp, colorCode, modStr, colorFormat).text
+              : '';
 
           row.push(
             cmdLabel,
@@ -309,8 +330,8 @@ export default function PrintExportView({
             act.pos || (inherit ? eff.pos : ''),
             act.intensity || (inherit ? eff.intensity : ''),
             act.time || '',
-            sizeRaw ? translateBeamSize(sizeRaw, exportLang) : '',
-            colorCode || modStr ? formatFrameLabel(sp, colorCode, modStr) : '',
+            sizeRaw ? translateBeamSize(sizeRaw, lang) : '',
+            formattedColor,
             act.spotNotes || ''
           );
         });
@@ -338,11 +359,28 @@ export default function PrintExportView({
     });
   };
 
-  const spotOptions = (project.spots || []).map((s) => ({
-    value: s.id,
-    label: s.name,
-    sublabel: s.location || '',
-    dotColor: s.accent
+  const spotOptions = [
+    ...((project.spots || []).length > 1
+      ? [
+          {
+            value: '__all__',
+            label: t('print.allSpotsPacket'),
+            sublabel: t('print.allSpotsPacketSub', { count: (project.spots || []).length })
+          }
+        ]
+      : []),
+    ...(project.spots || []).map((s) => ({
+      value: s.id,
+      label: s.name,
+      sublabel: s.location || '',
+      dotColor: s.accent
+    }))
+  ];
+
+  const paperOptions = PAPER_SIZES.map((p) => ({
+    value: p.id,
+    label: p.label,
+    sublabel: p.dimLabel
   }));
 
   const availableWidth = Math.max(300, containerWidth - 36);
@@ -353,10 +391,11 @@ export default function PrintExportView({
   const isPrintAtDefaults =
     docType === defaultPrint.docType &&
     individualMode === defaultPrint.individualMode &&
+    masterLayoutMode === defaultPrint.masterLayoutMode &&
     paperSize === defaultPrint.paperSize &&
     orientation === defaultPrint.orientation &&
     fontScale === defaultPrint.fontScale &&
-    exportLang === lang &&
+    colorFormat === defaultPrint.colorFormat &&
     includeCoverPage === defaultPrint.includeCoverPage &&
     includeTechSheet === defaultPrint.includeTechSheet &&
     breakPerSection === defaultPrint.breakPerSection &&
@@ -371,11 +410,12 @@ export default function PrintExportView({
     setDocType(p.docType);
     setSelectedMasterSpotIds((project?.spots || []).map((s) => s.id));
     setSelectedSpotId(project?.spots?.[0]?.id || '');
+    setMasterLayoutMode(p.masterLayoutMode);
     setIndividualMode(p.individualMode);
     setPaperSize(p.paperSize);
     setOrientation(p.orientation);
     setFontScale(p.fontScale);
-    setExportLang(lang);
+    setColorFormat(p.colorFormat);
     setIncludeCoverPage(p.includeCoverPage);
     setIncludeTechSheet(p.includeTechSheet);
     setBreakPerSection(p.breakPerSection);
@@ -438,6 +478,7 @@ export default function PrintExportView({
               onReset={handleResetPrintDefaults}
             />
           </div>
+
           {/* Individual Spot Selector */}
           {docType === 'individual' && (
             <div className="space-y-3 pb-3 border-b border-zinc-800">
@@ -470,40 +511,17 @@ export default function PrintExportView({
             </div>
           )}
 
-          {/* Paper, Orientation, Font & Export Language */}
+          {/* Paper, Orientation & Font */}
           <div className="space-y-3 pb-3 border-b border-zinc-800">
-            <div className="grid grid-cols-2 gap-2">
-              <div className="space-y-1">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  {t('print.paperSize')}
-                </label>
-                <SegmentedControl
-                  fullWidth
-                  size="sm"
-                  value={paperSize}
-                  onChange={setPaperSize}
-                  options={[
-                    { value: 'a4', label: 'A4' },
-                    { value: 'letter', label: 'Letter' }
-                  ]}
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  {t('print.exportLang')}
-                </label>
-                <SegmentedControl
-                  fullWidth
-                  size="sm"
-                  value={exportLang}
-                  onChange={setExportLang}
-                  options={[
-                    { value: 'en', label: 'EN' },
-                    { value: 'es', label: 'ES' }
-                  ]}
-                />
-              </div>
+            <div className="space-y-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                {t('print.paperSize')}
+              </label>
+              <SelectPopover
+                value={paperSize}
+                onChange={setPaperSize}
+                options={paperOptions}
+              />
             </div>
 
             <div className="space-y-1">
@@ -566,9 +584,9 @@ export default function PrintExportView({
             />
           </div>
 
-          {/* Spots on Sheet (Master mode) */}
+          {/* Spots on Sheet + Spot Layout (Master mode) */}
           {docType === 'master' && (project.spots || []).length > 0 && (
-            <div className="space-y-2 pb-3 border-b border-zinc-800">
+            <div className="space-y-2.5 pb-3 border-b border-zinc-800">
               <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                 {t('print.spotsToPrint')}
               </div>
@@ -595,47 +613,85 @@ export default function PrintExportView({
                   );
                 })}
               </div>
-              {orientation === 'portrait' && selectedMasterSpotIds.length > 2 && (
-                <p className="text-[11px] text-amber-400 leading-snug">
-                  {t('print.portraitTwoSpotTip')}
+
+              <div className="space-y-1 pt-0.5">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                  {t('print.spotLayout')}
+                </label>
+                <SegmentedControl
+                  fullWidth
+                  size="sm"
+                  value={masterLayoutMode}
+                  onChange={setMasterLayoutMode}
+                  options={[
+                    { value: 'autofit', label: t('print.layoutAutoFit') },
+                    { value: 'split', label: t('print.layoutSplit') }
+                  ]}
+                />
+              </div>
+
+              {selectedMasterSpotIds.length > paperDims.maxSpotsPerSheet && (
+                <p className="text-[10.5px] text-amber-400/90 leading-snug">
+                  {masterLayoutMode === 'split'
+                    ? t('print.splitSpreadHint', { max: paperDims.maxSpotsPerSheet })
+                    : t('print.portraitTwoSpotTip')}
                 </p>
               )}
             </div>
           )}
 
-          {/* Cue Columns */}
-          <div className="space-y-2 pb-3 border-b border-zinc-800">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-              {t('print.columnsToInclude')}
+          {/* Cue Columns & Color Format */}
+          <div className="space-y-3 pb-3 border-b border-zinc-800">
+            <div className="space-y-1.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                {t('print.columnsToInclude')}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[
+                  ['time', t('print.colTime')],
+                  ['lx', t('print.colLx')],
+                  ['trigger', t('print.colTrigger')],
+                  ['notes', t('print.colNotes')],
+                  ['pos', t('print.colPos')],
+                  ['int', t('print.colInt')],
+                  ['size', t('print.colSize')],
+                  ['color', t('print.colColor')],
+                  ['fsNote', t('print.colFsNote')]
+                ].map(([key, label]) => {
+                  const active = visiblePrintCols[key];
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => togglePrintCol(key)}
+                      className={`px-2 py-0.5 rounded-md border text-[11px] font-medium transition-colors ${
+                        active
+                          ? 'bg-[#0A84FF]/15 border-[#0A84FF] text-zinc-100'
+                          : 'bg-zinc-950 border-zinc-800 text-zinc-500 hover:text-zinc-300'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                ['time', t('print.colTime')],
-                ['lx', t('print.colLx')],
-                ['trigger', t('print.colTrigger')],
-                ['notes', t('print.colNotes')],
-                ['pos', t('print.colPos')],
-                ['int', t('print.colInt')],
-                ['size', t('print.colSize')],
-                ['color', t('print.colColor')],
-                ['fsNote', t('print.colFsNote')]
-              ].map(([key, label]) => {
-                const active = visiblePrintCols[key];
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => togglePrintCol(key)}
-                    className={`px-2 py-0.5 rounded-md border text-[11px] font-medium transition-colors ${
-                      active
-                        ? 'bg-[#0A84FF]/15 border-[#0A84FF] text-zinc-100'
-                        : 'bg-zinc-950 border-zinc-800 text-zinc-500 hover:text-zinc-300'
-                    }`}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
+
+            <div className="space-y-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                {t('print.colorFormat')}
+              </label>
+              <SegmentedControl
+                fullWidth
+                size="sm"
+                value={colorFormat}
+                onChange={setColorFormat}
+                options={[
+                  { value: 'frame', label: t('print.colorFrameOnly') },
+                  { value: 'frame_code', label: t('print.colorFrameCode') },
+                  { value: 'swatch_frame_code', label: t('print.colorSwatchFull') }
+                ]}
+              />
             </div>
           </div>
 
@@ -694,11 +750,12 @@ export default function PrintExportView({
                 docType={docType}
                 selectedSpotId={selectedSpotId}
                 selectedMasterSpotIds={selectedMasterSpotIds}
+                masterLayoutMode={masterLayoutMode}
                 individualMode={individualMode}
                 paperSize={paperSize}
                 orientation={orientation}
                 fontScale={fontScale}
-                exportLang={exportLang}
+                colorFormat={colorFormat}
                 designerName={designerName}
                 includeCoverPage={includeCoverPage}
                 includeTechSheet={includeTechSheet}
@@ -716,4 +773,3 @@ export default function PrintExportView({
     </div>
   );
 }
-
