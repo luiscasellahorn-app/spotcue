@@ -17,6 +17,7 @@ function buildContentObject(project) {
     logoColor: project.logoColor || '#0A84FF',
     logoImage: project.logoImage || '',
     creativeTeam: project.creativeTeam || [],
+    commsConfig: project.commsConfig || null,
     intercomInfo: project.intercomInfo || '',
     houseNotes: project.houseNotes || '',
     spotDensity: project.spotDensity === 'stacked' ? 'stacked' : 'compact',

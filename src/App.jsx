@@ -16,6 +16,7 @@ import {
   hydrateWorkspaceFromIndexedDB
 } from './utils/storage.js';
 import { normalizeProjectCastModel } from './utils/castModel.js';
+import { createDefaultCommsConfig } from './utils/comms.js';
 import { sanitizeProjectForSpotcueExport } from './utils/privacy.js';
 import {
   extractContent,
@@ -504,6 +505,10 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
       logoText,
       logoColor,
       logoImage,
+      creativeTeam: [],
+      commsConfig: createDefaultCommsConfig(generateId),
+      intercomInfo: '',
+      houseNotes: '',
       spotDensity: 'compact',
       activeCast: 'Cast A',
       castGroups: ['Cast A', 'Cast B'],
@@ -809,6 +814,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
         logoColor: '#0A84FF',
         logoImage: '',
         creativeTeam: [],
+        commsConfig: createDefaultCommsConfig(generateId),
         intercomInfo: '',
         houseNotes: '',
         spotDensity: 'compact',

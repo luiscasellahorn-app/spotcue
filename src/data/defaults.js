@@ -1,6 +1,7 @@
 import { generateId } from '../utils/storage.js';
 import { extractContent } from '../utils/versioning.js';
 import { DEFAULT_SPOT_MODIFIERS } from '../utils/tracking.js';
+import { createDefaultCommsConfig } from '../utils/comms.js';
 import leeFilters from './leeFilters.json';
 import roscoFilters from './roscoFilters.json';
 
@@ -233,6 +234,7 @@ export function createDemoWorkspace() {
     powerCircuit: 'Dim 14 / Ckt A1 · 16A',
     dmxAddress: 'U1.401',
     intercomChannel: 'Ch A (Spots)',
+    radioChannel: 'Ch 4 (LX)',
     operatorId: opCharly.id,
     boothNotes: 'Keep edge slightly soft during ballads.',
     modifiers: DEFAULT_SPOT_MODIFIERS.map((m) => ({ ...m })),
@@ -264,6 +266,7 @@ export function createDemoWorkspace() {
     powerCircuit: 'Dim 15 / Ckt A2 · 16A',
     dmxAddress: 'U1.405',
     intercomChannel: 'Ch A (Spots)',
+    radioChannel: 'Ch 4 (LX)',
     operatorId: opHan.id,
     boothNotes: 'Match FS 1 trim on center duet.',
     modifiers: DEFAULT_SPOT_MODIFIERS.map((m) => ({ ...m })),
@@ -295,6 +298,7 @@ export function createDemoWorkspace() {
     powerCircuit: 'Ckt B1 · 16A',
     dmxAddress: '—',
     intercomChannel: 'Ch A (Spots)',
+    radioChannel: 'Ch 4 (LX)',
     operatorId: opMati.id,
     boothNotes: 'Watch USR masking curtain clearance.',
     modifiers: DEFAULT_SPOT_MODIFIERS.map((m) => ({ ...m })),
@@ -326,6 +330,7 @@ export function createDemoWorkspace() {
     powerCircuit: 'Ckt B2 · 16A',
     dmxAddress: '—',
     intercomChannel: 'Ch A (Spots)',
+    radioChannel: 'Ch 4 (LX)',
     operatorId: opClaire.id,
     boothNotes: 'Tight pinspot focus for soloists.',
     modifiers: DEFAULT_SPOT_MODIFIERS.map((m) => ({ ...m })),
@@ -659,30 +664,47 @@ export function createDemoWorkspace() {
         role: 'Lighting Designer',
         name: 'Alex Mercer',
         phone: '+44 7700 900010',
-        email: 'alex.mercer@design.example'
+        whatsapp: '+44 7700 900010',
+        email: 'alex.mercer@design.example',
+        venueExt: 'Ext. 201',
+        intercomChannel: 'Ch A (Spots)',
+        radioChannel: 'Ch 4 (LX)'
       },
       {
         id: generateId(),
         role: 'Associate LD',
         name: 'Sofia Lindqvist',
         phone: '+44 7700 900044',
-        email: 'sofia.l@design.example'
+        whatsapp: '+44 7700 900044',
+        email: 'sofia.l@design.example',
+        venueExt: 'Ext. 202',
+        intercomChannel: 'Ch A (Spots)',
+        radioChannel: 'Ch 4 (LX)'
       },
       {
         id: generateId(),
         role: 'Spot Caller',
         name: 'Marcus Sterling',
         phone: '+44 7700 900078',
-        email: 'marcus.caller@stage.example'
+        whatsapp: '+44 7700 900078',
+        email: 'marcus.caller@stage.example',
+        venueExt: 'Ext. 301',
+        intercomChannel: 'Ch A · Ch B',
+        radioChannel: 'Ch 4 (LX)'
       },
       {
         id: generateId(),
         role: 'Stage Manager',
         name: 'Nora Gallagher',
         phone: '+44 7700 900095',
-        email: 'nora.sm@stage.example'
+        whatsapp: '+44 7700 900095',
+        email: 'nora.sm@stage.example',
+        venueExt: 'Ext. 101',
+        intercomChannel: 'Ch B (SM)',
+        radioChannel: 'Ch 1 (Prod)'
       }
     ],
+    commsConfig: createDefaultCommsConfig(generateId, { populated: true }),
     intercomInfo: 'Ch A: Followspots · Ch B: Stage Management / Calling · Ch C: LX Dimmer Room',
     houseNotes:
       'FOH bridge access via Deck 7 Starboard Catwalk. Headset & boomerang check 30 min prior to house open.',
@@ -1073,6 +1095,7 @@ export function createDemoWorkspace() {
         email: 'd.thorne@barbican.example'
       }
     ],
+    commsConfig: createDefaultCommsConfig(generateId, { populated: true }),
     intercomInfo: 'Ch A: Spots & Calling · Ch B: Flys / Automation',
     houseNotes: 'Gallery Center requires ladder access from Fly Floor East.',
     spotDensity: 'compact',

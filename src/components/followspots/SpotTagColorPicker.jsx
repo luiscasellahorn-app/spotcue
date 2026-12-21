@@ -34,6 +34,7 @@ function rgbToHex(r, g, b) {
 
 export default function SpotTagColorPicker({
   value = '#A855F7',
+  palette = SPOT_ACCENT_PALETTE,
   disabled = false,
   onChange
 }) {
@@ -76,7 +77,11 @@ export default function SpotTagColorPicker({
     };
   }, [open]);
 
-  const primary4 = SPOT_ACCENT_PALETTE.slice(0, 4);
+  const activePalette = Array.isArray(palette) && palette.length >= 4 ? palette : SPOT_ACCENT_PALETTE;
+  const primary4 = activePalette.slice(0, 4);
+  const extraPresets = Array.from(
+    new Set([...activePalette, ...EXTRA_PRESETS].map((c) => c.toUpperCase()))
+  );
   const isCustomColor = !primary4.some((p) => p.toLowerCase() === String(value).toLowerCase());
   const rgb = hexToRgb(value);
 
@@ -135,7 +140,7 @@ export default function SpotTagColorPicker({
             </div>
 
             <div className="grid grid-cols-6 gap-1.5">
-              {EXTRA_PRESETS.map((hex) => (
+              {extraPresets.map((hex) => (
                 <button
                   key={hex}
                   type="button"

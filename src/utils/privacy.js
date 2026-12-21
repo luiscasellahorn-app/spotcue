@@ -50,7 +50,7 @@ export function sanitizeOperatorForInternalPrint(operator, includeContacts = fal
 }
 
 /**
- * Creative team sanitizer: strips private phone/email unless internal print opt-in is enabled.
+ * Creative team sanitizer: strips private contact & comms details unless internal print opt-in is enabled.
  */
 export function sanitizeCreativeTeamForExport(team = [], includeContacts = false) {
   if (!Array.isArray(team)) return [];
@@ -59,7 +59,11 @@ export function sanitizeCreativeTeamForExport(team = [], includeContacts = false
     role: String(member?.role || ''),
     name: String(member?.name || ''),
     phone: includeContacts ? String(member?.phone || '') : '',
-    email: includeContacts ? String(member?.email || '') : ''
+    whatsapp: includeContacts ? String(member?.whatsapp || '') : '',
+    email: includeContacts ? String(member?.email || '') : '',
+    venueExt: includeContacts ? String(member?.venueExt || '') : '',
+    intercomChannel: includeContacts ? String(member?.intercomChannel || '') : '',
+    radioChannel: includeContacts ? String(member?.radioChannel || '') : ''
   }));
 }
 
@@ -145,6 +149,7 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       logoColor: project.logoColor,
       logoImage: project.logoImage || '',
       creativeTeam: sanitizeCreativeTeamForExport(project.creativeTeam, false),
+      commsConfig: project.commsConfig || null,
       intercomInfo: project.intercomInfo || '',
       houseNotes: project.houseNotes || '',
       spotDensity: project.spotDensity === 'stacked' ? 'stacked' : 'compact',

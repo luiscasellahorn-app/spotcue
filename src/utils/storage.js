@@ -2,6 +2,7 @@
 // No React component may access localStorage directly.
 import { normalizeSpotModifiers } from './tracking.js';
 import { normalizeProjectCastModel } from './castModel.js';
+import { normalizeCommsConfig, normalizeCreativeTeamMember } from './comms.js';
 
 export const SPOTCUE_STORAGE_KEY = 'spotcue_workspace_v1';
 export const CURRENT_SCHEMA_VERSION = 1;
@@ -153,7 +154,10 @@ function migrateSingleProjectState(p, upgradeCols = false) {
     ...castModel,
     tags: Array.isArray(p.tags) ? p.tags : [],
     pinned: Boolean(p.pinned),
-    creativeTeam: Array.isArray(p.creativeTeam) ? p.creativeTeam : [],
+    creativeTeam: Array.isArray(p.creativeTeam)
+      ? p.creativeTeam.map((m) => normalizeCreativeTeamMember(m, generateId))
+      : [],
+    commsConfig: normalizeCommsConfig(p.commsConfig, generateId),
     intercomInfo: typeof p.intercomInfo === 'string' ? p.intercomInfo : '',
     houseNotes: typeof p.houseNotes === 'string' ? p.houseNotes : '',
     beamNumericShortcuts: p.beamNumericShortcuts !== false,
@@ -179,7 +183,7 @@ function normalizeOperatorRecord(op) {
 
 function migrateWorkspaceLayout(ws) {
   if (!ws || !Array.isArray(ws.projects)) return ws;
-  if (ws.layoutRev === 10) return ws;
+  if (ws.layoutRev === 11) return ws;
 
   const projects = ws.projects.map((p) => {
     const upgraded = migrateSingleProjectState(p, true);
@@ -205,7 +209,7 @@ function migrateWorkspaceLayout(ws) {
 
   return {
     ...ws,
-    layoutRev: 10,
+    layoutRev: 11,
     folders,
     operators,
     appPreferences: {
@@ -462,7 +466,10 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
     logoText: String(rawProject.logoText || candidateTitle.slice(0, 2)).slice(0, 4).toUpperCase(),
     logoColor: String(rawProject.logoColor || '#0A84FF'),
     logoImage: sanitizeLogoDataUrl(rawProject.logoImage),
-    creativeTeam: Array.isArray(rawProject.creativeTeam) ? rawProject.creativeTeam : [],
+    creativeTeam: Array.isArray(rawProject.creativeTeam)
+      ? rawProject.creativeTeam.map((m) => normalizeCreativeTeamMember(m, generateId))
+      : [],
+    commsConfig: normalizeCommsConfig(rawProject.commsConfig, generateId),
     intercomInfo: String(rawProject.intercomInfo || ''),
     houseNotes: String(rawProject.houseNotes || ''),
     spotDensity: rawProject.spotDensity === 'stacked' ? 'stacked' : 'compact',
