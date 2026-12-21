@@ -7,6 +7,7 @@ export default function ModuleHeader({
   subTabs = null,
   activeSubTab,
   onChangeSubTab,
+  subTabsRight = null,
   actions = null,
   layout = 'structured'
 }) {
@@ -38,36 +39,42 @@ export default function ModuleHeader({
       {hasTabs && (
         <nav
           aria-label={title}
-          className={`${containerClass} mt-3.5 flex items-center gap-7`}
+          className={`${containerClass} mt-3.5 flex flex-wrap items-end justify-between gap-4`}
         >
-          {subTabs.map((tab) => {
-            const isActive = tab.value === activeSubTab;
-            return (
-              <button
-                key={tab.value}
-                type="button"
-                onClick={() => onChangeSubTab?.(tab.value)}
-                className={`relative inline-flex items-center gap-2 pb-2.5 text-[13px] font-semibold transition-colors border-b-2 -mb-px ${
-                  isActive
-                    ? 'text-white border-[#0A84FF]'
-                    : 'text-zinc-400 hover:text-zinc-100 border-transparent'
-                }`}
-              >
-                <span>{tab.label}</span>
-                {typeof tab.count === 'number' && (
-                  <span
-                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono tabular-nums ${
-                      isActive
-                        ? 'bg-[#0A84FF]/20 text-[#60A5FA]'
-                        : 'bg-zinc-800 text-zinc-400'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          <div className="flex items-center gap-7">
+            {subTabs.map((tab) => {
+              const isActive = tab.value === activeSubTab;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => onChangeSubTab?.(tab.value)}
+                  className={`relative inline-flex items-center gap-2 pb-2.5 text-[13px] font-semibold transition-colors border-b-2 -mb-px ${
+                    isActive
+                      ? 'text-white border-[#0A84FF]'
+                      : 'text-zinc-400 hover:text-zinc-100 border-transparent'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {typeof tab.count === 'number' && (
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono tabular-nums ${
+                        isActive
+                          ? 'bg-[#0A84FF]/20 text-[#60A5FA]'
+                          : 'bg-zinc-800 text-zinc-400'
+                      }`}
+                    >
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {subTabsRight && (
+            <div className="pb-2 flex items-center gap-2 shrink-0">{subTabsRight}</div>
+          )}
         </nav>
       )}
     </header>

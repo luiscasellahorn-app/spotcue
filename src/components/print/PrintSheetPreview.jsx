@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Scissors } from 'lucide-react';
 import { useLang, translateWithDict, translateBeamSize } from '../../i18n/LangContext.jsx';
 import { formatIntensityValue } from '../../utils/intensity.js';
@@ -31,16 +31,135 @@ const DEFAULT_VISIBLE_COLS = {
 function getCommandBadgeTone(kind) {
   switch (kind) {
     case 'entry':
-      return 'bg-emerald-50 text-emerald-900 border-emerald-300';
+      return 'bg-emerald-100 text-emerald-950 border-emerald-400';
     case 'exit':
-      return 'bg-rose-50 text-rose-900 border-rose-300';
+      return 'bg-rose-100 text-rose-950 border-rose-400';
     case 'standby':
-      return 'bg-amber-50 text-amber-900 border-amber-300';
+      return 'bg-amber-100 text-amber-950 border-amber-400';
     case 'change':
-      return 'bg-sky-50 text-sky-900 border-sky-300';
+      return 'bg-sky-100 text-sky-950 border-sky-400';
     default:
       return 'bg-zinc-100 text-zinc-900 border-zinc-300';
   }
+}
+
+function getScaleTokens(fontScale = 'normal', isDenseAutoFit = false) {
+  if (isDenseAutoFit) {
+    if (fontScale === 'compact') {
+      return {
+        body: 'text-[8.5px] leading-tight',
+        thead: 'text-[7.5px]',
+        section: 'text-[8.5px]',
+        qNum: 'text-[11.5px]',
+        time: 'text-[8.5px]',
+        target: 'text-[9px]',
+        badge: 'text-[7.5px] px-1 py-[2px]',
+        badgeIcon: 'w-2.5 h-2.5',
+        detail: 'text-[8px]',
+        note: 'text-[8px]',
+        cellPad: 'px-1 py-0.5',
+        qColW: 'w-[38px]',
+        timeColW: 'w-[48px]',
+        lxColW: 'w-[32px]',
+        triggerColW: 'w-[120px]'
+      };
+    }
+    if (fontScale === 'large') {
+      return {
+        body: 'text-[10.5px] leading-snug',
+        thead: 'text-[8.5px]',
+        section: 'text-[10px]',
+        qNum: 'text-[14.5px]',
+        time: 'text-[10.5px]',
+        target: 'text-[11px]',
+        badge: 'text-[9px] px-1.5 py-[2.5px]',
+        badgeIcon: 'w-3 h-3',
+        detail: 'text-[9.5px]',
+        note: 'text-[9px]',
+        cellPad: 'px-1.5 py-1.5',
+        qColW: 'w-[44px]',
+        timeColW: 'w-[56px]',
+        lxColW: 'w-[36px]',
+        triggerColW: 'w-[138px]'
+      };
+    }
+    return {
+      body: 'text-[9.5px] leading-tight',
+      thead: 'text-[8px]',
+      section: 'text-[9px]',
+      qNum: 'text-[13px]',
+      time: 'text-[9.5px]',
+      target: 'text-[10px]',
+      badge: 'text-[8.5px] px-1 py-[2px]',
+      badgeIcon: 'w-2.5 h-2.5',
+      detail: 'text-[8.5px]',
+      note: 'text-[8.5px]',
+      cellPad: 'px-1 py-1',
+      qColW: 'w-[42px]',
+      timeColW: 'w-[52px]',
+      lxColW: 'w-[34px]',
+      triggerColW: 'w-[128px]'
+    };
+  }
+
+  if (fontScale === 'compact') {
+    return {
+      body: 'text-[9.5px] leading-tight',
+      thead: 'text-[8px]',
+      section: 'text-[9px]',
+      qNum: 'text-[13px]',
+      time: 'text-[9.5px]',
+      target: 'text-[10px]',
+      badge: 'text-[8.5px] px-1.5 py-[2.5px]',
+      badgeIcon: 'w-2.5 h-2.5',
+      detail: 'text-[8.5px]',
+      note: 'text-[8.5px]',
+      cellPad: 'px-1.5 py-1',
+      qColW: 'w-[44px]',
+      timeColW: 'w-[54px]',
+      lxColW: 'w-[38px]',
+      triggerColW: 'w-[160px]'
+    };
+  }
+
+  if (fontScale === 'large') {
+    return {
+      body: 'text-[13px] leading-snug',
+      thead: 'text-[10px]',
+      section: 'text-[11.5px]',
+      qNum: 'text-[18px]',
+      time: 'text-[12.5px]',
+      target: 'text-[13.5px]',
+      badge: 'text-[11px] px-2 py-[3.5px]',
+      badgeIcon: 'w-3.5 h-3.5',
+      detail: 'text-[11px]',
+      note: 'text-[10.5px]',
+      cellPad: 'px-2.5 py-2',
+      qColW: 'w-[56px]',
+      timeColW: 'w-[70px]',
+      lxColW: 'w-[48px]',
+      triggerColW: 'w-[195px]'
+    };
+  }
+
+  // Normal
+  return {
+    body: 'text-[11px] leading-snug',
+    thead: 'text-[9px]',
+    section: 'text-[10px]',
+    qNum: 'text-[15px]',
+    time: 'text-[11px]',
+    target: 'text-[11.5px]',
+    badge: 'text-[9.5px] px-1.5 py-[3px]',
+    badgeIcon: 'w-3 h-3',
+    detail: 'text-[9.5px]',
+    note: 'text-[9.5px]',
+    cellPad: 'px-2 py-1.5',
+    qColW: 'w-[50px]',
+    timeColW: 'w-[62px]',
+    lxColW: 'w-[42px]',
+    triggerColW: 'w-[175px]'
+  };
 }
 
 export default function PrintSheetPreview({
@@ -58,9 +177,10 @@ export default function PrintSheetPreview({
   orientation = 'landscape',
   fontScale = 'normal',
   colorFormat = 'swatch_frame_code',
+  coverStyle = 'complete',
+  sectionFlow = 'keep_together',
   includeCoverPage = false,
   includeTechSheet = false,
-  breakPerSection = false,
   includeInternalContacts = false,
   visiblePrintCols = DEFAULT_VISIBLE_COLS,
   onToggleSectionPageBreak,
@@ -70,6 +190,7 @@ export default function PrintSheetPreview({
   const { lang } = useLang();
   const te = (key, vars) => translateWithDict(lang, key, vars);
   const cols = { ...DEFAULT_VISIBLE_COLS, ...(visiblePrintCols || {}) };
+  const [hoveredCutKey, setHoveredCutKey] = useState(null);
 
   const allSpots = project.spots || [];
   const characters = project.characters || [];
@@ -143,7 +264,7 @@ export default function PrintSheetPreview({
         orientation,
         fontScale,
         docType: 'master',
-        breakPerSection,
+        sectionFlow,
         cols
       });
 
@@ -187,7 +308,7 @@ export default function PrintSheetPreview({
           orientation,
           fontScale,
           docType: 'individual',
-          breakPerSection,
+          sectionFlow,
           cols
         });
 
@@ -220,7 +341,7 @@ export default function PrintSheetPreview({
     paperSize,
     orientation,
     fontScale,
-    breakPerSection,
+    sectionFlow,
     cols.notes,
     cols.fsNote
   ]);
@@ -254,7 +375,7 @@ export default function PrintSheetPreview({
   const renderPageFooter = (pageNum, spreadLabel = '') => (
     <div className="mt-4 pt-2 border-t border-zinc-300 flex items-center justify-between text-[9px] text-zinc-500">
       <span>
-        SpotCue · {project.title} ({versionLabel})
+        SpotCue · {project.title} · {te('print.metaVersion')} {versionLabel}
         {spreadLabel ? ` · ${te('print.sheetSpreadBadge', { code: spreadLabel })}` : ''}
       </span>
       <span className="font-mono font-semibold text-zinc-700">
@@ -283,6 +404,47 @@ export default function PrintSheetPreview({
     );
   };
 
+  const renderExternalCutHandle = ({ cutKey, isActive, onClick }) => {
+    const isHovered = hoveredCutKey === cutKey;
+    const tableSpanPx = Math.max(200, paperDims.widthPx - 40);
+    return (
+      <>
+        <button
+          type="button"
+          onClick={onClick}
+          onMouseEnter={() => setHoveredCutKey(cutKey)}
+          onMouseLeave={() => setHoveredCutKey((prev) => (prev === cutKey ? null : prev))}
+          onFocus={() => setHoveredCutKey(cutKey)}
+          onBlur={() => setHoveredCutKey((prev) => (prev === cutKey ? null : prev))}
+          title={isActive ? te('print.manualBreakActiveHint') : te('print.cutHereHint')}
+          aria-label={isActive ? te('print.manualBreakActiveHint') : te('print.cutHereHint')}
+          className={`no-print print:hidden absolute -left-[48px] -top-[10px] z-30 inline-flex items-center justify-center w-6 h-5 rounded border transition-all shadow-md ${
+            isActive
+              ? 'opacity-100 bg-[#0A84FF] border-[#0A84FF] text-white hover:bg-[#409CFF]'
+              : 'opacity-0 group-hover/cutrow:opacity-100 focus:opacity-100 bg-zinc-900/95 border-zinc-700 text-zinc-400 hover:bg-[#0A84FF] hover:border-[#0A84FF] hover:text-white'
+          }`}
+        >
+          <Scissors className="w-3 h-3" />
+        </button>
+
+        {(isHovered || isActive) && (
+          <div
+            aria-hidden="true"
+            style={{ width: `${tableSpanPx}px` }}
+            className={`no-print print:hidden pointer-events-none absolute top-0 left-0 -translate-y-1/2 z-20 flex items-center ${
+              isHovered ? 'opacity-100' : 'opacity-85'
+            }`}
+          >
+            <div className="w-full border-t-2 border-dashed border-[#0A84FF]" />
+            <span className="absolute left-2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-[#0A84FF] text-white text-[8.5px] font-bold uppercase tracking-wider shadow-sm whitespace-nowrap">
+              ✂ {isActive ? te('print.manualBreakActiveHint') : te('print.cutHereHint')}
+            </span>
+          </div>
+        )}
+      </>
+    );
+  };
+
   const renderCuePage = (page, pageNum) => {
     const isMaster = page.docType === 'master';
     const spotsToShow = page.spots || [];
@@ -295,30 +457,7 @@ export default function PrintSheetPreview({
       masterLayoutMode === 'autofit' &&
       spotsToShow.length > paperDims.maxSpotsPerSheet;
 
-    const fontClass = isDenseAutoFit
-      ? 'text-[9px] leading-tight'
-      : fontScale === 'compact'
-        ? 'text-[9.5px] leading-tight'
-        : fontScale === 'large'
-          ? 'text-[12.5px] leading-snug'
-          : 'text-[10.5px] leading-snug';
-
-    const cellPad = isDenseAutoFit
-      ? 'px-1 py-1'
-      : fontScale === 'compact'
-        ? 'px-1.5 py-1'
-        : fontScale === 'large'
-          ? 'px-2.5 py-2'
-          : 'px-2 py-1.5';
-
-    const qNumTextClass = isDenseAutoFit
-      ? 'text-[11px]'
-      : fontScale === 'compact'
-        ? 'text-[11.5px]'
-        : fontScale === 'large'
-          ? 'text-[15px]'
-          : 'text-[13px]';
-
+    const st = getScaleTokens(fontScale, isDenseAutoFit);
     const showTriggerOrNotesCol = isMaster ? cols.trigger || cols.notes : cols.trigger;
 
     const totalColSpan =
@@ -344,7 +483,7 @@ export default function PrintSheetPreview({
       <div
         key={`page-cues-${pageNum}`}
         style={{ width: `${paperDims.widthPx}px`, minHeight: `${paperDims.heightPx}px` }}
-        className={`print-page print-sheet-root mx-auto bg-white text-zinc-900 rounded-md shadow-xl border border-zinc-300 p-5 flex flex-col justify-between box-border ${fontClass}`}
+        className={`print-page print-sheet-root mx-auto bg-white text-zinc-900 rounded-md shadow-xl border border-zinc-300 p-5 flex flex-col justify-between box-border ${st.body}`}
       >
         <div>
           {page.isFirstCuePage ? (
@@ -484,7 +623,9 @@ export default function PrintSheetPreview({
                 )}
               </div>
               <div className="flex items-center gap-3 font-mono">
-                <span>{versionLabel}</span>
+                <span>
+                  {te('print.metaVersion')} {versionLabel}
+                </span>
                 <span>{activeCastName}</span>
                 <span className="font-bold text-zinc-900">
                   {te('print.pageOf', { current: pageNum, total: totalPages })}
@@ -499,40 +640,26 @@ export default function PrintSheetPreview({
             }`}
           >
             <thead>
-              <tr className="bg-zinc-900 text-white text-[8.5px] uppercase tracking-wider">
-                <th
-                  className={`border border-zinc-700 ${cellPad} text-left ${
-                    isDenseAutoFit ? 'w-[42px]' : 'w-[50px]'
-                  }`}
-                >
+              <tr className={`bg-zinc-900 text-white ${st.thead} uppercase tracking-wider`}>
+                <th className={`border border-zinc-700 ${st.cellPad} text-left ${st.qColW}`}>
                   {te('print.colQ')}
                 </th>
                 {cols.time && (
                   <th
-                    className={`border border-zinc-700 ${cellPad} text-left ${
-                      isDenseAutoFit ? 'w-[50px]' : 'w-[62px]'
-                    }`}
+                    className={`border border-zinc-700 ${st.cellPad} text-left ${st.timeColW}`}
                   >
                     {te('print.colTime')}
                   </th>
                 )}
                 {cols.lx && (
-                  <th
-                    className={`border border-zinc-700 ${cellPad} text-left ${
-                      isDenseAutoFit ? 'w-[34px]' : 'w-[44px]'
-                    }`}
-                  >
+                  <th className={`border border-zinc-700 ${st.cellPad} text-left ${st.lxColW}`}>
                     {te('print.colLx')}
                   </th>
                 )}
                 {showTriggerOrNotesCol && (
                   <th
-                    className={`border border-zinc-700 ${cellPad} text-left ${
-                      isMaster
-                        ? isDenseAutoFit
-                          ? 'w-[125px]'
-                          : 'w-[175px]'
-                        : 'min-w-[140px]'
+                    className={`border border-zinc-700 ${st.cellPad} text-left ${
+                      isMaster ? st.triggerColW : 'min-w-[140px]'
                     }`}
                   >
                     {cols.trigger ? te('print.colTrigger') : te('print.colNotes')}
@@ -542,21 +669,23 @@ export default function PrintSheetPreview({
                 {isMaster ? (
                   spotsToShow.map((spot) => {
                     const op = getOperatorForSpot(spot);
+                    const opLabel = op ? op.callsign || op.name : te('print.unassignedOp');
                     return (
                       <th
                         key={spot.id}
-                        className={`border border-zinc-700 ${cellPad} text-left`}
+                        className={`border border-zinc-700 ${st.cellPad} text-left`}
                       >
-                        <div className="flex items-center justify-between gap-1 min-w-0">
-                          <span className="inline-flex items-center gap-1 font-bold truncate">
-                            <span
-                              className="w-2 h-2 rounded-full shrink-0"
-                              style={{ backgroundColor: spot.accent }}
-                            />
-                            <span>{spot.name}</span>
+                        <div className="flex items-center justify-start gap-1.5 min-w-0">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: spot.accent }}
+                          />
+                          <span className="font-extrabold text-white shrink-0">
+                            {spot.name}
                           </span>
-                          <span className="text-[8px] font-normal text-zinc-300 truncate">
-                            {op ? op.callsign || op.name : te('print.unassignedOp')}
+                          <span className="text-zinc-500 shrink-0">·</span>
+                          <span className="normal-case font-medium text-zinc-300 truncate">
+                            {opLabel}
                           </span>
                         </div>
                       </th>
@@ -564,34 +693,34 @@ export default function PrintSheetPreview({
                   })
                 ) : (
                   <>
-                    <th className={`border border-zinc-700 ${cellPad} text-left w-[96px]`}>
+                    <th className={`border border-zinc-700 ${st.cellPad} text-left w-[104px]`}>
                       {te('print.colCmd')}
                     </th>
-                    <th className={`border border-zinc-700 ${cellPad} text-left`}>
+                    <th className={`border border-zinc-700 ${st.cellPad} text-left`}>
                       {te('print.colTarget')}
                     </th>
                     {cols.pos && (
-                      <th className={`border border-zinc-700 ${cellPad} text-left w-[52px]`}>
+                      <th className={`border border-zinc-700 ${st.cellPad} text-left w-[52px]`}>
                         {te('print.colPos')}
                       </th>
                     )}
                     {cols.int && (
-                      <th className={`border border-zinc-700 ${cellPad} text-left w-[48px]`}>
+                      <th className={`border border-zinc-700 ${st.cellPad} text-left w-[48px]`}>
                         {te('print.colInt')}
                       </th>
                     )}
                     {cols.size && (
-                      <th className={`border border-zinc-700 ${cellPad} text-left w-[80px]`}>
+                      <th className={`border border-zinc-700 ${st.cellPad} text-left w-[80px]`}>
                         {te('print.colSize')}
                       </th>
                     )}
                     {cols.color && (
-                      <th className={`border border-zinc-700 ${cellPad} text-left w-[95px]`}>
+                      <th className={`border border-zinc-700 ${st.cellPad} text-left w-[98px]`}>
                         {te('print.colColor')}
                       </th>
                     )}
                     {cols.notes && (
-                      <th className={`border border-zinc-700 ${cellPad} text-left`}>
+                      <th className={`border border-zinc-700 ${st.cellPad} text-left`}>
                         {te('print.colNotes')}
                       </th>
                     )}
@@ -604,36 +733,31 @@ export default function PrintSheetPreview({
               {page.items.map((item, itemIdx) => {
                 if (item.type === 'section') {
                   const sec = item.section;
+                  const canCutSection =
+                    !isReadOnly &&
+                    Boolean(onToggleSectionPageBreak) &&
+                    !item.continued &&
+                    !(page.isFirstCuePage && itemIdx === 0);
+                  const secCutKey = `sec-${sec.id}-${pageNum}`;
                   return (
                     <tr
                       key={`sec-${sec.id}-${itemIdx}`}
-                      className="print-section-header bg-zinc-200 border-y border-zinc-400"
+                      className="group/cutrow print-section-header bg-zinc-200 border-y border-zinc-400"
                     >
                       <td
                         colSpan={totalColSpan}
-                        className="px-2 py-1 text-[9.5px] font-black uppercase tracking-wider text-zinc-800"
+                        className={`relative px-2 py-1 ${st.section} font-black uppercase tracking-wider text-zinc-800`}
                       >
-                        <div className="flex items-center justify-between">
-                          <span>
-                            {sec.title}
-                            {item.continued ? ' (cont.)' : ''}
-                          </span>
-                          {!isReadOnly && onToggleSectionPageBreak && !item.continued && (
-                            <button
-                              type="button"
-                              onClick={() => onToggleSectionPageBreak(sec.id)}
-                              title={te('print.togglePageBreak')}
-                              className={`print:hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold transition-colors ${
-                                sec.pageBreakBefore
-                                  ? 'bg-zinc-900 text-white'
-                                  : 'bg-white/80 text-zinc-600 hover:bg-white border border-zinc-300'
-                              }`}
-                            >
-                              <Scissors className="w-2.5 h-2.5" />
-                              {sec.pageBreakBefore ? te('print.pageBreakActive') : ''}
-                            </button>
-                          )}
-                        </div>
+                        {canCutSection &&
+                          renderExternalCutHandle({
+                            cutKey: secCutKey,
+                            isActive: Boolean(sec.pageBreakBefore),
+                            onClick: () => onToggleSectionPageBreak(sec.id)
+                          })}
+                        <span>
+                          {sec.title}
+                          {item.continued ? ' (cont.)' : ''}
+                        </span>
                       </td>
                     </tr>
                   );
@@ -645,6 +769,11 @@ export default function PrintSheetPreview({
                 const isStandbyRow = spotsToShow.some(
                   (sp) => cue.spots?.[sp.id]?.cmd === 'standby'
                 );
+                const canCutCue =
+                  !isReadOnly &&
+                  Boolean(onToggleCuePageBreak) &&
+                  !(page.isFirstCuePage && itemIdx <= 1 && page.items[0]?.type === 'section');
+                const cueCutKey = `cue-${cue.id}-${pageNum}`;
 
                 const flagBorderClass =
                   cue.flag === 'critical'
@@ -656,37 +785,27 @@ export default function PrintSheetPreview({
                 return (
                   <tr
                     key={cue.id}
-                    className={`print-cue-row border-b border-zinc-300 ${
+                    className={`group/cutrow print-cue-row border-b border-zinc-300 ${
                       isStandbyRow ? 'bg-amber-50/70' : 'even:bg-zinc-50/70'
                     }`}
                   >
-                    {/* Q# with full-height left flag stripe */}
+                    {/* Q# with full-height left flag stripe & external cut handle outside paper */}
                     <td
-                      className={`border border-zinc-300 ${flagBorderClass} ${cellPad} font-mono font-black text-zinc-950 align-top whitespace-nowrap`}
+                      className={`relative border border-zinc-300 ${flagBorderClass} ${st.cellPad} font-mono font-black text-zinc-950 align-top whitespace-nowrap`}
                     >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className={`${qNumTextClass} leading-none`}>{cue.num}</span>
-                        {!isReadOnly && onToggleCuePageBreak && (
-                          <button
-                            type="button"
-                            onClick={() => onToggleCuePageBreak(cue.id)}
-                            title={te('print.togglePageBreak')}
-                            className={`print:hidden p-0.5 rounded transition-colors ${
-                              cue.pageBreakBefore
-                                ? 'bg-zinc-900 text-white'
-                                : 'text-zinc-400 hover:text-zinc-700'
-                            }`}
-                          >
-                            <Scissors className="w-2.5 h-2.5" />
-                          </button>
-                        )}
-                      </div>
+                      {canCutCue &&
+                        renderExternalCutHandle({
+                          cutKey: cueCutKey,
+                          isActive: Boolean(cue.pageBreakBefore),
+                          onClick: () => onToggleCuePageBreak(cue.id)
+                        })}
+                      <span className={`${st.qNum} leading-none block`}>{cue.num}</span>
                     </td>
 
                     {/* Timecode: neutral crisp dark + subtle REL badge only when relative */}
                     {cols.time && (
                       <td
-                        className={`border border-zinc-300 ${cellPad} font-mono tabular-nums font-semibold text-zinc-900 align-top whitespace-nowrap`}
+                        className={`border border-zinc-300 ${st.cellPad} ${st.time} font-mono tabular-nums font-semibold text-zinc-900 align-top whitespace-nowrap`}
                       >
                         <div>{cue.timecode || '—'}</div>
                         {cue.timeMode === 'rel' && cue.timecode && (
@@ -700,7 +819,7 @@ export default function PrintSheetPreview({
                     {/* LX Cue */}
                     {cols.lx && (
                       <td
-                        className={`border border-zinc-300 ${cellPad} font-mono text-zinc-700 align-top whitespace-nowrap`}
+                        className={`border border-zinc-300 ${st.cellPad} font-mono text-zinc-700 align-top whitespace-nowrap`}
                       >
                         {cue.lxQ || '—'}
                       </td>
@@ -709,12 +828,12 @@ export default function PrintSheetPreview({
                     {/* Visual / Trigger (+ Inline Cue Notes in Master mode) */}
                     {showTriggerOrNotesCol && (
                       <td
-                        className={`border border-zinc-300 ${cellPad} text-zinc-900 align-top break-words`}
+                        className={`border border-zinc-300 ${st.cellPad} text-zinc-900 align-top break-words`}
                       >
                         {cols.trigger && (
                           <div>
                             {cue.isVisual && (
-                              <span className="inline-block mr-1 px-1 py-0.2 bg-sky-100 border border-sky-300 text-sky-900 text-[7.5px] font-bold uppercase rounded">
+                              <span className="inline-block mr-1 px-1 py-[1px] bg-sky-100 border border-sky-300 text-sky-900 text-[7.5px] font-bold uppercase rounded align-middle">
                                 VIS
                               </span>
                             )}
@@ -722,7 +841,9 @@ export default function PrintSheetPreview({
                           </div>
                         )}
                         {isMaster && cols.notes && cue.notes && (
-                          <div className="text-[9px] italic text-zinc-600 border-l-2 border-zinc-300 pl-1.5 mt-1 leading-snug">
+                          <div
+                            className={`${st.note} italic text-zinc-600 border-l-2 border-zinc-300 pl-1.5 mt-1 leading-snug`}
+                          >
                             {cue.notes}
                           </div>
                         )}
@@ -744,10 +865,10 @@ export default function PrintSheetPreview({
                           return (
                             <td
                               key={spot.id}
-                              className={`border border-zinc-300 ${cellPad} align-top`}
+                              className={`border border-zinc-300 ${st.cellPad} align-top`}
                             >
                               {cols.fsNote && state.spotNotes ? (
-                                <div className="text-[8.5px] italic text-zinc-500">
+                                <div className={`${st.note} italic text-zinc-500`}>
                                   {state.spotNotes}
                                 </div>
                               ) : (
@@ -767,9 +888,9 @@ export default function PrintSheetPreview({
                             return (
                               <td
                                 key={spot.id}
-                                className={`border border-zinc-300 ${cellPad} align-top`}
+                                className={`border border-zinc-300 ${st.cellPad} align-top`}
                               >
-                                <div className="text-[8.5px] text-zinc-500">
+                                <div className={`${st.detail} text-zinc-500`}>
                                   <span className="font-mono font-semibold">↓</span>{' '}
                                   <span className="font-semibold text-zinc-700">
                                     {resolveTargetLabel(state.target)}
@@ -794,9 +915,9 @@ export default function PrintSheetPreview({
                           return (
                             <td
                               key={spot.id}
-                              className={`border border-zinc-300 ${cellPad} align-top`}
+                              className={`border border-zinc-300 ${st.cellPad} align-top`}
                             >
-                              <div className="text-[8.5px] text-zinc-400 truncate">
+                              <div className={`${st.detail} text-zinc-400 truncate`}>
                                 ↓ {resolveTargetLabel(state.target)}
                               </div>
                             </td>
@@ -816,32 +937,39 @@ export default function PrintSheetPreview({
                         return (
                           <td
                             key={spot.id}
-                            className={`border border-zinc-300 ${cellPad} align-top break-words`}
+                            className={`border border-zinc-300 ${st.cellPad} align-top break-words`}
                           >
                             <div className="space-y-0.5">
-                              <div className="flex items-center gap-1 flex-wrap">
+                              <div className="flex items-center gap-1.5 flex-wrap">
                                 <span
-                                  className={`inline-flex items-center gap-0.5 font-bold uppercase text-[8.5px] px-1 py-0.2 rounded border leading-tight ${getCommandBadgeTone(
+                                  className={`inline-flex items-center justify-center gap-1 rounded border font-extrabold uppercase tracking-wide leading-none whitespace-nowrap ${st.badge} ${getCommandBadgeTone(
                                     state.kind
                                   )}`}
                                 >
-                                  <CommandIcon cmd={state.cmd} className="w-2.5 h-2.5 shrink-0" />
-                                  <span>{te(`commands.${state.cmd}`)}</span>
+                                  <CommandIcon
+                                    cmd={state.cmd}
+                                    className={`${st.badgeIcon} shrink-0 block`}
+                                  />
+                                  <span className="leading-none">
+                                    {te(`commands.${state.cmd}`)}
+                                  </span>
                                 </span>
                                 {state.target && (
-                                  <span className="font-bold text-zinc-950">
+                                  <span className={`font-bold text-zinc-950 ${st.target} leading-tight`}>
                                     {resolveTargetLabel(state.target)}
                                   </span>
                                 )}
                                 {state.time && (
-                                  <span className="text-[8.5px] font-mono text-zinc-600">
+                                  <span className={`${st.detail} font-mono text-zinc-600 leading-none`}>
                                     ({state.time})
                                   </span>
                                 )}
                               </div>
 
                               {(detailTokens.length > 0 || showColor) && (
-                                <div className="text-[9px] text-zinc-700 flex items-center gap-x-1.5 gap-y-0.5 flex-wrap">
+                                <div
+                                  className={`${st.detail} text-zinc-700 flex items-center gap-x-1.5 gap-y-0.5 flex-wrap`}
+                                >
                                   {detailTokens.length > 0 && (
                                     <span className="font-medium">
                                       {detailTokens.join(' · ')}
@@ -858,7 +986,7 @@ export default function PrintSheetPreview({
                               )}
 
                               {cols.fsNote && state.spotNotes && (
-                                <div className="text-[8.5px] italic text-zinc-600 leading-snug">
+                                <div className={`${st.note} italic text-zinc-600 leading-snug`}>
                                   {state.spotNotes}
                                 </div>
                               )}
@@ -882,17 +1010,22 @@ export default function PrintSheetPreview({
 
                         return (
                           <>
-                            <td className={`border border-zinc-300 ${cellPad} align-top whitespace-nowrap`}>
+                            <td className={`border border-zinc-300 ${st.cellPad} align-top whitespace-nowrap`}>
                               {state.cmd ? (
                                 <span
-                                  className={`inline-flex items-center gap-0.5 font-bold uppercase text-[8.5px] px-1 py-0.5 rounded border ${getCommandBadgeTone(
+                                  className={`inline-flex items-center justify-center gap-1 rounded border font-extrabold uppercase tracking-wide leading-none whitespace-nowrap ${st.badge} ${getCommandBadgeTone(
                                     state.kind
                                   )}`}
                                 >
-                                  <CommandIcon cmd={state.cmd} className="w-2.5 h-2.5 shrink-0" />
-                                  <span>{te(`commands.${state.cmd}`)}</span>
+                                  <CommandIcon
+                                    cmd={state.cmd}
+                                    className={`${st.badgeIcon} shrink-0 block`}
+                                  />
+                                  <span className="leading-none">
+                                    {te(`commands.${state.cmd}`)}
+                                  </span>
                                   {state.time ? (
-                                    <span className="font-mono font-semibold ml-0.5">
+                                    <span className="font-mono font-semibold ml-0.5 leading-none">
                                       {state.time}
                                     </span>
                                   ) : null}
@@ -905,11 +1038,11 @@ export default function PrintSheetPreview({
                             </td>
 
                             <td
-                              className={`border border-zinc-300 ${cellPad} align-top ${
+                              className={`border border-zinc-300 ${st.cellPad} align-top ${
                                 isTracking
                                   ? 'text-zinc-400'
                                   : state.changed.target
-                                    ? 'font-bold text-zinc-950'
+                                    ? `font-bold text-zinc-950 ${st.target}`
                                     : 'text-zinc-400'
                               }`}
                             >
@@ -922,7 +1055,7 @@ export default function PrintSheetPreview({
 
                             {cols.pos && (
                               <td
-                                className={`border border-zinc-300 ${cellPad} align-top font-mono ${
+                                className={`border border-zinc-300 ${st.cellPad} align-top font-mono ${
                                   isTracking
                                     ? 'text-zinc-400'
                                     : state.changed.pos
@@ -942,7 +1075,7 @@ export default function PrintSheetPreview({
 
                             {cols.int && (
                               <td
-                                className={`border border-zinc-300 ${cellPad} align-top font-mono ${
+                                className={`border border-zinc-300 ${st.cellPad} align-top font-mono ${
                                   isTracking
                                     ? 'text-zinc-400'
                                     : state.changed.intensity
@@ -965,7 +1098,7 @@ export default function PrintSheetPreview({
 
                             {cols.size && (
                               <td
-                                className={`border border-zinc-300 ${cellPad} align-top ${
+                                className={`border border-zinc-300 ${st.cellPad} align-top ${
                                   isTracking
                                     ? 'text-zinc-400'
                                     : state.changed.size
@@ -985,7 +1118,7 @@ export default function PrintSheetPreview({
 
                             {cols.color && (
                               <td
-                                className={`border border-zinc-300 ${cellPad} align-top ${
+                                className={`border border-zinc-300 ${st.cellPad} align-top ${
                                   isTracking
                                     ? 'text-zinc-400'
                                     : state.changed.color || state.changed.modifiers
@@ -1010,7 +1143,7 @@ export default function PrintSheetPreview({
 
                             {cols.notes && (
                               <td
-                                className={`border border-zinc-300 ${cellPad} align-top text-zinc-600 italic`}
+                                className={`border border-zinc-300 ${st.cellPad} align-top text-zinc-600 italic ${st.note}`}
                               >
                                 {[cue.notes, cols.fsNote ? state.spotNotes : '']
                                   .filter(Boolean)
@@ -1048,6 +1181,7 @@ export default function PrintSheetPreview({
               lang={lang}
               paperDims={paperDims}
               orientation={orientation}
+              coverStyle={coverStyle}
               versionLabel={versionLabel}
               isSealed={isSealed}
               todayStr={todayStr}
@@ -1062,6 +1196,7 @@ export default function PrintSheetPreview({
             <PrintTechSheetPage
               key={`page-tech-${pageNum}`}
               project={project}
+              operators={operators}
               lang={lang}
               paperDims={paperDims}
               versionLabel={versionLabel}

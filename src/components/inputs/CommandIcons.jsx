@@ -148,9 +148,9 @@ export function CommandIcon({ cmd, className = 'w-3.5 h-3.5 shrink-0' }) {
     case 'adjust':
       return (
         <svg viewBox="0 0 16 16" fill="none" className={className} aria-hidden="true">
-          <path d="M2.5 5 H13.5 M2.5 11 H13.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-          <circle cx="6" cy="5" r="2" fill="#09090B" stroke="currentColor" strokeWidth="1.6" />
-          <circle cx="10.5" cy="11" r="2" fill="#09090B" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M2.5 5 H13.5 M2.5 11 H13.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="6" cy="5" r="1.8" fill="currentColor" />
+          <circle cx="10.5" cy="11" r="1.8" fill="currentColor" />
         </svg>
       );
     default:

@@ -856,6 +856,55 @@ export default function UserDefaultsView({
               </div>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-zinc-800">
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-zinc-400">
+                  {t('print.sectionFlowLabel')}
+                </label>
+                <SegmentedControl
+                  fullWidth
+                  size="sm"
+                  value={draft.printOptions.sectionFlow || 'keep_together'}
+                  onChange={(val) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      printOptions: {
+                        ...prev.printOptions,
+                        sectionFlow: val,
+                        breakPerSection: val === 'per_section'
+                      }
+                    }))
+                  }
+                  options={[
+                    { value: 'keep_together', label: t('print.flowKeepTogether') },
+                    { value: 'continuous', label: t('print.flowContinuous') },
+                    { value: 'per_section', label: t('print.flowPerSection') }
+                  ]}
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-[11px] font-semibold text-zinc-400">
+                  {t('print.coverStyleLabel')}
+                </label>
+                <SegmentedControl
+                  fullWidth
+                  size="sm"
+                  value={draft.printOptions.coverStyle || 'complete'}
+                  onChange={(val) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      printOptions: { ...prev.printOptions, coverStyle: val }
+                    }))
+                  }
+                  options={[
+                    { value: 'minimal', label: t('print.coverStyleMinimal') },
+                    { value: 'complete', label: t('print.coverStyleComplete') }
+                  ]}
+                />
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center gap-5 pt-2 border-t border-zinc-800">
               <ToggleSwitch
                 checked={draft.printOptions.includeCoverPage}
@@ -876,16 +925,6 @@ export default function UserDefaultsView({
                   }))
                 }
                 label={t('print.includeTechSheet')}
-              />
-              <ToggleSwitch
-                checked={draft.printOptions.breakPerSection}
-                onChange={(val) =>
-                  setDraft((prev) => ({
-                    ...prev,
-                    printOptions: { ...prev.printOptions, breakPerSection: val }
-                  }))
-                }
-                label={t('print.breakPerSection')}
               />
             </div>
           </SettingsSection>

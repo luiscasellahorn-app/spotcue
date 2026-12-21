@@ -120,9 +120,19 @@ export function resolveDefaultPresets(userDefaults = null) {
       )
         ? ud.printOptions.colorFormat
         : 'swatch_frame_code',
+      coverStyle: ud.printOptions?.coverStyle === 'minimal' ? 'minimal' : 'complete',
+      sectionFlow: ['keep_together', 'continuous', 'per_section'].includes(
+        ud.printOptions?.sectionFlow
+      )
+        ? ud.printOptions.sectionFlow
+        : ud.printOptions?.breakPerSection === true
+          ? 'per_section'
+          : 'keep_together',
       includeCoverPage: Boolean(ud.printOptions?.includeCoverPage),
       includeTechSheet: Boolean(ud.printOptions?.includeTechSheet),
-      breakPerSection: Boolean(ud.printOptions?.breakPerSection),
+      breakPerSection:
+        ud.printOptions?.sectionFlow === 'per_section' ||
+        (!ud.printOptions?.sectionFlow && Boolean(ud.printOptions?.breakPerSection)),
       includeInternalContacts: Boolean(ud.printOptions?.includeInternalContacts),
       visiblePrintCols: {
         ...DEFAULT_PRINT_VISIBLE_COLS,

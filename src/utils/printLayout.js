@@ -11,36 +11,36 @@ export const PAPER_SIZES = Object.freeze([
     id: 'a4',
     label: 'A4',
     dimLabel: '210 × 297 mm',
-    portrait: { widthPx: 794, heightPx: 1123, cssSize: 'A4 portrait', baseUnits: 34, maxSpots: 2 },
-    landscape: { widthPx: 1123, heightPx: 794, cssSize: 'A4 landscape', baseUnits: 22, maxSpots: 4 }
+    portrait: { widthPx: 794, heightPx: 1123, cssSize: 'A4 portrait', baseUnits: 28.5, maxSpots: 2 },
+    landscape: { widthPx: 1123, heightPx: 794, cssSize: 'A4 landscape', baseUnits: 19.2, maxSpots: 4 }
   },
   {
     id: 'letter',
     label: 'Letter',
     dimLabel: '8.5 × 11 in',
-    portrait: { widthPx: 816, heightPx: 1056, cssSize: 'letter portrait', baseUnits: 32, maxSpots: 2 },
-    landscape: { widthPx: 1056, heightPx: 816, cssSize: 'letter landscape', baseUnits: 21, maxSpots: 4 }
+    portrait: { widthPx: 816, heightPx: 1056, cssSize: 'letter portrait', baseUnits: 26.5, maxSpots: 2 },
+    landscape: { widthPx: 1056, heightPx: 816, cssSize: 'letter landscape', baseUnits: 19.8, maxSpots: 4 }
   },
   {
     id: 'legal',
     label: 'Legal',
     dimLabel: '8.5 × 14 in',
-    portrait: { widthPx: 816, heightPx: 1344, cssSize: 'legal portrait', baseUnits: 42, maxSpots: 2 },
-    landscape: { widthPx: 1344, heightPx: 816, cssSize: 'legal landscape', baseUnits: 21, maxSpots: 5 }
+    portrait: { widthPx: 816, heightPx: 1344, cssSize: 'legal portrait', baseUnits: 34.5, maxSpots: 2 },
+    landscape: { widthPx: 1344, heightPx: 816, cssSize: 'legal landscape', baseUnits: 19.8, maxSpots: 5 }
   },
   {
     id: 'oficio',
     label: 'Oficio',
     dimLabel: '216 × 330 mm',
-    portrait: { widthPx: 816, heightPx: 1247, cssSize: '216mm 330mm', baseUnits: 39, maxSpots: 2 },
-    landscape: { widthPx: 1247, heightPx: 816, cssSize: '330mm 216mm', baseUnits: 21, maxSpots: 5 }
+    portrait: { widthPx: 816, heightPx: 1247, cssSize: '216mm 330mm', baseUnits: 31.8, maxSpots: 2 },
+    landscape: { widthPx: 1247, heightPx: 816, cssSize: '330mm 216mm', baseUnits: 19.8, maxSpots: 5 }
   },
   {
     id: 'a3',
     label: 'A3',
     dimLabel: '297 × 420 mm',
-    portrait: { widthPx: 1123, heightPx: 1587, cssSize: 'A3 portrait', baseUnits: 48, maxSpots: 4 },
-    landscape: { widthPx: 1587, heightPx: 1123, cssSize: 'A3 landscape', baseUnits: 32, maxSpots: 6 }
+    portrait: { widthPx: 1123, heightPx: 1587, cssSize: 'A3 portrait', baseUnits: 41.0, maxSpots: 4 },
+    landscape: { widthPx: 1587, heightPx: 1123, cssSize: 'A3 landscape', baseUnits: 28.5, maxSpots: 6 }
   }
 ]);
 
@@ -49,6 +49,14 @@ export const PAPER_SPECS = Object.freeze(
 );
 
 export const VALID_PAPER_IDS = Object.freeze(PAPER_SIZES.map((p) => p.id));
+
+export const SECTION_FLOW_MODES = Object.freeze([
+  'keep_together',
+  'continuous',
+  'per_section'
+]);
+
+export const COVER_STYLE_MODES = Object.freeze(['minimal', 'complete']);
 
 export function getPaperDimensions(paperSize = 'a4', orientation = 'landscape') {
   const spec = PAPER_SPECS[paperSize] || PAPER_SPECS.a4;
@@ -398,7 +406,8 @@ export function computePrintSpotCellState(
 }
 
 /**
- * Paginates ordered cues into discrete pages sized to paper dimensions and font scale.
+ * Paginates ordered cues into discrete pages sized to paper dimensions, font scale,
+ * and Section Flow mode ('keep_together' | 'continuous' | 'per_section').
  */
 export function paginateCuesForPrint({
   cues = [],
@@ -408,19 +417,53 @@ export function paginateCuesForPrint({
   orientation = 'landscape',
   fontScale = 'normal',
   docType = 'master',
+  sectionFlow = 'keep_together',
   breakPerSection = false,
   cols = {}
 }) {
+  const effectiveFlow = SECTION_FLOW_MODES.includes(sectionFlow)
+    ? sectionFlow
+    : breakPerSection
+      ? 'per_section'
+      : 'keep_together';
+
   const { baseUnits } = getPaperDimensions(paperSize, orientation);
-  const scaleMult = fontScale === 'compact' ? 1.22 : fontScale === 'large' ? 0.78 : 1.0;
-  const maxUnits = baseUnits * scaleMult;
-  const firstHeaderCost = docType === 'individual' ? 6.5 : 4.5;
-  const runningHeaderCost = 1.6;
+  const maxUnits = baseUnits;
+  const rowScale = fontScale === 'compact' ? 0.8 : fontScale === 'large' ? 1.28 : 1.0;
+  const firstHeaderCost = docType === 'individual' ? 3.8 : 2.4;
+  const runningHeaderCost = 1.55;
+  const secHeaderCost = 0.78 * rowScale;
+
+  const computeCueCost = (cue) => {
+    const hasNotes = cols.notes && Boolean(cue.notes);
+    const hasSpotNote =
+      cols.fsNote && (spots || []).some((s) => Boolean(cue.spots?.[s.id]?.spotNotes));
+    const triggerLong = Boolean(cue.trigger && cue.trigger.length > 44);
+    return (
+      (1.12 + (hasNotes ? 0.4 : 0) + (hasSpotNote ? 0.34 : 0) + (triggerLong ? 0.24 : 0)) *
+      rowScale
+    );
+  };
+
+  // Group contiguous cues by sectionId for whole-section lookahead
+  const sectionById = Object.fromEntries((sections || []).map((s) => [s.id, s]));
+  const blocks = [];
+  (cues || []).forEach((cue) => {
+    const last = blocks[blocks.length - 1];
+    if (last && last.sectionId === cue.sectionId) {
+      last.cues.push(cue);
+    } else {
+      blocks.push({
+        sectionId: cue.sectionId,
+        section: sectionById[cue.sectionId] || null,
+        cues: [cue]
+      });
+    }
+  });
 
   const pages = [];
   let currentItems = [];
   let usedUnits = firstHeaderCost;
-  let lastSectionId = null;
   let isFirstCuePage = true;
 
   const pushPage = () => {
@@ -435,60 +478,76 @@ export function paginateCuesForPrint({
     usedUnits = runningHeaderCost;
   };
 
-  const sectionById = Object.fromEntries((sections || []).map((s) => [s.id, s]));
+  blocks.forEach((block, blockIdx) => {
+    const sec = block.section;
 
-  (cues || []).forEach((cue, idx) => {
-    const sec = sectionById[cue.sectionId];
-    const isNewSection = cue.sectionId !== lastSectionId;
-
-    if (
-      idx > 0 &&
-      isNewSection &&
-      (breakPerSection || sec?.pageBreakBefore) &&
-      currentItems.length > 0
-    ) {
-      pushPage();
-    } else if (idx > 0 && cue.pageBreakBefore && currentItems.length > 0) {
-      pushPage();
+    // Decide whether to start this section on a fresh page
+    if (blockIdx > 0 && currentItems.length > 0) {
+      if (effectiveFlow === 'per_section' || sec?.pageBreakBefore) {
+        pushPage();
+      } else if (effectiveFlow === 'keep_together') {
+        // Compute cost of section header + cues up to any internal manual cue break
+        let wholeCost = sec ? secHeaderCost : 0;
+        for (let i = 0; i < block.cues.length; i += 1) {
+          if (i > 0 && block.cues[i].pageBreakBefore) break;
+          wholeCost += computeCueCost(block.cues[i]);
+        }
+        if (usedUnits + wholeCost > maxUnits) {
+          pushPage();
+        }
+      } else {
+        // 'continuous': anti-orphan guard so section header never sits alone without its first cue
+        const firstCueCost = block.cues[0] ? computeCueCost(block.cues[0]) : 0;
+        if (usedUnits + (sec ? secHeaderCost : 0) + firstCueCost > maxUnits) {
+          pushPage();
+        }
+      }
     }
 
-    const secHeaderCost = isNewSection ? 1.25 : 0;
-    const hasNotes = cols.notes && Boolean(cue.notes);
-    const hasSpotNote =
-      cols.fsNote &&
-      (spots || []).some((s) => Boolean(cue.spots?.[s.id]?.spotNotes));
-    const triggerLong = Boolean(cue.trigger && cue.trigger.length > 42);
-    const rowCost =
-      1.25 +
-      (hasNotes ? 0.55 : 0) +
-      (hasSpotNote ? 0.45 : 0) +
-      (triggerLong ? 0.3 : 0);
-
-    if (currentItems.length > 0 && usedUnits + secHeaderCost + rowCost > maxUnits) {
-      pushPage();
-      if (sec) {
-        currentItems.push({
-          type: 'section',
-          section: sec,
-          continued: true
-        });
-        usedUnits += 1.25;
-      }
-    } else if (isNewSection && sec) {
+    if (sec) {
       currentItems.push({
         type: 'section',
         section: sec,
         continued: false
       });
-      usedUnits += 1.25;
+      usedUnits += secHeaderCost;
     }
 
-    lastSectionId = cue.sectionId;
-    currentItems.push({
-      type: 'cue',
-      cue
+    block.cues.forEach((cue, cueIdx) => {
+      const rowCost = computeCueCost(cue);
+
+      if (cueIdx > 0 && cue.pageBreakBefore && currentItems.length > 0) {
+        pushPage();
+        if (sec) {
+          currentItems.push({
+            type: 'section',
+            section: sec,
+            continued: true
+          });
+          usedUnits += secHeaderCost;
+        }
+      } else if (
+        currentItems.length > 0 &&
+        !(cueIdx === 0 && currentItems.length === 1 && currentItems[0].type === 'section') &&
+        usedUnits + rowCost > maxUnits
+      ) {
+        pushPage();
+        if (sec) {
+          currentItems.push({
+            type: 'section',
+            section: sec,
+            continued: true
+          });
+          usedUnits += secHeaderCost;
+        }
+      }
+
+      currentItems.push({
+        type: 'cue',
+        cue
+      });
+      usedUnits += rowCost;
     });
-    usedUnits += rowCost;
   });
 
   if (currentItems.length > 0 || pages.length === 0) {

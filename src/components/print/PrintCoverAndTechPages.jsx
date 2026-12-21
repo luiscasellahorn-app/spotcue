@@ -1,50 +1,45 @@
 import React from 'react';
 import { translateWithDict, translateBeamSize } from '../../i18n/LangContext.jsx';
 import {
+  sanitizeOperatorForPublic,
   sanitizeOperatorForInternalPrint,
   sanitizeCreativeTeamForExport
 } from '../../utils/privacy.js';
 import { normalizeCommsConfig, formatCommsChannel } from '../../utils/comms.js';
 import { isFrostItem } from '../../utils/tracking.js';
+import { formatIntensityValue } from '../../utils/intensity.js';
 import { formatDisplayDate } from '../../utils/dates.js';
 import FrameSwatch from '../followspots/FrameSwatch.jsx';
 
-function renderBrandLogo(project, size = 'lg') {
-  const dim = size === 'lg' ? 'w-14 h-14 text-lg' : 'w-10 h-10 text-sm';
-  const printLogoSrc = project.productionLogo || project.logoImage;
-  if (printLogoSrc) {
-    const logoDim = project.productionLogo
-      ? size === 'lg'
-        ? 'h-16 max-w-[260px] px-2'
-        : 'h-10 max-w-[150px] px-1.5'
-      : dim;
+function renderHeroLogo(project, orientation = 'landscape') {
+  if (project.productionLogo) {
+    const sizeCls =
+      orientation === 'portrait'
+        ? 'max-h-[124px] max-w-[440px]'
+        : 'max-h-[92px] max-w-[380px]';
     return (
       <img
-        src={printLogoSrc}
+        src={project.productionLogo}
         alt={project.title}
-        className={`${logoDim} rounded-lg object-contain border border-zinc-300 bg-white shrink-0`}
+        className={`${sizeCls} object-contain shrink-0`}
+      />
+    );
+  }
+  if (project.logoImage) {
+    return (
+      <img
+        src={project.logoImage}
+        alt={project.title}
+        className="w-20 h-20 rounded-2xl object-cover border border-zinc-200 shadow-sm shrink-0"
       />
     );
   }
   return (
     <div
-      className={`${dim} rounded-lg flex items-center justify-center font-black tracking-tight text-white shrink-0`}
+      className="w-16 h-16 rounded-2xl flex items-center justify-center text-2xl font-black tracking-tight text-white shadow-sm shrink-0"
       style={{ backgroundColor: project.logoColor || '#18181b' }}
     >
       {(project.logoText || 'SC').slice(0, 4)}
-    </div>
-  );
-}
-
-function PageFooter({ projectTitle, versionLabel, pageNum, totalPages, te }) {
-  return (
-    <div className="mt-4 pt-2 border-t border-zinc-300 flex items-center justify-between text-[9px] text-zinc-500">
-      <span>
-        SpotCue · {projectTitle} ({versionLabel})
-      </span>
-      <span className="font-mono font-semibold text-zinc-700">
-        {te('print.pageOf', { current: pageNum, total: totalPages })}
-      </span>
     </div>
   );
 }
@@ -57,6 +52,7 @@ export function PrintCoverPage({
   lang = 'en',
   paperDims,
   orientation = 'landscape',
+  coverStyle = 'complete',
   versionLabel = 'Draft',
   isSealed = false,
   todayStr = '',
@@ -74,6 +70,7 @@ export function PrintCoverPage({
     project.creativeTeam || [],
     includeInternalContacts
   );
+  const isMinimal = coverStyle === 'minimal';
 
   const castPeriodLabel = (() => {
     if (!activeCastObj) return '';
@@ -89,255 +86,240 @@ export function PrintCoverPage({
     return sanitizeOperatorForInternalPrint(op, includeInternalContacts);
   };
 
+  const creditRows =
+    safeCreativeTeam.length > 0
+      ? safeCreativeTeam
+      : designerName
+        ? [{ id: 'ld-fallback', role: te('print.metaDesigner'), name: designerName }]
+        : [];
+
   return (
     <div
       style={{ width: `${paperDims.widthPx}px`, minHeight: `${paperDims.heightPx}px` }}
-      className="print-page print-sheet-root mx-auto bg-white text-zinc-900 rounded-md shadow-xl border border-zinc-300 p-7 flex flex-col justify-between box-border"
+      className="print-page print-sheet-root mx-auto bg-white text-zinc-900 rounded-md shadow-xl border border-zinc-300 px-9 py-8 flex flex-col justify-between box-border"
     >
-      <div className="space-y-4">
-        {/* Masthead */}
-        <div className="flex items-start justify-between border-b-2 border-zinc-900 pb-4 gap-4">
-          <div className="flex items-center gap-4 min-w-0">
-            {renderBrandLogo(project, 'lg')}
-            <div className="min-w-0">
-              <div className="text-[9.5px] font-bold uppercase tracking-[0.2em] text-zinc-500">
-                SPOTCUE PRODUCTION BOOK
+      {/* Top Editorial Bar */}
+      <div className="flex items-center justify-between gap-4 pb-4 border-b border-zinc-200">
+        <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-zinc-500">
+          {te('print.coverEyebrow')}
+        </span>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-zinc-100 border border-zinc-300 text-[10px] font-mono font-bold text-zinc-900">
+            <span>
+              {te('print.metaVersion')} {versionLabel}
+            </span>
+            <span
+              className={`px-1.5 py-0.2 rounded-full text-[8.5px] font-bold uppercase tracking-wider ${
+                isSealed
+                  ? 'bg-emerald-100 text-emerald-900'
+                  : 'bg-zinc-200 text-zinc-700'
+              }`}
+            >
+              {isSealed ? te('print.statusSealed') : te('print.statusDraft')}
+            </span>
+          </span>
+          <span className="px-2.5 py-1 rounded-full bg-zinc-50 border border-zinc-200 text-[10px] font-medium text-zinc-600">
+            {todayStr}
+          </span>
+        </div>
+      </div>
+
+      {/* Main Cover Body */}
+      <div
+        className={`flex-1 flex flex-col ${
+          isMinimal ? 'justify-between py-6 gap-8' : 'justify-start py-5 gap-6'
+        }`}
+      >
+        {/* Hero Brand Identity Block */}
+        <div
+          className={`flex flex-col ${
+            isMinimal ? 'flex-1 justify-center items-start gap-4 py-4' : 'items-start gap-3.5'
+          } border-b-2 border-zinc-900 pb-6`}
+        >
+          <div className="flex items-center gap-5 w-full">
+            {renderHeroLogo(project, orientation)}
+            {!project.productionLogo && (
+              <div className="min-w-0">
+                <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-zinc-950 leading-[1.06]">
+                  {project.title}
+                </h1>
+                {project.venue && (
+                  <p className="text-base font-medium text-zinc-600 mt-1">{project.venue}</p>
+                )}
               </div>
-              <h1 className="text-2xl font-black tracking-tight text-zinc-950 mt-0.5 leading-tight">
+            )}
+          </div>
+
+          {project.productionLogo && (
+            <div className="min-w-0">
+              <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-zinc-950 leading-[1.06]">
                 {project.title}
               </h1>
-              <div className="text-xs text-zinc-600 mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="font-medium text-zinc-800">{project.venue || '—'}</span>
-                <span>·</span>
-                <span>
-                  {te('print.metaCast')}:{' '}
-                  <strong className="text-zinc-950">{activeCastName}</strong>
-                  {castPeriodLabel ? (
-                    <span className="text-zinc-500 ml-1">({castPeriodLabel})</span>
-                  ) : null}
-                </span>
-              </div>
+              {project.venue && (
+                <p className="text-base font-medium text-zinc-600 mt-1">{project.venue}</p>
+              )}
             </div>
-          </div>
+          )}
 
-          <div className="text-right text-[11px] text-zinc-600 space-y-1 shrink-0">
-            <div className="inline-flex items-center gap-1.5">
-              <span className="font-mono font-bold text-zinc-950 text-sm">{versionLabel}</span>
-              <span
-                className={`px-1.5 py-0.5 rounded text-[8.5px] font-bold uppercase tracking-wider border ${
-                  isSealed
-                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
-                    : 'bg-zinc-100 text-zinc-600 border-zinc-300'
-                }`}
-              >
-                {isSealed ? te('print.statusSealed') : te('print.statusDraft')}
+          {/* Active Cast Capsule Row */}
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-900 text-white text-[11px] font-bold">
+              <span className="text-[9.5px] uppercase tracking-wider text-zinc-400 font-semibold">
+                {te('print.metaCast')}
               </span>
-            </div>
-            <div>{todayStr}</div>
-            <div className="text-[10px] text-zinc-500">
-              {paperDims.spec.label} ·{' '}
-              {orientation === 'landscape' ? te('print.landscape') : te('print.portrait')}
-            </div>
+              <span>{activeCastName}</span>
+            </span>
+            {activeCastObj?.category && (
+              <span className="px-2.5 py-1 rounded-full bg-zinc-100 border border-zinc-300 text-[10px] font-bold uppercase tracking-wider text-zinc-700">
+                {activeCastObj.category}
+              </span>
+            )}
+            {castPeriodLabel && (
+              <span className="px-2.5 py-1 rounded-full bg-zinc-50 border border-zinc-200 text-[10.5px] font-medium text-zinc-600">
+                {castPeriodLabel}
+              </span>
+            )}
           </div>
         </div>
 
-        {/* 4-Card Overview Strip */}
-        <div>
-          <h2 className="text-[9.5px] font-bold uppercase tracking-widest text-zinc-500 mb-1.5">
-            {te('print.coverShowOverview')}
-          </h2>
-          <div className="grid grid-cols-4 gap-2.5">
-            <div className="border border-zinc-300 rounded px-3 py-1.5 bg-zinc-50">
-              <div className="text-[9px] uppercase text-zinc-500 font-semibold">Cues</div>
-              <div className="text-base font-black font-mono text-zinc-950">
-                {orderedCues.length}
-              </div>
-            </div>
-            <div className="border border-zinc-300 rounded px-3 py-1.5 bg-zinc-50">
-              <div className="text-[9px] uppercase text-zinc-500 font-semibold">Sections</div>
-              <div className="text-base font-black font-mono text-zinc-950">
-                {sections.length}
-              </div>
-            </div>
-            <div className="border border-zinc-300 rounded px-3 py-1.5 bg-zinc-50">
-              <div className="text-[9px] uppercase text-zinc-500 font-semibold">Followspots</div>
-              <div className="text-base font-black font-mono text-zinc-950">
-                {allSpots.length}
-              </div>
-            </div>
-            <div className="border border-zinc-300 rounded px-3 py-1.5 bg-zinc-50">
-              <div className="text-[9px] uppercase text-zinc-500 font-semibold">
-                {te('print.metaDesigner')}
-              </div>
-              <div className="text-xs font-bold text-zinc-950 truncate mt-1">
-                {designerName || '—'}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Creative & Production Team */}
-        <div>
-          <h2 className="text-[9.5px] font-bold uppercase tracking-widest text-zinc-500 mb-1.5">
-            {te('print.coverCreativeTeam')}
-          </h2>
-          {safeCreativeTeam.length === 0 ? (
-            <div className="text-xs text-zinc-500 italic border border-zinc-200 rounded px-3 py-1.5">
-              —
-            </div>
-          ) : (
-            <table className="w-full border-collapse border border-zinc-300 text-[11px]">
-              <thead>
-                <tr className="bg-zinc-100 text-[9px] uppercase tracking-wider text-zinc-600">
-                  <th className="border border-zinc-300 px-2.5 py-1 text-left w-[28%]">
-                    {te('print.colRole')}
-                  </th>
-                  <th className="border border-zinc-300 px-2.5 py-1 text-left">
-                    {te('print.colName')}
-                  </th>
-                  {includeInternalContacts && (
-                    <th className="border border-zinc-300 px-2.5 py-1 text-left">
-                      {te('print.colContact')}
-                    </th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {safeCreativeTeam.map((m) => (
-                  <tr key={m.id}>
-                    <td className="border border-zinc-300 px-2.5 py-1 font-semibold text-zinc-800">
-                      {m.role}
-                    </td>
-                    <td className="border border-zinc-300 px-2.5 py-1 text-zinc-950">
-                      {m.name || '—'}
-                    </td>
+        {/* Editorial Credits Zone (2-Column Lists & Capsules — ZERO Excel Tables) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+          {/* Left: Creative & Production Team */}
+          <div>
+            <h2 className="text-[9.5px] font-bold uppercase tracking-[0.2em] text-zinc-500 pb-2 border-b border-zinc-300 mb-2">
+              {te('print.coverCreativeTeam')}
+            </h2>
+            {creditRows.length === 0 ? (
+              <p className="text-xs text-zinc-400 italic">—</p>
+            ) : (
+              <ul className="divide-y divide-zinc-200/80">
+                {creditRows.map((m) => (
+                  <li key={m.id} className="py-1.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <span className="text-[9.5px] font-bold uppercase tracking-wider text-zinc-500 shrink-0">
+                        {m.role}
+                      </span>
+                      <span className="text-xs font-bold text-zinc-950 text-right">
+                        {m.name || '—'}
+                      </span>
+                    </div>
                     {includeInternalContacts && (
-                      <td className="border border-zinc-300 px-2.5 py-1 font-mono text-[10px] text-zinc-700">
+                      <div className="mt-1 flex flex-wrap justify-end gap-1">
                         {[
                           m.phone,
-                          m.whatsapp && m.whatsapp !== m.phone ? `WA: ${m.whatsapp}` : '',
-                          m.venueExt ? `Ext: ${m.venueExt}` : '',
-                          m.intercomChannel ? `IC: ${m.intercomChannel}` : '',
-                          m.radioChannel ? `Radio: ${m.radioChannel}` : '',
+                          m.whatsapp && m.whatsapp !== m.phone ? `WA ${m.whatsapp}` : '',
+                          m.venueExt ? `Ext ${m.venueExt}` : '',
                           m.email
                         ]
                           .filter(Boolean)
-                          .join(' · ') || '—'}
-                      </td>
+                          .map((token, i) => (
+                            <span
+                              key={i}
+                              className="px-1.5 py-0.2 rounded bg-zinc-100 border border-zinc-200 font-mono text-[9.5px] text-zinc-600"
+                            >
+                              {token}
+                            </span>
+                          ))}
+                      </div>
                     )}
-                  </tr>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          )}
-        </div>
+              </ul>
+            )}
+          </div>
 
-        {/* Followspots & Operators */}
-        <div>
-          <h2 className="text-[9.5px] font-bold uppercase tracking-widest text-zinc-500 mb-1.5">
-            {te('print.coverSpotsSummary')}
-          </h2>
-          <table className="w-full border-collapse border border-zinc-300 text-[11px]">
-            <thead>
-              <tr className="bg-zinc-100 text-[9px] uppercase tracking-wider text-zinc-600">
-                <th className="border border-zinc-300 px-2 py-1 text-left">Spot</th>
-                <th className="border border-zinc-300 px-2 py-1 text-left">
-                  {te('print.metaBooth')}
-                </th>
-                <th className="border border-zinc-300 px-2 py-1 text-left">
-                  {te('print.metaOperator')}
-                </th>
-                <th className="border border-zinc-300 px-2 py-1 text-left">
-                  {te('print.colIntercom')}
-                </th>
-                <th className="border border-zinc-300 px-2 py-1 text-left">
-                  {te('print.colRadio')}
-                </th>
-                {includeInternalContacts && (
-                  <th className="border border-zinc-300 px-2 py-1 text-left">
-                    {te('print.colContact')}
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {allSpots.map((spot) => {
-                const op = getSafeOp(spot);
-                return (
-                  <tr key={spot.id}>
-                    <td className="border border-zinc-300 px-2 py-1 font-bold text-zinc-950 whitespace-nowrap">
-                      <span
-                        className="inline-block w-2 h-2 rounded-full mr-1.5"
-                        style={{ backgroundColor: spot.accent }}
-                      />
-                      {spot.name}
-                    </td>
-                    <td className="border border-zinc-300 px-2 py-1 text-zinc-700">
-                      {spot.location || '—'}
-                    </td>
-                    <td className="border border-zinc-300 px-2 py-1 font-semibold text-zinc-950">
-                      {op
-                        ? `${op.name}${op.callsign ? ` (${op.callsign})` : ''}`
-                        : te('print.unassignedOp')}
-                    </td>
-                    <td className="border border-zinc-300 px-2 py-1 font-mono text-[10.5px] text-zinc-800">
-                      {spot.intercomChannel || '—'}
-                    </td>
-                    <td className="border border-zinc-300 px-2 py-1 font-mono text-[10.5px] text-zinc-800">
-                      {spot.radioChannel || '—'}
-                    </td>
-                    {includeInternalContacts && (
-                      <td className="border border-zinc-300 px-2 py-1 font-mono text-[10px] text-zinc-700">
-                        {op
-                          ? [
-                              op.phone,
-                              op.whatsapp && op.whatsapp !== op.phone ? `WA: ${op.whatsapp}` : '',
-                              op.venueExt ? `Ext: ${op.venueExt}` : '',
-                              op.breakRoom,
-                              op.email
-                            ]
-                              .filter(Boolean)
-                              .join(' · ') || '—'
-                          : '—'}
-                      </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Active Cast Lineup (compact 2-column grid) */}
-        {characters.length > 0 && (
+          {/* Right: Followspot Operators (Pure Crew Roster — No Booth/Comms duplication) */}
           <div>
-            <h2 className="text-[9.5px] font-bold uppercase tracking-widest text-zinc-500 mb-1.5">
-              {te('print.coverActiveCast')} — {activeCastName}
+            <h2 className="text-[9.5px] font-bold uppercase tracking-[0.2em] text-zinc-500 pb-2 border-b border-zinc-300 mb-2">
+              {te('print.coverOperatorsCrew')}
             </h2>
-            <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
+            {allSpots.length === 0 ? (
+              <p className="text-xs text-zinc-400 italic">—</p>
+            ) : (
+              <ul className="divide-y divide-zinc-200/80">
+                {allSpots.map((spot) => {
+                  const op = getSafeOp(spot);
+                  return (
+                    <li key={spot.id} className="py-1.5">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-zinc-100 border border-zinc-300 text-[10px] font-bold text-zinc-900 shrink-0">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: spot.accent }}
+                          />
+                          <span>{spot.name}</span>
+                        </span>
+                        <span
+                          className={`text-xs text-right ${
+                            op ? 'font-bold text-zinc-950' : 'italic text-zinc-400'
+                          }`}
+                        >
+                          {op
+                            ? `${op.name}${op.callsign ? ` ("${op.callsign}")` : ''}`
+                            : te('print.unassignedOp')}
+                        </span>
+                      </div>
+                      {includeInternalContacts && op && (
+                        <div className="mt-1 flex flex-wrap justify-end gap-1">
+                          {[
+                            op.phone,
+                            op.whatsapp && op.whatsapp !== op.phone ? `WA ${op.whatsapp}` : '',
+                            op.venueExt ? `Ext ${op.venueExt}` : '',
+                            op.breakRoom,
+                            op.email
+                          ]
+                            .filter(Boolean)
+                            .map((token, i) => (
+                              <span
+                                key={i}
+                                className="px-1.5 py-0.2 rounded bg-zinc-100 border border-zinc-200 font-mono text-[9.5px] text-zinc-600"
+                              >
+                                {token}
+                              </span>
+                            ))}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </div>
+
+        {/* Active Cast Lineup (Complete Cover only — clean editorial 2-col list) */}
+        {!isMinimal && characters.length > 0 && (
+          <div>
+            <h2 className="text-[9.5px] font-bold uppercase tracking-[0.2em] text-zinc-500 pb-2 border-b border-zinc-300 mb-2">
+              {te('print.coverActiveCast')} · {activeCastName}
+            </h2>
+            <div className="grid grid-cols-2 gap-x-8 gap-y-0.5 text-[11px]">
               {characters.map((ch) => {
                 const actor = String(ch.casts?.[activeCastName] || '').trim();
                 return (
                   <div
                     key={ch.id}
-                    className="flex items-start justify-between gap-2 border border-zinc-300 rounded px-2.5 py-1 bg-zinc-50/60"
+                    className="flex items-baseline justify-between gap-2 py-1.5 border-b border-zinc-200/75"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-1.5">
                         <span className="font-bold text-zinc-950 truncate">{ch.name}</span>
                         {ch.category && (
-                          <span className="px-1 py-0.2 rounded bg-zinc-200/80 text-[8.5px] font-semibold text-zinc-700 uppercase">
+                          <span className="px-1.5 py-0.2 rounded-full bg-zinc-100 border border-zinc-200 text-[8px] font-bold uppercase tracking-wider text-zinc-600 shrink-0">
                             {ch.category}
                           </span>
                         )}
                       </div>
                       {ch.visualId && (
-                        <div className="text-[9.5px] text-zinc-500 truncate">{ch.visualId}</div>
+                        <div className="text-[9.5px] text-zinc-500 truncate mt-0.5">
+                          {ch.visualId}
+                        </div>
                       )}
                     </div>
                     <span
-                      className={`shrink-0 font-medium ${
-                        actor ? 'text-zinc-900' : 'text-zinc-400 italic'
+                      className={`shrink-0 text-right ${
+                        actor ? 'font-semibold text-zinc-900' : 'text-zinc-400 italic'
                       }`}
                     >
                       {actor || te('cast.unassignedActor')}
@@ -350,19 +332,38 @@ export function PrintCoverPage({
         )}
       </div>
 
-      <PageFooter
-        projectTitle={project.title}
-        versionLabel={versionLabel}
-        pageNum={pageNum}
-        totalPages={totalPages}
-        te={te}
-      />
+      {/* Quiet Editorial Footer with Document Scope Capsules */}
+      <div className="pt-3 border-t border-zinc-300 flex flex-wrap items-center justify-between gap-2 text-[9px] text-zinc-500">
+        <span>
+          SpotCue · {project.title} · {te('print.metaVersion')} {versionLabel}
+        </span>
+
+        <div className="flex items-center gap-1.5">
+          <span className="px-2 py-0.5 rounded-full bg-zinc-100 border border-zinc-200 font-mono text-[8.5px] text-zinc-700">
+            {allSpots.length} Followspots
+          </span>
+          <span className="px-2 py-0.5 rounded-full bg-zinc-100 border border-zinc-200 font-mono text-[8.5px] text-zinc-700">
+            {sections.length} Sections
+          </span>
+          <span className="px-2 py-0.5 rounded-full bg-zinc-100 border border-zinc-200 font-mono text-[8.5px] text-zinc-700">
+            {orderedCues.length} Cues
+          </span>
+          <span className="px-2 py-0.5 rounded-full bg-zinc-100 border border-zinc-200 font-mono text-[8.5px] text-zinc-700">
+            {paperDims.spec.label}
+          </span>
+        </div>
+
+        <span className="font-mono font-semibold text-zinc-700">
+          {te('print.pageOf', { current: pageNum, total: totalPages })}
+        </span>
+      </div>
     </div>
   );
 }
 
 export function PrintTechSheetPage({
   project,
+  operators = [],
   lang = 'en',
   paperDims,
   versionLabel = 'Draft',
@@ -371,9 +372,14 @@ export function PrintTechSheetPage({
 }) {
   const te = (key, vars) => translateWithDict(lang, key, vars);
   const allSpots = project.spots || [];
+  const intensityFormat = project.intensityFormat || 'off_full';
   const comms = normalizeCommsConfig(project.commsConfig);
   const showIntercom = comms.mode !== 'radio';
   const showRadio = comms.mode !== 'intercom';
+
+  const safeOpById = new Map(
+    (operators || []).map((o) => [o.id, sanitizeOperatorForPublic(o)])
+  );
 
   return (
     <div
@@ -385,20 +391,24 @@ export function PrintTechSheetPage({
         <div className="flex items-center justify-between border-b-2 border-zinc-900 pb-2.5">
           <div>
             <div className="text-[9.5px] font-bold uppercase tracking-widest text-zinc-500">
-              {te('print.techSpotsMatrix')}
+              {te('print.techHeaderSubtitle')}
             </div>
             <h1 className="text-lg font-black text-zinc-950 leading-tight">{project.title}</h1>
           </div>
-          <div className="text-right text-[11px] text-zinc-600 font-mono">
-            {versionLabel} · {te('print.pageOf', { current: pageNum, total: totalPages })}
+          <div className="text-right text-[10.5px] text-zinc-600 font-mono">
+            {te('print.metaVersion')} {versionLabel} ·{' '}
+            {te('print.pageOf', { current: pageNum, total: totalPages })}
           </div>
         </div>
 
-        {/* 1. Followspot Technical Matrix */}
+        {/* 1. Followspot Rigging, Optics, Power & Boomerang Matrix */}
         <div>
-          <table className="w-full border-collapse border border-zinc-300 text-[10px]">
+          <div className="text-[9.5px] font-bold uppercase tracking-widest text-zinc-600 mb-1.5">
+            {te('print.techSpotsMatrix')}
+          </div>
+          <table className="w-full border-collapse border border-zinc-300 text-[9.5px]">
             <thead>
-              <tr className="bg-zinc-900 text-white text-[8.5px] uppercase tracking-wider">
+              <tr className="bg-zinc-900 text-white text-[8px] uppercase tracking-wider">
                 <th className="border border-zinc-700 px-2 py-1 text-left">Spot</th>
                 <th className="border border-zinc-700 px-2 py-1 text-left">
                   {te('print.metaBooth')}
@@ -407,16 +417,13 @@ export function PrintTechSheetPage({
                   {te('print.metaFixture')} / {te('print.metaOptics')}
                 </th>
                 <th className="border border-zinc-700 px-1.5 py-1 text-left">
-                  {te('print.colThrow')}
+                  {te('print.colThrow')} / {te('print.colTrim')} / {te('print.colAngle')}
                 </th>
                 <th className="border border-zinc-700 px-1.5 py-1 text-left">
-                  {te('print.colTrim')}
+                  {te('print.colPowerDmx')}
                 </th>
                 <th className="border border-zinc-700 px-1.5 py-1 text-left">
-                  {te('print.colAngle')}
-                </th>
-                <th className="border border-zinc-700 px-1.5 py-1 text-left">
-                  {te('print.colIntercom')}
+                  {te('print.colDefaults')}
                 </th>
                 <th className="border border-zinc-700 px-2 py-1 text-left">
                   {te('print.boomerangLegend')}
@@ -424,79 +431,86 @@ export function PrintTechSheetPage({
               </tr>
             </thead>
             <tbody>
-              {allSpots.map((spot) => (
-                <tr key={spot.id}>
-                  <td className="border border-zinc-300 px-2 py-1 font-bold text-zinc-950 whitespace-nowrap align-top">
-                    <span
-                      className="inline-block w-2 h-2 rounded-full mr-1"
-                      style={{ backgroundColor: spot.accent }}
-                    />
-                    {spot.name}
-                  </td>
-                  <td className="border border-zinc-300 px-2 py-1 text-zinc-700 align-top">
-                    <div>{spot.location || '—'}</div>
-                    {spot.boothNotes ? (
-                      <div className="text-[9px] text-zinc-500 italic mt-0.5">
-                        {spot.boothNotes}
+              {allSpots.map((spot) => {
+                const defInt = spot.defaultIntensity
+                  ? formatIntensityValue(spot.defaultIntensity, intensityFormat)
+                  : '';
+                const defSize = spot.defaultSize
+                  ? translateBeamSize(spot.defaultSize, lang)
+                  : '';
+                const defColor = spot.defaultColor || 'Open';
+                return (
+                  <tr key={spot.id}>
+                    <td className="border border-zinc-300 px-2 py-1.5 font-bold text-zinc-950 whitespace-nowrap align-top">
+                      <span
+                        className="inline-block w-2 h-2 rounded-full mr-1"
+                        style={{ backgroundColor: spot.accent }}
+                      />
+                      {spot.name}
+                    </td>
+                    <td className="border border-zinc-300 px-2 py-1.5 text-zinc-800 align-top">
+                      <div className="font-medium">{spot.location || '—'}</div>
+                      {spot.boothNotes ? (
+                        <div className="text-[8.5px] text-zinc-500 italic mt-0.5 leading-snug">
+                          {spot.boothNotes}
+                        </div>
+                      ) : null}
+                    </td>
+                    <td className="border border-zinc-300 px-2 py-1.5 text-zinc-800 align-top">
+                      <div className="font-semibold text-zinc-950">
+                        {spot.fixtureModel || '—'}
                       </div>
-                    ) : null}
-                  </td>
-                  <td className="border border-zinc-300 px-2 py-1 text-zinc-800 align-top">
-                    <div className="font-semibold text-zinc-900">{spot.fixtureModel || '—'}</div>
-                    {spot.lensSetup ? (
-                      <div className="text-[9px] font-mono text-zinc-600">{spot.lensSetup}</div>
-                    ) : null}
-                    {(spot.powerCircuit || spot.dmxAddress) && (
-                      <div className="text-[8.5px] font-mono text-zinc-500 mt-0.5">
-                        {[
-                          spot.powerCircuit ? `Pwr: ${spot.powerCircuit}` : '',
-                          spot.dmxAddress ? `DMX: ${spot.dmxAddress}` : ''
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
+                      {spot.lensSetup ? (
+                        <div className="text-[8.5px] font-mono text-zinc-600">
+                          {spot.lensSetup}
+                        </div>
+                      ) : null}
+                      {Array.isArray(spot.modifiers) && spot.modifiers.some((m) => m.enabled) && (
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {spot.modifiers
+                            .filter((m) => m.enabled)
+                            .map((m) => (
+                              <span
+                                key={m.id}
+                                className="px-1.5 py-0.2 rounded-full border border-zinc-300 bg-zinc-100 text-[8px] font-mono font-bold text-zinc-800"
+                              >
+                                {m.code}
+                                {m.mode === 'fixed_on' ? ' (ON)' : ''}
+                              </span>
+                            ))}
+                        </div>
+                      )}
+                    </td>
+                    <td className="border border-zinc-300 px-1.5 py-1.5 font-mono text-[9px] align-top whitespace-nowrap">
+                      <div>{spot.throwDistance || '—'}</div>
+                      <div className="text-zinc-600">
+                        {[spot.trimHeight, spot.beamAngle].filter(Boolean).join(' · ') || '—'}
                       </div>
-                    )}
-                    {Array.isArray(spot.modifiers) && spot.modifiers.some((m) => m.enabled) && (
-                      <div className="flex flex-wrap gap-1 mt-0.5">
-                        {spot.modifiers
-                          .filter((m) => m.enabled)
-                          .map((m) => (
-                            <span
-                              key={m.id}
-                              className="px-1 rounded border border-zinc-300 bg-zinc-100 text-[8px] font-mono font-bold text-zinc-700"
-                            >
-                              {m.code}
-                              {m.mode === 'fixed_on' ? ' (ON)' : ''}
-                            </span>
-                          ))}
+                    </td>
+                    <td className="border border-zinc-300 px-1.5 py-1.5 font-mono text-[8.5px] text-zinc-700 align-top">
+                      <div>{spot.powerCircuit || '—'}</div>
+                      {spot.dmxAddress && spot.dmxAddress !== '—' && (
+                        <div className="text-zinc-500 mt-0.5">DMX {spot.dmxAddress}</div>
+                      )}
+                    </td>
+                    <td className="border border-zinc-300 px-1.5 py-1.5 align-top">
+                      <div className="flex flex-wrap gap-1">
+                        {[defInt, defSize, defColor].filter(Boolean).map((tok, i) => (
+                          <span
+                            key={i}
+                            className="px-1.5 py-0.2 rounded bg-zinc-100 border border-zinc-200 font-mono text-[8px] text-zinc-700"
+                          >
+                            {tok}
+                          </span>
+                        ))}
                       </div>
-                    )}
-                  </td>
-                  <td className="border border-zinc-300 px-1.5 py-1 font-mono align-top whitespace-nowrap">
-                    {spot.throwDistance || '—'}
-                  </td>
-                  <td className="border border-zinc-300 px-1.5 py-1 font-mono align-top whitespace-nowrap">
-                    {spot.trimHeight || '—'}
-                  </td>
-                  <td className="border border-zinc-300 px-1.5 py-1 font-mono align-top whitespace-nowrap">
-                    {spot.beamAngle || '—'}
-                  </td>
-                  <td className="border border-zinc-300 px-1.5 py-1 font-mono align-top whitespace-nowrap">
-                    <div>{spot.intercomChannel || '—'}</div>
-                    {spot.radioChannel ? (
-                      <div className="text-[8.5px] text-zinc-500 mt-0.5">
-                        Radio: {spot.radioChannel}
-                      </div>
-                    ) : null}
-                  </td>
-                  <td className="border border-zinc-300 px-2 py-1 align-top">
-                    <div className="flex flex-wrap gap-1">
-                      {(spot.frames || [])
-                        .filter((f) => f.slot !== 'Open')
-                        .map((f) => (
+                    </td>
+                    <td className="border border-zinc-300 px-2 py-1.5 align-top">
+                      <div className="flex flex-wrap gap-1">
+                        {(spot.frames || []).map((f) => (
                           <span
                             key={f.id || f.slot}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-zinc-300 bg-zinc-50 text-[8.5px] font-mono"
+                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border border-zinc-300 bg-zinc-50 text-[8.5px]"
                           >
                             <FrameSwatch
                               hex={f.hex}
@@ -506,31 +520,36 @@ export function PrintTechSheetPage({
                               sizeClass="w-2 h-2"
                               className="!border-zinc-400"
                             />
-                            <span>
-                              <strong>{f.slot}</strong>:{f.code}
-                            </span>
+                            <span className="font-mono font-bold text-zinc-900">{f.slot}</span>
+                            {f.slot !== 'Open' && (
+                              <span className="font-mono text-zinc-700">{f.code}</span>
+                            )}
+                            {f.name && f.slot !== 'Open' && (
+                              <span className="text-zinc-500 text-[8px]">{f.name}</span>
+                            )}
                           </span>
                         ))}
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
 
-        {/* 2. Comms & Stations Matrix */}
-        <div className="border border-zinc-300 rounded p-3 bg-zinc-50/60 space-y-2.5">
+        {/* 2. Unified Comms Inventory & Stations Matrix (Followspots + Production) */}
+        <div className="border border-zinc-300 rounded p-3 bg-zinc-50/50 space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[9.5px] font-bold uppercase tracking-widest text-zinc-700">
               {te('print.techCommsMatrix')}
             </h2>
-            <div className="flex flex-wrap items-center gap-1.5 text-[9px]">
+            <div className="flex flex-wrap items-center gap-1.5 text-[8.5px]">
               {showIntercom &&
                 comms.intercomChannels.map((ch) => (
                   <span
                     key={ch.id}
-                    className="px-1.5 py-0.5 rounded border border-zinc-300 bg-white font-mono text-zinc-800"
+                    className="px-2 py-0.5 rounded-full border border-zinc-300 bg-white font-mono text-zinc-800"
                   >
                     <strong>IC {formatCommsChannel(ch)}</strong>
                     {ch.units ? ` · ${ch.units}u` : ''}
@@ -540,7 +559,7 @@ export function PrintTechSheetPage({
                 comms.radioChannels.map((ch) => (
                   <span
                     key={ch.id}
-                    className="px-1.5 py-0.5 rounded border border-zinc-300 bg-zinc-100 font-mono text-zinc-800"
+                    className="px-2 py-0.5 rounded-full border border-zinc-300 bg-zinc-100 font-mono text-zinc-800"
                   >
                     <strong>RF {formatCommsChannel(ch)}</strong>
                     {ch.units ? ` · ${ch.units}u` : ''}
@@ -549,123 +568,168 @@ export function PrintTechSheetPage({
             </div>
           </div>
 
-          {comms.channels.length > 0 && (
-            <table className="w-full border-collapse border border-zinc-300 bg-white text-[10px]">
-              <thead>
-                <tr className="bg-zinc-100 text-[8.5px] uppercase tracking-wider text-zinc-600">
+          <table className="w-full border-collapse border border-zinc-300 bg-white text-[9.5px]">
+            <thead>
+              <tr className="bg-zinc-100 text-[8px] uppercase tracking-wider text-zinc-600">
+                <th className="border border-zinc-300 px-2 py-1 text-left">
+                  {te('settings.commsStationCol')}
+                </th>
+                <th className="border border-zinc-300 px-2 py-1 text-left">
+                  {te('print.colAssigned')}
+                </th>
+                {showIntercom && (
                   <th className="border border-zinc-300 px-2 py-1 text-left">
-                    {te('settings.commsStationCol')}
+                    {te('print.colIntercom')}
                   </th>
+                )}
+                {showRadio && (
                   <th className="border border-zinc-300 px-2 py-1 text-left">
-                    {te('print.colAssigned')}
+                    {te('print.colRadio')}
                   </th>
-                  {showIntercom && (
-                    <th className="border border-zinc-300 px-2 py-1 text-left">
-                      {te('print.colIntercom')}
-                    </th>
-                  )}
-                  {showRadio && (
-                    <th className="border border-zinc-300 px-2 py-1 text-left">
-                      {te('print.colRadio')}
-                    </th>
-                  )}
-                  <th className="border border-zinc-300 px-1.5 py-1 text-center w-10">
-                    {te('print.colQty')}
-                  </th>
-                  <th className="border border-zinc-300 px-2 py-1 text-left">
-                    {te('print.colNotes')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {comms.channels.map((st) => (
-                  <tr key={st.id}>
-                    <td className="border border-zinc-300 px-2 py-1 font-semibold text-zinc-900">
-                      {st.role || '—'}
+                )}
+                <th className="border border-zinc-300 px-1.5 py-1 text-center w-10">
+                  {te('print.colQty')}
+                </th>
+                <th className="border border-zinc-300 px-2 py-1 text-left">
+                  {te('print.colNotes')}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {allSpots.map((spot) => {
+                const op = spot.operatorId ? safeOpById.get(spot.operatorId) : null;
+                return (
+                  <tr key={`comms-fs-${spot.id}`} className="bg-zinc-50/40">
+                    <td className="border border-zinc-300 px-2 py-1 font-semibold text-zinc-950">
+                      <span
+                        className="inline-block w-1.5 h-1.5 rounded-full mr-1.5 align-middle"
+                        style={{ backgroundColor: spot.accent }}
+                      />
+                      {spot.name}
+                      {spot.location ? (
+                        <span className="font-normal text-zinc-500"> · {spot.location}</span>
+                      ) : null}
                     </td>
                     <td className="border border-zinc-300 px-2 py-1 text-zinc-800">
-                      {st.person || '—'}
+                      {op ? op.callsign || op.name : '—'}
                     </td>
                     {showIntercom && (
                       <td className="border border-zinc-300 px-2 py-1 font-mono text-zinc-800">
-                        {st.intercom || '—'}
+                        {spot.intercomChannel || '—'}
                       </td>
                     )}
                     {showRadio && (
                       <td className="border border-zinc-300 px-2 py-1 font-mono text-zinc-800">
-                        {st.radio || '—'}
+                        {spot.radioChannel || '—'}
                       </td>
                     )}
                     <td className="border border-zinc-300 px-1.5 py-1 text-center font-mono text-zinc-700">
-                      {st.qty || '1'}
+                      1
                     </td>
-                    <td className="border border-zinc-300 px-2 py-1 text-zinc-600">
-                      {st.notes || ''}
+                    <td className="border border-zinc-300 px-2 py-1 text-zinc-500 text-[9px]">
+                      Followspot
                     </td>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+                );
+              })}
 
-          {/* Ring Summary + Venue / House Notes */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[10px] pt-1">
-            <div>
-              <div className="text-[8.5px] font-bold uppercase tracking-wider text-zinc-500">
-                {te('settings.commsSummaryLabel')}
-              </div>
-              <div className="text-zinc-900 whitespace-pre-wrap mt-0.5">
-                {project.intercomInfo || '—'}
-              </div>
+              {comms.channels.map((st) => (
+                <tr key={st.id}>
+                  <td className="border border-zinc-300 px-2 py-1 font-semibold text-zinc-900">
+                    {st.role || '—'}
+                  </td>
+                  <td className="border border-zinc-300 px-2 py-1 text-zinc-800">
+                    {st.person || '—'}
+                  </td>
+                  {showIntercom && (
+                    <td className="border border-zinc-300 px-2 py-1 font-mono text-zinc-800">
+                      {st.intercom || '—'}
+                    </td>
+                  )}
+                  {showRadio && (
+                    <td className="border border-zinc-300 px-2 py-1 font-mono text-zinc-800">
+                      {st.radio || '—'}
+                    </td>
+                  )}
+                  <td className="border border-zinc-300 px-1.5 py-1 text-center font-mono text-zinc-700">
+                    {st.qty || '1'}
+                  </td>
+                  <td className="border border-zinc-300 px-2 py-1 text-zinc-600">
+                    {st.notes || ''}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+
+          {project.intercomInfo && (
+            <div className="text-[9.5px] pt-0.5">
+              <span className="font-bold uppercase tracking-wider text-zinc-500 text-[8px] mr-1.5">
+                {te('settings.commsSummaryLabel')}:
+              </span>
+              <span className="text-zinc-900">{project.intercomInfo}</span>
             </div>
-            <div>
-              <div className="text-[8.5px] font-bold uppercase tracking-wider text-zinc-500">
-                House / Rigging
-              </div>
-              <div className="text-zinc-900 whitespace-pre-wrap mt-0.5">
-                {project.houseNotes || '—'}
-              </div>
-            </div>
-          </div>
+          )}
         </div>
 
-        {/* 3. Stage Positions & Beam Sizes Legends */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[9.5px]">
-          <div className="border border-zinc-300 rounded p-2">
-            <div className="font-bold uppercase tracking-wider text-zinc-600 mb-1">
-              {te('print.techLegendPositions')}
+        {/* 3. House / Rigging Notes & Capsule Reference Glossary */}
+        <div className="space-y-2.5">
+          {project.houseNotes && (
+            <div className="border border-zinc-300 rounded px-3 py-2 bg-zinc-50/40 text-[9.5px]">
+              <span className="font-bold uppercase tracking-wider text-zinc-500 text-[8px] block mb-0.5">
+                House / Rigging &amp; Booth Access
+              </span>
+              <div className="text-zinc-900 whitespace-pre-wrap">{project.houseNotes}</div>
             </div>
-            <div className="flex flex-wrap gap-x-2.5 gap-y-0.5">
-              {(project.stagePositions || []).map((p) => (
-                <span key={p.code} className="text-zinc-800">
-                  <strong className="font-mono">{p.code}</strong>: {p.label || ''}
-                </span>
-              ))}
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[9px]">
+            <div className="border border-zinc-300 rounded p-2">
+              <div className="font-bold uppercase tracking-wider text-zinc-600 text-[8px] mb-1.5">
+                {te('print.techLegendPositions')}
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {(project.stagePositions || []).map((p) => (
+                  <span
+                    key={p.code}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-zinc-100 border border-zinc-200 text-zinc-800"
+                  >
+                    <strong className="font-mono text-zinc-950">{p.code}</strong>
+                    {p.label ? <span className="text-zinc-600">{p.label}</span> : null}
+                  </span>
+                ))}
+              </div>
             </div>
-          </div>
-          <div className="border border-zinc-300 rounded p-2">
-            <div className="font-bold uppercase tracking-wider text-zinc-600 mb-1">
-              {te('print.techLegendSizes')}
-            </div>
-            <div className="flex flex-wrap gap-x-2.5 gap-y-0.5">
-              {(project.beamSizes || []).map((b) => (
-                <span key={b.code} className="text-zinc-800">
-                  <strong className="font-mono">{b.code}</strong>:{' '}
-                  {translateBeamSize(b.label, lang)}
-                </span>
-              ))}
+
+            <div className="border border-zinc-300 rounded p-2">
+              <div className="font-bold uppercase tracking-wider text-zinc-600 text-[8px] mb-1.5">
+                {te('print.techLegendSizes')}
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {(project.beamSizes || []).map((b) => (
+                  <span
+                    key={b.code}
+                    className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded-full bg-zinc-100 border border-zinc-200 text-zinc-800"
+                  >
+                    <strong className="font-mono text-zinc-950">{b.code}</strong>
+                    <span className="text-zinc-600">{translateBeamSize(b.label, lang)}</span>
+                  </span>
+                ))}
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <PageFooter
-        projectTitle={project.title}
-        versionLabel={versionLabel}
-        pageNum={pageNum}
-        totalPages={totalPages}
-        te={te}
-      />
+      {/* Footer */}
+      <div className="mt-4 pt-2 border-t border-zinc-300 flex items-center justify-between text-[9px] text-zinc-500">
+        <span>
+          SpotCue · {project.title} · {te('print.metaVersion')} {versionLabel}
+        </span>
+        <span className="font-mono font-semibold text-zinc-700">
+          {te('print.pageOf', { current: pageNum, total: totalPages })}
+        </span>
+      </div>
     </div>
   );
 }

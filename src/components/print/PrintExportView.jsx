@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { Printer, FileSpreadsheet, FileJson, ShieldCheck } from 'lucide-react';
+import { Printer, FileSpreadsheet, FileJson, ShieldCheck, Scissors } from 'lucide-react';
 import { useLang, translateWithDict, translateBeamSize } from '../../i18n/LangContext.jsx';
 import {
   formatTargetDisplay,
@@ -24,7 +24,14 @@ import {
   resolveDefaultPresets,
   DEFAULT_PRINT_VISIBLE_COLS
 } from '../../utils/defaultPresets.js';
+import {
+  CoverStyleSchematic,
+  SectionFlowSchematic,
+  MasterLayoutSchematic
+} from './PrintOptionSchematics.jsx';
 import PrintSheetPreview from './PrintSheetPreview.jsx';
+
+const GUTTER_X = 96; // 48px each side so external scissors handles never clip
 
 function escapeCsvCell(val) {
   let str = String(val ?? '');
@@ -88,8 +95,9 @@ export default function PrintExportView({
 
   // Print Pro options
   const [includeCoverPage, setIncludeCoverPage] = useState(() => defaultPrint.includeCoverPage);
+  const [coverStyle, setCoverStyle] = useState(() => defaultPrint.coverStyle);
   const [includeTechSheet, setIncludeTechSheet] = useState(() => defaultPrint.includeTechSheet);
-  const [breakPerSection, setBreakPerSection] = useState(() => defaultPrint.breakPerSection);
+  const [sectionFlow, setSectionFlow] = useState(() => defaultPrint.sectionFlow);
   const [includeInternalContacts, setIncludeInternalContacts] = useState(
     () => defaultPrint.includeInternalContacts
   );
@@ -99,7 +107,7 @@ export default function PrintExportView({
 
   const previewViewportRef = useRef(null);
   const previewStackRef = useRef(null);
-  const [containerWidth, setContainerWidth] = useState(960);
+  const [containerSize, setContainerSize] = useState({ width: 960, height: 680 });
   const [naturalHeight, setNaturalHeight] = useState(0);
 
   const paperDims = useMemo(
@@ -107,14 +115,20 @@ export default function PrintExportView({
     [paperSize, orientation]
   );
   const naturalWidth = paperDims.widthPx;
+  const innerTrackWidth = naturalWidth + GUTTER_X;
 
   useEffect(() => {
     const vp = previewViewportRef.current;
     if (!vp || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver((entries) => {
       for (const entry of entries) {
-        if (entry.contentRect?.width) {
-          setContainerWidth(Math.max(320, entry.contentRect.width));
+        const w = entry.contentRect?.width;
+        const h = entry.contentRect?.height;
+        if (w || h) {
+          setContainerSize((prev) => ({
+            width: w ? Math.max(320, w) : prev.width,
+            height: h ? Math.max(260, h) : prev.height
+          }));
         }
       }
     });
@@ -171,6 +185,10 @@ export default function PrintExportView({
   const publicOperators = operators.map((o) => sanitizeOperatorForPublic(o));
   const safeOpById = new Map(publicOperators.map((o) => [o.id, o]));
 
+  const manualBreaksCount =
+    (project.sections || []).filter((s) => Boolean(s.pageBreakBefore)).length +
+    (project.cues || []).filter((c) => Boolean(c.pageBreakBefore)).length;
+
   const handleToggleSectionPageBreak = (sectionId) => {
     if (isReadOnly) return;
     onUpdateProject((proj) => ({
@@ -187,6 +205,19 @@ export default function PrintExportView({
       ...proj,
       cues: (proj.cues || []).map((c) =>
         c.id === cueId ? { ...c, pageBreakBefore: !c.pageBreakBefore } : c
+      )
+    }));
+  };
+
+  const handleClearManualBreaks = () => {
+    if (isReadOnly || manualBreaksCount === 0) return;
+    onUpdateProject((proj) => ({
+      ...proj,
+      sections: (proj.sections || []).map((sec) =>
+        sec.pageBreakBefore ? { ...sec, pageBreakBefore: false } : sec
+      ),
+      cues: (proj.cues || []).map((c) =>
+        c.pageBreakBefore ? { ...c, pageBreakBefore: false } : c
       )
     }));
   };
@@ -383,8 +414,14 @@ export default function PrintExportView({
     sublabel: p.dimLabel
   }));
 
-  const availableWidth = Math.max(300, containerWidth - 36);
-  const fitScale = Math.min(1, availableWidth / naturalWidth);
+  // True Whole-Page Fit: fits both full page width (+ external gutter) AND full page height inside viewport
+  const availableWidth = Math.max(280, containerSize.width - 28);
+  const availableHeight = Math.max(260, containerSize.height - 28);
+  const fitScale = Math.min(
+    1,
+    availableWidth / innerTrackWidth,
+    availableHeight / paperDims.heightPx
+  );
   const activeScale = previewZoomMode === 'fit' ? fitScale : 1;
   const scalePct = Math.round(fitScale * 100);
 
@@ -397,8 +434,9 @@ export default function PrintExportView({
     fontScale === defaultPrint.fontScale &&
     colorFormat === defaultPrint.colorFormat &&
     includeCoverPage === defaultPrint.includeCoverPage &&
+    coverStyle === defaultPrint.coverStyle &&
     includeTechSheet === defaultPrint.includeTechSheet &&
-    breakPerSection === defaultPrint.breakPerSection &&
+    sectionFlow === defaultPrint.sectionFlow &&
     includeInternalContacts === defaultPrint.includeInternalContacts &&
     selectedMasterSpotIds.length === (project?.spots || []).length &&
     Object.keys(DEFAULT_PRINT_VISIBLE_COLS).every(
@@ -417,11 +455,24 @@ export default function PrintExportView({
     setFontScale(p.fontScale);
     setColorFormat(p.colorFormat);
     setIncludeCoverPage(p.includeCoverPage);
+    setCoverStyle(p.coverStyle);
     setIncludeTechSheet(p.includeTechSheet);
-    setBreakPerSection(p.breakPerSection);
+    setSectionFlow(p.sectionFlow);
     setIncludeInternalContacts(p.includeInternalContacts);
     setVisiblePrintCols({ ...p.visiblePrintCols });
   };
+
+  const sectionFlowCaption =
+    sectionFlow === 'continuous'
+      ? t('print.flowContinuousDesc')
+      : sectionFlow === 'per_section'
+        ? t('print.flowPerSectionDesc')
+        : t('print.flowKeepTogetherDesc');
+
+  const masterLayoutCaption =
+    masterLayoutMode === 'split'
+      ? t('print.splitSchematicDesc', { max: paperDims.maxSpotsPerSheet })
+      : t('print.autoFitSchematicDesc');
 
   return (
     <div className="flex-1 flex flex-col min-h-0 overflow-hidden bg-zinc-950 print-only-container">
@@ -435,6 +486,17 @@ export default function PrintExportView({
         ]}
         activeSubTab={docType}
         onChangeSubTab={setDocType}
+        subTabsRight={
+          <SegmentedControl
+            size="sm"
+            value={previewZoomMode}
+            onChange={setPreviewZoomMode}
+            options={[
+              { value: 'fit', label: t('print.fitToWidth', { pct: scalePct }) },
+              { value: 'actual', label: t('print.actualSize') }
+            ]}
+          />
+        }
         actions={
           <>
             <button
@@ -468,8 +530,8 @@ export default function PrintExportView({
       {/* Split Master-Detail Body */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden print-only-container">
         {/* Left Fixed Rail (Hidden when printing) */}
-        <aside className="no-print w-full lg:w-[300px] shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800 bg-zinc-900/40 overflow-y-auto p-4 space-y-4 text-xs">
-          <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-zinc-800">
+        <aside className="no-print w-full lg:w-[300px] shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800 bg-zinc-900/40 overflow-y-auto p-3.5 space-y-3.5 text-xs">
+          <div className="flex items-center justify-between gap-2 pb-2 border-b border-zinc-800">
             <span className="text-[10.5px] font-bold uppercase tracking-wider text-zinc-400">
               {t('settings.printOptionsTitle')}
             </span>
@@ -481,12 +543,13 @@ export default function PrintExportView({
 
           {/* Individual Spot Selector */}
           {docType === 'individual' && (
-            <div className="space-y-3 pb-3 border-b border-zinc-800">
+            <div className="space-y-2.5 pb-3 border-b border-zinc-800">
               <div className="space-y-1">
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                   {t('print.selectSpot')}
                 </label>
                 <SelectPopover
+                  size="sm"
                   value={selectedSpotId}
                   onChange={setSelectedSpotId}
                   options={spotOptions}
@@ -511,33 +574,36 @@ export default function PrintExportView({
             </div>
           )}
 
-          {/* Paper, Orientation & Font */}
-          <div className="space-y-3 pb-3 border-b border-zinc-800">
-            <div className="space-y-1">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                {t('print.paperSize')}
-              </label>
-              <SelectPopover
-                value={paperSize}
-                onChange={setPaperSize}
-                options={paperOptions}
-              />
-            </div>
+          {/* Paper Size + Orientation on ONE compact horizontal row, followed by Font Scale */}
+          <div className="space-y-2.5 pb-3 border-b border-zinc-800">
+            <div className="flex items-end gap-2">
+              <div className="w-[96px] shrink-0 space-y-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                  {t('print.paperSize')}
+                </label>
+                <SelectPopover
+                  size="sm"
+                  value={paperSize}
+                  onChange={setPaperSize}
+                  options={paperOptions}
+                />
+              </div>
 
-            <div className="space-y-1">
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                {t('print.orientation')}
-              </label>
-              <SegmentedControl
-                fullWidth
-                size="sm"
-                value={orientation}
-                onChange={setOrientation}
-                options={[
-                  { value: 'landscape', label: t('print.landscape') },
-                  { value: 'portrait', label: t('print.portrait') }
-                ]}
-              />
+              <div className="flex-1 min-w-0 space-y-1">
+                <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                  {t('print.orientation')}
+                </label>
+                <SegmentedControl
+                  fullWidth
+                  size="sm"
+                  value={orientation}
+                  onChange={setOrientation}
+                  options={[
+                    { value: 'landscape', label: t('print.landscape') },
+                    { value: 'portrait', label: t('print.portrait') }
+                  ]}
+                />
+              </div>
             </div>
 
             <div className="space-y-1">
@@ -558,23 +624,43 @@ export default function PrintExportView({
             </div>
           </div>
 
-          {/* Pages & Privacy Toggles */}
+          {/* Front Pages (Cover + Style Schematic, Tech Spec Sheet, Internal Contacts) */}
           <div className="space-y-2.5 pb-3 border-b border-zinc-800">
             <ToggleSwitch
               checked={includeCoverPage}
               onChange={setIncludeCoverPage}
               label={t('print.includeCoverPage')}
             />
+
+            {includeCoverPage && (
+              <div className="space-y-1.5 pl-1">
+                <SegmentedControl
+                  fullWidth
+                  size="sm"
+                  value={coverStyle}
+                  onChange={setCoverStyle}
+                  options={[
+                    { value: 'minimal', label: t('print.coverStyleMinimal') },
+                    { value: 'complete', label: t('print.coverStyleComplete') }
+                  ]}
+                />
+                <CoverStyleSchematic
+                  mode={coverStyle}
+                  caption={
+                    coverStyle === 'minimal'
+                      ? t('print.coverMinimalDesc')
+                      : t('print.coverCompleteDesc')
+                  }
+                />
+              </div>
+            )}
+
             <ToggleSwitch
               checked={includeTechSheet}
               onChange={setIncludeTechSheet}
               label={t('print.includeTechSheet')}
             />
-            <ToggleSwitch
-              checked={breakPerSection}
-              onChange={setBreakPerSection}
-              label={t('print.breakPerSection')}
-            />
+
             <ToggleSwitch
               tone="warning"
               checked={includeInternalContacts}
@@ -584,7 +670,37 @@ export default function PrintExportView({
             />
           </div>
 
-          {/* Spots on Sheet + Spot Layout (Master mode) */}
+          {/* Section Flow (3 modes + Schematic + Clear Manual Breaks) */}
+          <div className="space-y-2 pb-3 border-b border-zinc-800">
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+              {t('print.sectionFlowLabel')}
+            </label>
+            <SegmentedControl
+              fullWidth
+              size="sm"
+              value={sectionFlow}
+              onChange={setSectionFlow}
+              options={[
+                { value: 'keep_together', label: t('print.flowKeepTogether') },
+                { value: 'continuous', label: t('print.flowContinuous') },
+                { value: 'per_section', label: t('print.flowPerSection') }
+              ]}
+            />
+            <SectionFlowSchematic mode={sectionFlow} caption={sectionFlowCaption} />
+
+            {!isReadOnly && manualBreaksCount > 0 && (
+              <button
+                type="button"
+                onClick={handleClearManualBreaks}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#0A84FF]/15 hover:bg-[#0A84FF]/25 border border-[#0A84FF]/40 text-[11px] font-semibold text-sky-200 transition-colors"
+              >
+                <Scissors className="w-3 h-3 text-[#60A5FA]" />
+                <span>{t('print.clearManualBreaks', { count: manualBreaksCount })}</span>
+              </button>
+            )}
+          </div>
+
+          {/* Spots on Sheet + Master Spot Layout with Schematic (Master mode) */}
           {docType === 'master' && (project.spots || []).length > 0 && (
             <div className="space-y-2.5 pb-3 border-b border-zinc-800">
               <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
@@ -614,7 +730,7 @@ export default function PrintExportView({
                 })}
               </div>
 
-              <div className="space-y-1 pt-0.5">
+              <div className="space-y-1.5 pt-0.5">
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                   {t('print.spotLayout')}
                 </label>
@@ -628,15 +744,11 @@ export default function PrintExportView({
                     { value: 'split', label: t('print.layoutSplit') }
                   ]}
                 />
+                <MasterLayoutSchematic
+                  mode={masterLayoutMode}
+                  caption={masterLayoutCaption}
+                />
               </div>
-
-              {selectedMasterSpotIds.length > paperDims.maxSpotsPerSheet && (
-                <p className="text-[10.5px] text-amber-400/90 leading-snug">
-                  {masterLayoutMode === 'split'
-                    ? t('print.splitSpreadHint', { max: paperDims.maxSpotsPerSheet })
-                    : t('print.portraitTwoSpotTip')}
-                </p>
-              )}
             </div>
           )}
 
@@ -702,27 +814,18 @@ export default function PrintExportView({
           </div>
         </aside>
 
-        {/* Right Live Paginated Sheet Preview with Fit-to-Width Visual Scaling */}
+        {/* Right Live Paginated Sheet Preview with Whole-Page Fit Visual Scaling */}
         <div
           ref={previewViewportRef}
-          className="flex-1 min-w-0 overflow-auto p-4 md:p-5 print-only-container"
+          className="flex-1 min-w-0 overflow-auto p-3.5 md:p-4 print-only-container"
         >
-          <div className="no-print flex justify-end mb-2.5">
-            <SegmentedControl
-              size="sm"
-              value={previewZoomMode}
-              onChange={setPreviewZoomMode}
-              options={[
-                { value: 'fit', label: t('print.fitToWidth', { pct: scalePct }) },
-                { value: 'actual', label: t('print.actualSize') }
-              ]}
-            />
-          </div>
-
           <div
             className="print-scale-outer mx-auto overflow-hidden"
             style={{
-              width: activeScale < 1 ? `${Math.round(naturalWidth * activeScale)}px` : '100%',
+              width:
+                activeScale < 1
+                  ? `${Math.round(innerTrackWidth * activeScale)}px`
+                  : `${innerTrackWidth}px`,
               height:
                 activeScale < 1 && naturalHeight > 0
                   ? `${Math.ceil(naturalHeight * activeScale)}px`
@@ -731,15 +834,17 @@ export default function PrintExportView({
           >
             <div
               ref={previewStackRef}
-              className="print-scale-inner"
+              className="print-scale-inner px-12 box-border"
               style={
                 activeScale < 1
                   ? {
-                      width: `${naturalWidth}px`,
+                      width: `${innerTrackWidth}px`,
                       transform: `scale(${activeScale})`,
                       transformOrigin: 'top left'
                     }
-                  : undefined
+                  : {
+                      width: `${innerTrackWidth}px`
+                    }
               }
             >
               <PrintSheetPreview
@@ -756,10 +861,11 @@ export default function PrintExportView({
                 orientation={orientation}
                 fontScale={fontScale}
                 colorFormat={colorFormat}
+                coverStyle={coverStyle}
+                sectionFlow={sectionFlow}
                 designerName={designerName}
                 includeCoverPage={includeCoverPage}
                 includeTechSheet={includeTechSheet}
-                breakPerSection={breakPerSection}
                 includeInternalContacts={includeInternalContacts}
                 visiblePrintCols={visiblePrintCols}
                 onToggleSectionPageBreak={handleToggleSectionPageBreak}
