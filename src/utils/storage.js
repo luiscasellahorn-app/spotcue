@@ -184,7 +184,7 @@ function normalizeOperatorRecord(op) {
 
 function migrateWorkspaceLayout(ws) {
   if (!ws || !Array.isArray(ws.projects)) return ws;
-  if (ws.layoutRev === 11) return ws;
+  if (ws.layoutRev === 12) return ws;
 
   const projects = ws.projects.map((p) => {
     const upgraded = migrateSingleProjectState(p, true);
@@ -210,7 +210,7 @@ function migrateWorkspaceLayout(ws) {
 
   return {
     ...ws,
-    layoutRev: 11,
+    layoutRev: 12,
     folders,
     operators,
     appPreferences: {

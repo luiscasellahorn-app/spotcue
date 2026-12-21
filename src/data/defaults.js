@@ -690,7 +690,7 @@ export function createDemoWorkspace() {
         whatsapp: '+44 7700 900078',
         email: 'marcus.caller@stage.example',
         venueExt: 'Ext. 301',
-        intercomChannel: 'Ch A · Ch B',
+        intercomChannel: 'Ch A (Spots)',
         radioChannel: 'Ch 4 (LX)'
       },
       {

@@ -2,12 +2,14 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ShieldAlert, Lock, Plus, Camera, X } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { isBirthdayUpcoming } from '../../utils/privacy.js';
-import { resizeProjectLogoFile } from '../../utils/storage.js';
+import { resizeProjectLogoFile, generateId } from '../../utils/storage.js';
 import { deepClone } from '../../utils/versioning.js';
+import { appendCommsChannel } from '../../utils/comms.js';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
 import InlineConfirmDelete from '../ui/InlineConfirmDelete.jsx';
 import SettingsApplyBar from '../ui/SettingsApplyBar.jsx';
 import DatePickerField from '../ui/DatePickerField.jsx';
+import CommsChannelSelect from '../ui/CommsChannelSelect.jsx';
 
 function getInitials(name) {
   const parts = String(name || '')
@@ -25,7 +27,8 @@ export default function OperatorsCrewTab({
   focusOperatorId = null,
   onAddOperator,
   onUpdateOperator,
-  onDeleteOperator
+  onDeleteOperator,
+  onUpdateProject
 }) {
   const { t } = useLang();
   const [selectedId, setSelectedId] = useState(() => focusOperatorId || operators[0]?.id || null);
@@ -480,12 +483,30 @@ export default function OperatorsCrewTab({
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('followspots.crewIntercomLabel')}
                     </label>
-                    <input
-                      type="text"
+                    <CommsChannelSelect
+                      type="intercom"
+                      size="sm"
+                      commsConfig={activeProject?.commsConfig}
                       value={draftOp.intercomChannel || ''}
-                      onChange={(e) => patchDraftOp({ intercomChannel: e.target.value })}
-                      placeholder={t('followspots.crewIntercomPlaceholder')}
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 font-mono text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      onChange={(val) => patchDraftOp({ intercomChannel: val })}
+                      onCreateChannel={
+                        onUpdateProject
+                          ? (text) => {
+                              const { nextCommsConfig, formattedValue } = appendCommsChannel(
+                                activeProject?.commsConfig,
+                                'intercom',
+                                text,
+                                generateId
+                              );
+                              if (!formattedValue) return;
+                              onUpdateProject((proj) => ({
+                                ...proj,
+                                commsConfig: nextCommsConfig
+                              }));
+                              patchDraftOp({ intercomChannel: formattedValue });
+                            }
+                          : null
+                      }
                     />
                   </div>
 
@@ -493,12 +514,30 @@ export default function OperatorsCrewTab({
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('followspots.handyChannelLabel')}
                     </label>
-                    <input
-                      type="text"
+                    <CommsChannelSelect
+                      type="radio"
+                      size="sm"
+                      commsConfig={activeProject?.commsConfig}
                       value={draftOp.handyChannel || ''}
-                      onChange={(e) => patchDraftOp({ handyChannel: e.target.value })}
-                      placeholder={t('followspots.handyChannelPlaceholder')}
-                      className="w-full h-[31px] bg-zinc-950 border border-zinc-800 rounded-md px-2.5 font-mono text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                      onChange={(val) => patchDraftOp({ handyChannel: val })}
+                      onCreateChannel={
+                        onUpdateProject
+                          ? (text) => {
+                              const { nextCommsConfig, formattedValue } = appendCommsChannel(
+                                activeProject?.commsConfig,
+                                'radio',
+                                text,
+                                generateId
+                              );
+                              if (!formattedValue) return;
+                              onUpdateProject((proj) => ({
+                                ...proj,
+                                commsConfig: nextCommsConfig
+                              }));
+                              patchDraftOp({ handyChannel: formattedValue });
+                            }
+                          : null
+                      }
                     />
                   </div>
                 </div>

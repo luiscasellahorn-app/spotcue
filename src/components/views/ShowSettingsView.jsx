@@ -2,7 +2,8 @@ import React, { useState, useMemo } from 'react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import ModuleHeader from '../ui/ModuleHeader.jsx';
 import ShowGeneralTab from '../settings/ShowGeneralTab.jsx';
-import ShowTeamCommsTab from '../settings/ShowTeamCommsTab.jsx';
+import ShowTeamTab from '../settings/ShowTeamTab.jsx';
+import ShowCommsTab from '../settings/ShowCommsTab.jsx';
 import ShowLibrariesTab from '../settings/ShowLibrariesTab.jsx';
 
 export default function ShowSettingsView({
@@ -18,7 +19,8 @@ export default function ShowSettingsView({
   const subTabs = useMemo(
     () => [
       { value: 'general', label: t('settings.tabGeneral') },
-      { value: 'teamComms', label: t('settings.tabTeamComms') },
+      { value: 'team', label: t('settings.tabTeam') },
+      { value: 'comms', label: t('settings.tabComms') },
       { value: 'libraries', label: t('settings.tabLibraries') }
     ],
     [t]
@@ -49,8 +51,16 @@ export default function ShowSettingsView({
             />
           )}
 
-          {activeSubTab === 'teamComms' && (
-            <ShowTeamCommsTab
+          {activeSubTab === 'team' && (
+            <ShowTeamTab
+              project={project}
+              isReadOnly={isReadOnly}
+              onUpdateProject={onUpdateProject}
+            />
+          )}
+
+          {activeSubTab === 'comms' && (
+            <ShowCommsTab
               project={project}
               isReadOnly={isReadOnly}
               onUpdateProject={onUpdateProject}

@@ -1721,6 +1721,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
                 onAddOperator={handleAddOperator}
                 onUpdateOperator={handleUpdateOperator}
                 onDeleteOperator={handleDeleteOperator}
+                onUpdateProject={updateActiveProject}
               />
             )}
           </div>

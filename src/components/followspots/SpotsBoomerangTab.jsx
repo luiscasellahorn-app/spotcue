@@ -17,7 +17,9 @@ import {
   isFrostItem
 } from '../../utils/tracking.js';
 import { deepClone } from '../../utils/versioning.js';
+import { appendCommsChannel } from '../../utils/comms.js';
 import SelectPopover from '../ui/SelectPopover.jsx';
+import CommsChannelSelect from '../ui/CommsChannelSelect.jsx';
 import ToggleSwitch from '../ui/ToggleSwitch.jsx';
 import SegmentedControl from '../ui/SegmentedControl.jsx';
 import InlineConfirmDelete from '../ui/InlineConfirmDelete.jsx';
@@ -1229,26 +1231,54 @@ export default function SpotsBoomerangTab({
                         <label className="block text-[10.5px] font-semibold text-zinc-400">
                           {t('followspots.intercomChannel')}
                         </label>
-                        <input
-                          type="text"
+                        <CommsChannelSelect
+                          type="intercom"
+                          size="sm"
                           disabled={isReadOnly}
+                          commsConfig={project.commsConfig}
                           value={draftSpot.intercomChannel || ''}
-                          onChange={(e) => patchDraftSpot({ intercomChannel: e.target.value })}
-                          placeholder="Ch A (Spots)"
-                          className="h-[30px] w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                          onChange={(val) => patchDraftSpot({ intercomChannel: val })}
+                          onCreateChannel={(text) => {
+                            const { nextCommsConfig, formattedValue } = appendCommsChannel(
+                              project.commsConfig,
+                              'intercom',
+                              text,
+                              generateId
+                            );
+                            if (!formattedValue) return;
+                            onUpdateProject((proj) => ({
+                              ...proj,
+                              commsConfig: nextCommsConfig
+                            }));
+                            patchDraftSpot({ intercomChannel: formattedValue });
+                          }}
                         />
                       </div>
                       <div className="sm:col-span-3 space-y-1">
                         <label className="block text-[10.5px] font-semibold text-zinc-400">
                           {t('followspots.radioChannel')}
                         </label>
-                        <input
-                          type="text"
+                        <CommsChannelSelect
+                          type="radio"
+                          size="sm"
                           disabled={isReadOnly}
+                          commsConfig={project.commsConfig}
                           value={draftSpot.radioChannel || ''}
-                          onChange={(e) => patchDraftSpot({ radioChannel: e.target.value })}
-                          placeholder="Ch 4 (LX)"
-                          className="h-[30px] w-full bg-zinc-950 border border-zinc-800 rounded-md px-2.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
+                          onChange={(val) => patchDraftSpot({ radioChannel: val })}
+                          onCreateChannel={(text) => {
+                            const { nextCommsConfig, formattedValue } = appendCommsChannel(
+                              project.commsConfig,
+                              'radio',
+                              text,
+                              generateId
+                            );
+                            if (!formattedValue) return;
+                            onUpdateProject((proj) => ({
+                              ...proj,
+                              commsConfig: nextCommsConfig
+                            }));
+                            patchDraftSpot({ radioChannel: formattedValue });
+                          }}
                         />
                       </div>
                     </div>
