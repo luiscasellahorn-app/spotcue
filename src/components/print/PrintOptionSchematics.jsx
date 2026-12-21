@@ -1,39 +1,49 @@
 import React from 'react';
 
-export function CoverStyleSchematic({ mode = 'complete', caption = '' }) {
-  const isMinimal = mode === 'minimal';
+export function CoverStyleSchematic({ mode = 'poster', caption = '' }) {
+  const isPoster = mode !== 'editorial';
   return (
     <div className="rounded-md border border-zinc-800/90 bg-zinc-950/70 px-2.5 py-2 flex items-center gap-2.5">
-      <div className="w-11 h-14 rounded-[3px] bg-white/95 border border-zinc-400 p-1.5 flex flex-col justify-between shrink-0 shadow-sm">
-        {/* Top bar */}
-        <div className="flex items-center justify-between gap-1">
-          <span className="h-[2px] w-4 bg-zinc-400 rounded-full" />
-          <span className="h-[2.5px] w-2.5 bg-zinc-700 rounded-full" />
-        </div>
-        {/* Hero logo + title */}
-        <div className={`space-y-[2.5px] ${isMinimal ? 'my-auto py-1' : ''}`}>
-          <div className="w-5 h-2.5 rounded-[1.5px] bg-[#0A84FF]/90" />
-          <div className="h-[3px] w-7 bg-zinc-900 rounded-full" />
-          <div className="h-[2px] w-5 bg-zinc-400 rounded-full" />
-        </div>
-        {/* Bottom editorial blocks */}
-        <div className="space-y-[2.5px] border-t border-zinc-300 pt-[3px]">
-          <div className="grid grid-cols-2 gap-1">
-            <div className="space-y-[1.5px]">
-              <div className="h-[2px] w-full bg-zinc-700 rounded-full" />
-              <div className="h-[1.5px] w-3/4 bg-zinc-400 rounded-full" />
+      <div className="w-11 h-14 rounded-[3px] bg-white/95 border border-zinc-400 overflow-hidden flex flex-col shrink-0 shadow-sm">
+        {/* Top accent strip */}
+        <div className="h-[2.5px] w-full bg-[#0A84FF]" />
+        <div className="p-1 flex-1 flex flex-col justify-between">
+          {isPoster ? (
+            /* Centered Poster Hero */
+            <div className="rounded-[2px] bg-zinc-100 border border-zinc-200 px-1 py-1 flex flex-col items-center gap-[2px]">
+              <div className="w-6 h-2.5 rounded-[1.5px] bg-[#0A84FF]/85" />
+              <div className="h-[2.5px] w-7 bg-zinc-900 rounded-full" />
+              <div className="h-[1.5px] w-4 bg-amber-500/80 rounded-full" />
             </div>
-            <div className="space-y-[1.5px]">
-              <div className="h-[2px] w-full bg-zinc-700 rounded-full" />
-              <div className="h-[1.5px] w-3/4 bg-zinc-400 rounded-full" />
-            </div>
-          </div>
-          {!isMinimal && (
-            <div className="grid grid-cols-2 gap-1 pt-[1.5px] border-t border-zinc-200">
-              <div className="h-[2px] w-full bg-sky-500/70 rounded-full" />
-              <div className="h-[2px] w-full bg-sky-500/70 rounded-full" />
+          ) : (
+            /* Left Architectural Editorial Masthead */
+            <div className="flex items-center justify-between gap-1 pb-1 border-b border-zinc-800">
+              <div className="space-y-[2px]">
+                <div className="w-5 h-2 rounded-[1px] bg-[#0A84FF]/85" />
+                <div className="h-[2.5px] w-6 bg-zinc-900 rounded-full" />
+              </div>
+              <div className="w-2.5 h-2.5 rounded-[1.5px] bg-zinc-900 shrink-0" />
             </div>
           )}
+
+          {/* Compact Playbill credit & cast cards */}
+          <div className="space-y-[2.5px] pt-[2px]">
+            <div className="grid grid-cols-2 gap-[2px]">
+              <div className="border-l-[1.5px] border-[#0A84FF] pl-[2px] space-y-[1px]">
+                <div className="h-[1.5px] w-3 bg-zinc-400 rounded-full" />
+                <div className="h-[2px] w-full bg-zinc-800 rounded-full" />
+              </div>
+              <div className="border-l-[1.5px] border-[#0A84FF] pl-[2px] space-y-[1px]">
+                <div className="h-[1.5px] w-3 bg-zinc-400 rounded-full" />
+                <div className="h-[2px] w-full bg-zinc-800 rounded-full" />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-[1.5px] pt-[1.5px] border-t border-zinc-200">
+              <div className="h-[3px] rounded-[1px] bg-zinc-200" />
+              <div className="h-[3px] rounded-[1px] bg-zinc-200" />
+              <div className="h-[3px] rounded-[1px] bg-zinc-200" />
+            </div>
+          </div>
         </div>
       </div>
       <p className="text-[10px] leading-snug text-zinc-400">{caption}</p>

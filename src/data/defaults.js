@@ -4,6 +4,12 @@ import { DEFAULT_SPOT_MODIFIERS } from '../utils/tracking.js';
 import { createDefaultCommsConfig } from '../utils/comms.js';
 import leeFilters from './leeFilters.json';
 import roscoFilters from './roscoFilters.json';
+import {
+  OCEANIC_APP_ICON,
+  OCEANIC_PRODUCTION_LOGO,
+  HAMLET_APP_ICON,
+  HAMLET_PRODUCTION_LOGO
+} from './demoArtwork.js';
 
 export const SPOT_ACCENT_PALETTE = [
   '#A855F7', // FS 1 Violet
@@ -112,7 +118,7 @@ export function createFollowspotTemplate(index, operatorId = '') {
     location: locations[index % locations.length],
     accent,
     fixtureModel: num <= 2 ? 'Robert Juliat Cyrano 2500W' : 'Robert Juliat Aramis 2500W',
-    lensSetup: num <= 2 ? 'Short Throw 7°–14.5° · Soft Frost F5' : 'Long Throw 4.5°–8°',
+    lensSetup: num <= 2 ? '7°–14.5°' : '4.5°–8°',
     throwDistance: '',
     beamAngle: '',
     trimHeight: '',
@@ -227,7 +233,7 @@ export function createDemoWorkspace() {
     location: 'FOH Port',
     accent: SPOT_ACCENT_PALETTE[0],
     fixtureModel: 'Robert Juliat Cyrano 2500W',
-    lensSetup: 'Short Throw 7°–14.5° · Soft Frost F5',
+    lensSetup: '7°–14.5°',
     throwDistance: '28 m',
     beamAngle: '22°',
     trimHeight: '11.5 m',
@@ -261,7 +267,7 @@ export function createDemoWorkspace() {
     location: 'FOH Stbd',
     accent: SPOT_ACCENT_PALETTE[1],
     fixtureModel: 'Robert Juliat Cyrano 2500W',
-    lensSetup: 'Short Throw 7°–14.5°',
+    lensSetup: '7°–14.5°',
     throwDistance: '28 m',
     beamAngle: '22°',
     trimHeight: '11.5 m',
@@ -295,7 +301,7 @@ export function createDemoWorkspace() {
     location: 'Balcony Left',
     accent: SPOT_ACCENT_PALETTE[2],
     fixtureModel: 'Robert Juliat Aramis 2500W',
-    lensSetup: 'Long Throw 4.5°–8°',
+    lensSetup: '4.5°–8°',
     throwDistance: '36 m',
     beamAngle: '27°',
     trimHeight: '14.2 m',
@@ -327,7 +333,7 @@ export function createDemoWorkspace() {
     location: 'Balcony Right',
     accent: SPOT_ACCENT_PALETTE[3],
     fixtureModel: 'Robert Juliat Aramis 2500W',
-    lensSetup: 'Long Throw 4.5°–8°',
+    lensSetup: '4.5°–8°',
     throwDistance: '36 m',
     beamAngle: '27°',
     trimHeight: '14.2 m',
@@ -1161,8 +1167,8 @@ export function createDemoWorkspace() {
     venue: 'Royal Court Theatre',
     logoText: 'OG',
     logoColor: '#0A84FF',
-    logoImage: '',
-    productionLogo: '',
+    logoImage: OCEANIC_APP_ICON,
+    productionLogo: OCEANIC_PRODUCTION_LOGO,
     creativeTeam: [
       {
         id: generateId(),
@@ -1252,6 +1258,7 @@ export function createDemoWorkspace() {
       { id: generateId(), name: 'Julian Mercer', role: 'Vocalist', avatarImage: '', contractTag: 'Contract 2026', visualNotes: '' },
       { id: generateId(), name: 'Tomás Herrera', role: 'Vocalist', avatarImage: '', contractTag: 'Contract 2026', visualNotes: '' },
       { id: generateId(), name: 'Nadia Kim', role: 'Dancer', avatarImage: '', contractTag: 'Contract 2026', visualNotes: '' },
+      { id: generateId(), name: 'Mina Sato', role: 'Dancer', avatarImage: '', contractTag: 'Contract 2026', visualNotes: 'Pearl silk leotard' },
       { id: generateId(), name: 'Lucas Meyer', role: 'Swing', avatarImage: '', contractTag: 'Swing Cover', visualNotes: 'Covers Solo Dancer & Host' },
       { id: generateId(), name: 'Clara Novak', role: 'Specialty', avatarImage: '', contractTag: 'Contract 2026', visualNotes: 'Silver silk harness' },
       { id: generateId(), name: 'Lucas Paz', role: 'Specialty', avatarImage: '', contractTag: 'Contract 2026', visualNotes: 'Aerialist alternate' }
@@ -1312,10 +1319,14 @@ export function createDemoWorkspace() {
     location: 'Gallery Center',
     accent: SPOT_ACCENT_PALETTE[0],
     fixtureModel: 'Robert Juliat Lancelot 4000W',
-    lensSetup: '2°–5° Narrow',
+    lensSetup: '2°–5°',
+    throwDistance: '42 m',
+    beamAngle: '24°',
+    trimHeight: '16.5 m',
     powerCircuit: 'Dim 01 · 32A',
     dmxAddress: 'U2.101',
     intercomChannel: 'A · Spots',
+    radioChannel: '4 · LX',
     operatorId: opCharly.id,
     boothNotes: 'Hard crisp shutter edge for ghost scenes.',
     modifiers: DEFAULT_SPOT_MODIFIERS.map((m) => ({ ...m })),
@@ -1339,9 +1350,13 @@ export function createDemoWorkspace() {
     accent: SPOT_ACCENT_PALETTE[2],
     fixtureModel: 'Robert Juliat Aramis 2500W',
     lensSetup: '4.5°–8°',
+    throwDistance: '31 m',
+    beamAngle: '26°',
+    trimHeight: '12.8 m',
     powerCircuit: 'Ckt C1 · 16A',
     dmxAddress: '—',
     intercomChannel: 'A · Spots',
+    radioChannel: '4 · LX',
     operatorId: opMati.id,
     boothNotes: '',
     modifiers: DEFAULT_SPOT_MODIFIERS.map((m) => ({ ...m })),
@@ -1364,9 +1379,13 @@ export function createDemoWorkspace() {
     accent: SPOT_ACCENT_PALETTE[3],
     fixtureModel: 'Robert Juliat Aramis 2500W',
     lensSetup: '4.5°–8°',
+    throwDistance: '31 m',
+    beamAngle: '26°',
+    trimHeight: '12.8 m',
     powerCircuit: 'Ckt C2 · 16A',
     dmxAddress: '—',
     intercomChannel: 'A · Spots',
+    radioChannel: '4 · LX',
     operatorId: opClaire.id,
     boothNotes: '',
     modifiers: DEFAULT_SPOT_MODIFIERS.map((m) => ({ ...m })),
@@ -1584,9 +1603,9 @@ export function createDemoWorkspace() {
     title: 'Hamlet 2026',
     venue: 'Barbican Stage',
     logoText: 'HM',
-    logoColor: '#818CF8',
-    logoImage: '',
-    productionLogo: '',
+    logoColor: '#B91C1C',
+    logoImage: HAMLET_APP_ICON,
+    productionLogo: HAMLET_PRODUCTION_LOGO,
     creativeTeam: [
       {
         id: generateId(),
@@ -1609,6 +1628,43 @@ export function createDemoWorkspace() {
     spotDensity: 'compact',
     activeCast: 'Evening Cast',
     castGroups: ['Evening Cast', 'Matinee Cast'],
+    casts: [
+      {
+        id: generateId(),
+        name: 'Evening Cast',
+        category: 'Principal',
+        period: 'Spring–Autumn 2026',
+        startDate: '2026-03-15',
+        endDate: '2026-09-30',
+        sealedInVersion: 'v1.0',
+        notes: 'Primary evening repertory company.',
+        status: 'available',
+        locked: true,
+        parentCastName: ''
+      },
+      {
+        id: generateId(),
+        name: 'Matinee Cast',
+        category: 'Alternate',
+        period: 'Spring–Autumn 2026',
+        startDate: '2026-03-15',
+        endDate: '2026-09-30',
+        sealedInVersion: '',
+        notes: 'Wednesday & Saturday matinee company.',
+        status: 'available',
+        locked: false,
+        parentCastName: ''
+      }
+    ],
+    performers: [
+      { id: generateId(), name: 'Marcus Thorne', role: 'Principal', avatarImage: '', contractTag: 'Repertory 2026', visualNotes: 'Black wool coat' },
+      { id: generateId(), name: 'Leo Bennett', role: 'Principal', avatarImage: '', contractTag: 'Repertory 2026', visualNotes: 'Matinee Hamlet' },
+      { id: generateId(), name: 'Clara Lin', role: 'Principal', avatarImage: '', contractTag: 'Repertory 2026', visualNotes: 'Ivory linen dress' },
+      { id: generateId(), name: 'Nora Reid', role: 'Principal', avatarImage: '', contractTag: 'Repertory 2026', visualNotes: 'Matinee Ophelia' },
+      { id: generateId(), name: 'Victor Vance', role: 'Principal', avatarImage: '', contractTag: 'Repertory 2026', visualNotes: 'Silver armor cloak' },
+      { id: generateId(), name: 'Samir Patel', role: 'Principal', avatarImage: '', contractTag: 'Repertory 2026', visualNotes: 'Charcoal greatcoat' },
+      { id: generateId(), name: 'Owen Gallagher', role: 'Principal', avatarImage: '', contractTag: 'Repertory 2026', visualNotes: 'Matinee Horatio' }
+    ],
     targetDisplayMode: 'character',
     defaultTimeMode: 'rel',
     intensityFormat: 'off_full',

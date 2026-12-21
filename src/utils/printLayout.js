@@ -56,7 +56,29 @@ export const SECTION_FLOW_MODES = Object.freeze([
   'per_section'
 ]);
 
-export const COVER_STYLE_MODES = Object.freeze(['minimal', 'complete']);
+export const COVER_STYLE_MODES = Object.freeze(['poster', 'editorial']);
+
+/**
+ * Formats a version label as a standalone badge token (e.g. 'v1.1', 'Draft')
+ * without ever duplicating the word "Version".
+ */
+export function formatPrintVersionBadge(versionLabel) {
+  const s = String(versionLabel || '').trim();
+  if (!s) return 'v1.0';
+  if (/^[vV]\d/.test(s)) return `v${s.slice(1)}`;
+  if (/^\d/.test(s)) return `v${s}`;
+  return s;
+}
+
+/**
+ * Strips a leading 'v'/'V' when followed by a digit (e.g. 'v1.1' -> '1.1')
+ * so labels preceded by "Version:" never read "Version: v1.1".
+ */
+export function stripVersionPrefix(versionLabel) {
+  const s = String(versionLabel || '').trim();
+  if (!s) return '1.0';
+  return /^[vV]\d/.test(s) ? s.slice(1) : s;
+}
 
 export function getPaperDimensions(paperSize = 'a4', orientation = 'landscape') {
   const spec = PAPER_SPECS[paperSize] || PAPER_SPECS.a4;

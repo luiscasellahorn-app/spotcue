@@ -22,7 +22,9 @@ import SelectPopover from '../ui/SelectPopover.jsx';
 import ResetDefaultsButton from '../ui/ResetDefaultsButton.jsx';
 import {
   resolveDefaultPresets,
-  DEFAULT_PRINT_VISIBLE_COLS
+  DEFAULT_PRINT_VISIBLE_COLS,
+  DEFAULT_PRINT_COVER_BLOCKS,
+  DEFAULT_PRINT_TECH_BLOCKS
 } from '../../utils/defaultPresets.js';
 import {
   CoverStyleSchematic,
@@ -91,12 +93,21 @@ export default function PrintExportView({
   const [orientation, setOrientation] = useState(() => defaultPrint.orientation);
   const [fontScale, setFontScale] = useState(() => defaultPrint.fontScale);
   const [colorFormat, setColorFormat] = useState(() => defaultPrint.colorFormat);
+  const [printTheme, setPrintTheme] = useState(() => defaultPrint.printTheme || 'color');
   const [previewZoomMode, setPreviewZoomMode] = useState('fit'); // 'fit' | 'actual'
 
   // Print Pro options
   const [includeCoverPage, setIncludeCoverPage] = useState(() => defaultPrint.includeCoverPage);
-  const [coverStyle, setCoverStyle] = useState(() => defaultPrint.coverStyle);
+  const [coverLayout, setCoverLayout] = useState(() => defaultPrint.coverLayout || 'poster');
+  const [coverBlocks, setCoverBlocks] = useState(() => ({
+    ...DEFAULT_PRINT_COVER_BLOCKS,
+    ...(defaultPrint.coverBlocks || {})
+  }));
   const [includeTechSheet, setIncludeTechSheet] = useState(() => defaultPrint.includeTechSheet);
+  const [techBlocks, setTechBlocks] = useState(() => ({
+    ...DEFAULT_PRINT_TECH_BLOCKS,
+    ...(defaultPrint.techBlocks || {})
+  }));
   const [sectionFlow, setSectionFlow] = useState(() => defaultPrint.sectionFlow);
   const [includeInternalContacts, setIncludeInternalContacts] = useState(
     () => defaultPrint.includeInternalContacts
@@ -234,6 +245,14 @@ export default function PrintExportView({
 
   const togglePrintCol = (colKey) => {
     setVisiblePrintCols((prev) => ({ ...prev, [colKey]: !prev[colKey] }));
+  };
+
+  const toggleCoverBlock = (blockKey) => {
+    setCoverBlocks((prev) => ({ ...prev, [blockKey]: !prev[blockKey] }));
+  };
+
+  const toggleTechBlock = (blockKey) => {
+    setTechBlocks((prev) => ({ ...prev, [blockKey]: !prev[blockKey] }));
   };
 
   const slugTitle = (project.title || 'spotcue')
@@ -433,14 +452,21 @@ export default function PrintExportView({
     orientation === defaultPrint.orientation &&
     fontScale === defaultPrint.fontScale &&
     colorFormat === defaultPrint.colorFormat &&
+    printTheme === (defaultPrint.printTheme || 'color') &&
     includeCoverPage === defaultPrint.includeCoverPage &&
-    coverStyle === defaultPrint.coverStyle &&
+    coverLayout === (defaultPrint.coverLayout || 'poster') &&
     includeTechSheet === defaultPrint.includeTechSheet &&
     sectionFlow === defaultPrint.sectionFlow &&
     includeInternalContacts === defaultPrint.includeInternalContacts &&
     selectedMasterSpotIds.length === (project?.spots || []).length &&
     Object.keys(DEFAULT_PRINT_VISIBLE_COLS).every(
       (k) => Boolean(visiblePrintCols[k]) === Boolean(defaultPrint.visiblePrintCols[k])
+    ) &&
+    Object.keys(DEFAULT_PRINT_COVER_BLOCKS).every(
+      (k) => Boolean(coverBlocks[k]) === Boolean(defaultPrint.coverBlocks?.[k])
+    ) &&
+    Object.keys(DEFAULT_PRINT_TECH_BLOCKS).every(
+      (k) => Boolean(techBlocks[k]) === Boolean(defaultPrint.techBlocks?.[k])
     );
 
   const handleResetPrintDefaults = () => {
@@ -454,9 +480,12 @@ export default function PrintExportView({
     setOrientation(p.orientation);
     setFontScale(p.fontScale);
     setColorFormat(p.colorFormat);
+    setPrintTheme(p.printTheme || 'color');
     setIncludeCoverPage(p.includeCoverPage);
-    setCoverStyle(p.coverStyle);
+    setCoverLayout(p.coverLayout || 'poster');
+    setCoverBlocks({ ...DEFAULT_PRINT_COVER_BLOCKS, ...(p.coverBlocks || {}) });
     setIncludeTechSheet(p.includeTechSheet);
+    setTechBlocks({ ...DEFAULT_PRINT_TECH_BLOCKS, ...(p.techBlocks || {}) });
     setSectionFlow(p.sectionFlow);
     setIncludeInternalContacts(p.includeInternalContacts);
     setVisiblePrintCols({ ...p.visiblePrintCols });
@@ -529,8 +558,8 @@ export default function PrintExportView({
 
       {/* Split Master-Detail Body */}
       <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden print-only-container">
-        {/* Left Fixed Rail (Hidden when printing) */}
-        <aside className="no-print w-full lg:w-[300px] shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800 bg-zinc-900/40 overflow-y-auto p-3.5 space-y-3.5 text-xs">
+        {/* Left Fixed Rail (Hidden when printing) — 4 Logical Sections */}
+        <aside className="no-print w-full lg:w-[304px] shrink-0 border-b lg:border-b-0 lg:border-r border-zinc-800 bg-zinc-900/40 overflow-y-auto p-3.5 space-y-4 text-xs">
           <div className="flex items-center justify-between gap-2 pb-2 border-b border-zinc-800">
             <span className="text-[10.5px] font-bold uppercase tracking-wider text-zinc-400">
               {t('settings.printOptionsTitle')}
@@ -541,41 +570,12 @@ export default function PrintExportView({
             />
           </div>
 
-          {/* Individual Spot Selector */}
-          {docType === 'individual' && (
-            <div className="space-y-2.5 pb-3 border-b border-zinc-800">
-              <div className="space-y-1">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  {t('print.selectSpot')}
-                </label>
-                <SelectPopover
-                  size="sm"
-                  value={selectedSpotId}
-                  onChange={setSelectedSpotId}
-                  options={spotOptions}
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  {t('print.individualMode')}
-                </label>
-                <SegmentedControl
-                  fullWidth
-                  size="sm"
-                  value={individualMode}
-                  onChange={setIndividualMode}
-                  options={[
-                    { value: 'compact', label: 'Compact' },
-                    { value: 'aligned', label: 'Aligned' }
-                  ]}
-                />
-              </div>
+          {/* 1. PAGE & THEME */}
+          <div className="space-y-2.5 pb-3.5 border-b border-zinc-800">
+            <div className="text-[9.5px] font-extrabold uppercase tracking-[0.14em] text-zinc-500">
+              {t('print.groupPageSetup')}
             </div>
-          )}
 
-          {/* Paper Size + Orientation on ONE compact horizontal row, followed by Font Scale */}
-          <div className="space-y-2.5 pb-3 border-b border-zinc-800">
             <div className="flex items-end gap-2">
               <div className="w-[96px] shrink-0 space-y-1">
                 <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
@@ -622,138 +622,148 @@ export default function PrintExportView({
                 ]}
               />
             </div>
-          </div>
 
-          {/* Front Pages (Cover + Style Schematic, Tech Spec Sheet, Internal Contacts) */}
-          <div className="space-y-2.5 pb-3 border-b border-zinc-800">
-            <ToggleSwitch
-              checked={includeCoverPage}
-              onChange={setIncludeCoverPage}
-              label={t('print.includeCoverPage')}
-            />
-
-            {includeCoverPage && (
-              <div className="space-y-1.5 pl-1">
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 shrink-0">
+                {t('print.printThemeLabel')}
+              </label>
+              <div className="w-[154px] shrink-0">
                 <SegmentedControl
                   fullWidth
                   size="sm"
-                  value={coverStyle}
-                  onChange={setCoverStyle}
+                  value={printTheme}
+                  onChange={setPrintTheme}
                   options={[
-                    { value: 'minimal', label: t('print.coverStyleMinimal') },
-                    { value: 'complete', label: t('print.coverStyleComplete') }
+                    { value: 'color', label: t('print.themeColor') },
+                    { value: 'mono', label: t('print.themeMono') }
                   ]}
-                />
-                <CoverStyleSchematic
-                  mode={coverStyle}
-                  caption={
-                    coverStyle === 'minimal'
-                      ? t('print.coverMinimalDesc')
-                      : t('print.coverCompleteDesc')
-                  }
-                />
-              </div>
-            )}
-
-            <ToggleSwitch
-              checked={includeTechSheet}
-              onChange={setIncludeTechSheet}
-              label={t('print.includeTechSheet')}
-            />
-
-            <ToggleSwitch
-              tone="warning"
-              checked={includeInternalContacts}
-              onChange={setIncludeInternalContacts}
-              label={t('print.includeInternalContacts')}
-              description={t('print.internalContactsHint')}
-            />
-          </div>
-
-          {/* Section Flow (3 modes + Schematic + Clear Manual Breaks) */}
-          <div className="space-y-2 pb-3 border-b border-zinc-800">
-            <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-              {t('print.sectionFlowLabel')}
-            </label>
-            <SegmentedControl
-              fullWidth
-              size="sm"
-              value={sectionFlow}
-              onChange={setSectionFlow}
-              options={[
-                { value: 'keep_together', label: t('print.flowKeepTogether') },
-                { value: 'continuous', label: t('print.flowContinuous') },
-                { value: 'per_section', label: t('print.flowPerSection') }
-              ]}
-            />
-            <SectionFlowSchematic mode={sectionFlow} caption={sectionFlowCaption} />
-
-            {!isReadOnly && manualBreaksCount > 0 && (
-              <button
-                type="button"
-                onClick={handleClearManualBreaks}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#0A84FF]/15 hover:bg-[#0A84FF]/25 border border-[#0A84FF]/40 text-[11px] font-semibold text-sky-200 transition-colors"
-              >
-                <Scissors className="w-3 h-3 text-[#60A5FA]" />
-                <span>{t('print.clearManualBreaks', { count: manualBreaksCount })}</span>
-              </button>
-            )}
-          </div>
-
-          {/* Spots on Sheet + Master Spot Layout with Schematic (Master mode) */}
-          {docType === 'master' && (project.spots || []).length > 0 && (
-            <div className="space-y-2.5 pb-3 border-b border-zinc-800">
-              <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                {t('print.spotsToPrint')}
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {(project.spots || []).map((spot) => {
-                  const active = selectedMasterSpotIds.includes(spot.id);
-                  return (
-                    <button
-                      key={spot.id}
-                      type="button"
-                      onClick={() => toggleMasterSpot(spot.id)}
-                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-colors ${
-                        active
-                          ? 'bg-[#0A84FF]/15 border-[#0A84FF] text-zinc-100'
-                          : 'bg-zinc-950 border-zinc-800 text-zinc-500 hover:text-zinc-300'
-                      }`}
-                    >
-                      <span
-                        className="w-2 h-2 rounded-full"
-                        style={{ backgroundColor: spot.accent || spot.color }}
-                      />
-                      <span>{spot.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="space-y-1.5 pt-0.5">
-                <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
-                  {t('print.spotLayout')}
-                </label>
-                <SegmentedControl
-                  fullWidth
-                  size="sm"
-                  value={masterLayoutMode}
-                  onChange={setMasterLayoutMode}
-                  options={[
-                    { value: 'autofit', label: t('print.layoutAutoFit') },
-                    { value: 'split', label: t('print.layoutSplit') }
-                  ]}
-                />
-                <MasterLayoutSchematic
-                  mode={masterLayoutMode}
-                  caption={masterLayoutCaption}
                 />
               </div>
             </div>
-          )}
+          </div>
 
-          {/* Cue Columns & Color Format */}
-          <div className="space-y-3 pb-3 border-b border-zinc-800">
+          {/* 2. CUE SHEET LAYOUT */}
+          <div className="space-y-3 pb-3.5 border-b border-zinc-800">
+            <div className="text-[9.5px] font-extrabold uppercase tracking-[0.14em] text-zinc-500">
+              {t('print.groupCueLayout')}
+            </div>
+
+            {docType === 'individual' ? (
+              <div className="space-y-2.5">
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                    {t('print.selectSpot')}
+                  </label>
+                  <SelectPopover
+                    size="sm"
+                    value={selectedSpotId}
+                    onChange={setSelectedSpotId}
+                    options={spotOptions}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                    {t('print.individualMode')}
+                  </label>
+                  <SegmentedControl
+                    fullWidth
+                    size="sm"
+                    value={individualMode}
+                    onChange={setIndividualMode}
+                    options={[
+                      { value: 'compact', label: 'Compact' },
+                      { value: 'aligned', label: 'Aligned' }
+                    ]}
+                  />
+                </div>
+              </div>
+            ) : (
+              (project.spots || []).length > 0 && (
+                <div className="space-y-2.5">
+                  <div className="space-y-1.5">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                      {t('print.spotsToPrint')}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(project.spots || []).map((spot) => {
+                        const active = selectedMasterSpotIds.includes(spot.id);
+                        return (
+                          <button
+                            key={spot.id}
+                            type="button"
+                            onClick={() => toggleMasterSpot(spot.id)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-semibold transition-colors ${
+                              active
+                                ? 'bg-[#0A84FF]/15 border-[#0A84FF] text-zinc-100'
+                                : 'bg-zinc-950 border-zinc-800 text-zinc-500 hover:text-zinc-300'
+                            }`}
+                          >
+                            <span
+                              className="w-2 h-2 rounded-full"
+                              style={{ backgroundColor: spot.accent || spot.color }}
+                            />
+                            <span>{spot.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                      {t('print.spotLayout')}
+                    </label>
+                    <SegmentedControl
+                      fullWidth
+                      size="sm"
+                      value={masterLayoutMode}
+                      onChange={setMasterLayoutMode}
+                      options={[
+                        { value: 'autofit', label: t('print.layoutAutoFit') },
+                        { value: 'split', label: t('print.layoutSplit') }
+                      ]}
+                    />
+                    <MasterLayoutSchematic
+                      mode={masterLayoutMode}
+                      caption={masterLayoutCaption}
+                    />
+                  </div>
+                </div>
+              )
+            )}
+
+            {/* Section Pagination */}
+            <div className="space-y-1.5">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
+                {t('print.sectionFlowLabel')}
+              </label>
+              <SegmentedControl
+                fullWidth
+                size="sm"
+                value={sectionFlow}
+                onChange={setSectionFlow}
+                options={[
+                  { value: 'keep_together', label: t('print.flowKeepTogether') },
+                  { value: 'continuous', label: t('print.flowContinuous') },
+                  { value: 'per_section', label: t('print.flowPerSection') }
+                ]}
+              />
+              <SectionFlowSchematic mode={sectionFlow} caption={sectionFlowCaption} />
+
+              {!isReadOnly && manualBreaksCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearManualBreaks}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#0A84FF]/15 hover:bg-[#0A84FF]/25 border border-[#0A84FF]/40 text-[11px] font-semibold text-sky-200 transition-colors"
+                >
+                  <Scissors className="w-3 h-3 text-[#60A5FA]" />
+                  <span>{t('print.clearManualBreaks', { count: manualBreaksCount })}</span>
+                </button>
+              )}
+            </div>
+
+            {/* Cue Columns */}
             <div className="space-y-1.5">
               <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                 {t('print.columnsToInclude')}
@@ -789,6 +799,7 @@ export default function PrintExportView({
               </div>
             </div>
 
+            {/* Color Format */}
             <div className="space-y-1">
               <label className="block text-[10px] font-bold uppercase tracking-wider text-zinc-400">
                 {t('print.colorFormat')}
@@ -807,10 +818,130 @@ export default function PrintExportView({
             </div>
           </div>
 
-          {/* Compact Privacy Notice */}
-          <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3 py-2 flex items-start gap-2 text-[11px] text-emerald-200">
-            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-            <span className="leading-snug">{t('print.privacyNotice')}</span>
+          {/* 3. COVER & TECH SHEETS (1-click modular customization) */}
+          <div className="space-y-2.5 pb-3.5 border-b border-zinc-800">
+            <div className="text-[9.5px] font-extrabold uppercase tracking-[0.14em] text-zinc-500">
+              {t('print.groupFrontSheets')}
+            </div>
+
+            <ToggleSwitch
+              checked={includeCoverPage}
+              onChange={setIncludeCoverPage}
+              label={t('print.includeCoverPage')}
+            />
+
+            {includeCoverPage && (
+              <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-2.5 space-y-2">
+                <SegmentedControl
+                  fullWidth
+                  size="sm"
+                  value={coverLayout}
+                  onChange={setCoverLayout}
+                  options={[
+                    { value: 'poster', label: t('print.coverLayoutPoster') },
+                    { value: 'editorial', label: t('print.coverLayoutEditorial') }
+                  ]}
+                />
+                <CoverStyleSchematic
+                  mode={coverLayout}
+                  caption={
+                    coverLayout === 'editorial'
+                      ? t('print.coverEditorialDesc')
+                      : t('print.coverPosterDesc')
+                  }
+                />
+
+                <div className="space-y-1 pt-0.5">
+                  <div className="text-[9.5px] font-bold uppercase tracking-wider text-zinc-500">
+                    {t('print.coverBlocksLabel')}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {[
+                      ['logo', t('print.blockLogo')],
+                      ['team', t('print.blockTeam')],
+                      ['operators', t('print.blockOperators')],
+                      ['cast', t('print.blockCast')],
+                      ['notes', t('print.blockNotes')]
+                    ].map(([key, label]) => {
+                      const active = Boolean(coverBlocks[key]);
+                      return (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => toggleCoverBlock(key)}
+                          className={`px-2 py-0.5 rounded-md border text-[11px] font-medium transition-colors ${
+                            active
+                              ? 'bg-[#0A84FF]/15 border-[#0A84FF] text-zinc-100'
+                              : 'bg-zinc-950 border-zinc-800 text-zinc-500 hover:text-zinc-300'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            <ToggleSwitch
+              checked={includeTechSheet}
+              onChange={setIncludeTechSheet}
+              label={t('print.includeTechSheet')}
+            />
+
+            {includeTechSheet && (
+              <div className="rounded-lg border border-zinc-800 bg-zinc-950/60 p-2.5 space-y-1.5">
+                <div className="text-[9.5px] font-bold uppercase tracking-wider text-zinc-500">
+                  {t('print.techBlocksLabel')}
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    ['fixtures', t('print.blockFixtures')],
+                    ['boomerang', t('print.blockBoomerang')],
+                    ['comms', t('print.blockComms')],
+                    ['houseNotes', t('print.blockHouseNotes')],
+                    ['glossary', t('print.blockGlossary')]
+                  ].map(([key, label]) => {
+                    const active = Boolean(techBlocks[key]);
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => toggleTechBlock(key)}
+                        className={`px-2 py-0.5 rounded-md border text-[11px] font-medium transition-colors ${
+                          active
+                            ? 'bg-[#0A84FF]/15 border-[#0A84FF] text-zinc-100'
+                            : 'bg-zinc-950 border-zinc-800 text-zinc-500 hover:text-zinc-300'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 4. CALL SHEET & PRIVACY */}
+          <div className="space-y-2.5">
+            <div className="text-[9.5px] font-extrabold uppercase tracking-[0.14em] text-zinc-500">
+              {t('print.groupPrivacy')}
+            </div>
+
+            <ToggleSwitch
+              tone="warning"
+              checked={includeInternalContacts}
+              onChange={setIncludeInternalContacts}
+              label={t('print.includeInternalContacts')}
+              description={t('print.internalContactsHint')}
+            />
+
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/20 px-3 py-2 flex items-start gap-2 text-[11px] text-emerald-200">
+              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <span className="leading-snug">{t('print.privacyNotice')}</span>
+            </div>
           </div>
         </aside>
 
@@ -861,7 +992,10 @@ export default function PrintExportView({
                 orientation={orientation}
                 fontScale={fontScale}
                 colorFormat={colorFormat}
-                coverStyle={coverStyle}
+                printTheme={printTheme}
+                coverLayout={coverLayout}
+                coverBlocks={coverBlocks}
+                techBlocks={techBlocks}
                 sectionFlow={sectionFlow}
                 designerName={designerName}
                 includeCoverPage={includeCoverPage}

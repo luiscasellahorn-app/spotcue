@@ -19,6 +19,22 @@ export const DEFAULT_PRINT_VISIBLE_COLS = Object.freeze({
   fsNote: true
 });
 
+export const DEFAULT_PRINT_COVER_BLOCKS = Object.freeze({
+  logo: true,
+  team: true,
+  operators: true,
+  cast: true,
+  notes: false
+});
+
+export const DEFAULT_PRINT_TECH_BLOCKS = Object.freeze({
+  fixtures: true,
+  boomerang: true,
+  comms: true,
+  houseNotes: true,
+  glossary: false
+});
+
 export function renumberPresetFrames(rawFrames = []) {
   const list = Array.isArray(rawFrames) && rawFrames.length > 0 ? rawFrames : createDefaultBoomerang();
   let slotNum = 1;
@@ -120,7 +136,23 @@ export function resolveDefaultPresets(userDefaults = null) {
       )
         ? ud.printOptions.colorFormat
         : 'swatch_frame_code',
-      coverStyle: ud.printOptions?.coverStyle === 'minimal' ? 'minimal' : 'complete',
+      printTheme: ud.printOptions?.printTheme === 'mono' ? 'mono' : 'color',
+      coverLayout:
+        ud.printOptions?.coverLayout === 'editorial'
+          ? 'editorial'
+          : ud.printOptions?.coverLayout === 'poster'
+            ? 'poster'
+            : ud.printOptions?.coverStyle === 'minimal'
+              ? 'editorial'
+              : 'poster',
+      coverBlocks: {
+        ...DEFAULT_PRINT_COVER_BLOCKS,
+        ...(ud.printOptions?.coverBlocks || {})
+      },
+      techBlocks: {
+        ...DEFAULT_PRINT_TECH_BLOCKS,
+        ...(ud.printOptions?.techBlocks || {})
+      },
       sectionFlow: ['keep_together', 'continuous', 'per_section'].includes(
         ud.printOptions?.sectionFlow
       )

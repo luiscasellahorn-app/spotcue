@@ -10,7 +10,9 @@ import {
   formatPrintColor,
   buildMasterSpotGroups,
   computePrintSpotCellState,
-  paginateCuesForPrint
+  paginateCuesForPrint,
+  formatPrintVersionBadge,
+  stripVersionPrefix
 } from '../../utils/printLayout.js';
 import { CommandIcon } from '../inputs/CommandIcons.jsx';
 import FrameSwatch from '../followspots/FrameSwatch.jsx';
@@ -28,7 +30,21 @@ const DEFAULT_VISIBLE_COLS = {
   fsNote: true
 };
 
-function getCommandBadgeTone(kind) {
+function getCommandBadgeTone(kind, isMono = false) {
+  if (isMono) {
+    switch (kind) {
+      case 'entry':
+        return 'bg-zinc-900 text-white border-zinc-900';
+      case 'exit':
+        return 'bg-white text-zinc-950 border-zinc-900';
+      case 'standby':
+        return 'bg-zinc-200 text-zinc-950 border-zinc-800';
+      case 'change':
+        return 'bg-zinc-100 text-zinc-950 border-zinc-600';
+      default:
+        return 'bg-zinc-100 text-zinc-900 border-zinc-400';
+    }
+  }
   switch (kind) {
     case 'entry':
       return 'bg-emerald-100 text-emerald-950 border-emerald-400';
@@ -177,7 +193,10 @@ export default function PrintSheetPreview({
   orientation = 'landscape',
   fontScale = 'normal',
   colorFormat = 'swatch_frame_code',
-  coverStyle = 'complete',
+  printTheme = 'color',
+  coverLayout = 'poster',
+  coverBlocks,
+  techBlocks,
   sectionFlow = 'keep_together',
   includeCoverPage = false,
   includeTechSheet = false,
@@ -191,6 +210,7 @@ export default function PrintSheetPreview({
   const te = (key, vars) => translateWithDict(lang, key, vars);
   const cols = { ...DEFAULT_VISIBLE_COLS, ...(visiblePrintCols || {}) };
   const [hoveredCutKey, setHoveredCutKey] = useState(null);
+  const isMono = printTheme === 'mono';
 
   const allSpots = project.spots || [];
   const characters = project.characters || [];
@@ -204,7 +224,8 @@ export default function PrintSheetPreview({
     (v) => v.id === project.currentVersionId
   );
   const versionLabel = versionObj ? versionObj.label : project.currentVersion || 'Draft';
-  const isSealed = Boolean(versionObj?.isSealed);
+  const vBadge = formatPrintVersionBadge(versionLabel);
+  const vClean = stripVersionPrefix(versionLabel);
 
   const paperDims = useMemo(
     () => getPaperDimensions(paperSize, orientation),
@@ -358,14 +379,16 @@ export default function PrintSheetPreview({
         <img
           src={printLogoSrc}
           alt={project.title}
-          className={`${logoDim} rounded-lg object-contain border border-zinc-300 bg-white shrink-0`}
+          className={`${logoDim} rounded-lg object-contain border border-zinc-300 bg-white shrink-0 ${
+            isMono ? 'grayscale contrast-125' : ''
+          }`}
         />
       );
     }
     return (
       <div
         className="w-10 h-10 text-sm rounded-lg flex items-center justify-center font-black tracking-tight text-white shrink-0"
-        style={{ backgroundColor: project.logoColor || '#18181b' }}
+        style={{ backgroundColor: isMono ? '#18181b' : project.logoColor || '#18181b' }}
       >
         {(project.logoText || 'SC').slice(0, 4)}
       </div>
@@ -375,7 +398,7 @@ export default function PrintSheetPreview({
   const renderPageFooter = (pageNum, spreadLabel = '') => (
     <div className="mt-4 pt-2 border-t border-zinc-300 flex items-center justify-between text-[9px] text-zinc-500">
       <span>
-        SpotCue · {project.title} · {te('print.metaVersion')} {versionLabel}
+        SpotCue · {project.title} · {activeCastName} · {vBadge}
         {spreadLabel ? ` · ${te('print.sheetSpreadBadge', { code: spreadLabel })}` : ''}
       </span>
       <span className="font-mono font-semibold text-zinc-700">
@@ -396,7 +419,7 @@ export default function PrintSheetPreview({
             refImage={info.refImage}
             diffused={info.diffused}
             sizeClass={dense ? 'w-2 h-2' : 'w-2.5 h-2.5'}
-            className="!border-zinc-400"
+            className={`!border-zinc-400 ${isMono ? 'grayscale' : ''}`}
           />
         )}
         <span>{info.text}</span>
@@ -516,7 +539,7 @@ export default function PrintSheetPreview({
                         <strong>{te('print.metaCast')}:</strong> {activeCastName}
                       </span>
                       <span>
-                        <strong>{te('print.metaVersion')}:</strong> {versionLabel}
+                        <strong>{te('print.metaVersion')}:</strong> {vClean}
                       </span>
                     </div>
                   </div>
@@ -597,7 +620,7 @@ export default function PrintSheetPreview({
                             refImage={f.refImage}
                             diffused={isFrostItem(f)}
                             sizeClass="w-2 h-2"
-                            className="!border-zinc-400"
+                            className={`!border-zinc-400 ${isMono ? 'grayscale' : ''}`}
                           />
                           <strong>{f.slot}</strong> {f.code}
                         </span>
@@ -623,9 +646,7 @@ export default function PrintSheetPreview({
                 )}
               </div>
               <div className="flex items-center gap-3 font-mono">
-                <span>
-                  {te('print.metaVersion')} {versionLabel}
-                </span>
+                <span>{vBadge}</span>
                 <span>{activeCastName}</span>
                 <span className="font-bold text-zinc-900">
                   {te('print.pageOf', { current: pageNum, total: totalPages })}
@@ -678,7 +699,7 @@ export default function PrintSheetPreview({
                         <div className="flex items-center justify-start gap-1.5 min-w-0">
                           <span
                             className="w-2 h-2 rounded-full shrink-0"
-                            style={{ backgroundColor: spot.accent }}
+                            style={{ backgroundColor: isMono ? '#e4e4e7' : spot.accent }}
                           />
                           <span className="font-extrabold text-white shrink-0">
                             {spot.name}
@@ -777,16 +798,24 @@ export default function PrintSheetPreview({
 
                 const flagBorderClass =
                   cue.flag === 'critical'
-                    ? 'border-l-[4px] border-l-rose-600'
+                    ? isMono
+                      ? 'border-l-[4px] border-l-zinc-950'
+                      : 'border-l-[4px] border-l-rose-600'
                     : cue.flag === 'attention'
-                      ? 'border-l-[4px] border-l-amber-500'
+                      ? isMono
+                        ? 'border-l-[4px] border-l-zinc-500'
+                        : 'border-l-[4px] border-l-amber-500'
                       : 'border-l-[4px] border-l-transparent';
 
                 return (
                   <tr
                     key={cue.id}
                     className={`group/cutrow print-cue-row border-b border-zinc-300 ${
-                      isStandbyRow ? 'bg-amber-50/70' : 'even:bg-zinc-50/70'
+                      isStandbyRow
+                        ? isMono
+                          ? 'bg-zinc-100/90'
+                          : 'bg-amber-50/70'
+                        : 'even:bg-zinc-50/70'
                     }`}
                   >
                     {/* Q# with full-height left flag stripe & external cut handle outside paper */}
@@ -943,7 +972,8 @@ export default function PrintSheetPreview({
                               <div className="flex items-center gap-1.5 flex-wrap">
                                 <span
                                   className={`inline-flex items-center justify-center gap-1 rounded border font-extrabold uppercase tracking-wide leading-none whitespace-nowrap ${st.badge} ${getCommandBadgeTone(
-                                    state.kind
+                                    state.kind,
+                                    isMono
                                   )}`}
                                 >
                                   <CommandIcon
@@ -1014,7 +1044,8 @@ export default function PrintSheetPreview({
                               {state.cmd ? (
                                 <span
                                   className={`inline-flex items-center justify-center gap-1 rounded border font-extrabold uppercase tracking-wide leading-none whitespace-nowrap ${st.badge} ${getCommandBadgeTone(
-                                    state.kind
+                                    state.kind,
+                                    isMono
                                   )}`}
                                 >
                                   <CommandIcon
@@ -1181,9 +1212,10 @@ export default function PrintSheetPreview({
               lang={lang}
               paperDims={paperDims}
               orientation={orientation}
-              coverStyle={coverStyle}
+              coverLayout={coverLayout}
+              coverBlocks={coverBlocks}
+              printTheme={printTheme}
               versionLabel={versionLabel}
-              isSealed={isSealed}
               todayStr={todayStr}
               includeInternalContacts={includeInternalContacts}
               pageNum={pageNum}
@@ -1199,6 +1231,9 @@ export default function PrintSheetPreview({
               operators={operators}
               lang={lang}
               paperDims={paperDims}
+              orientation={orientation}
+              techBlocks={techBlocks}
+              printTheme={printTheme}
               versionLabel={versionLabel}
               pageNum={pageNum}
               totalPages={totalPages}

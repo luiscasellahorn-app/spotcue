@@ -7,6 +7,12 @@ import {
   normalizeCreativeTeamMember,
   normalizeLegacyChannelString
 } from './comms.js';
+import {
+  OCEANIC_APP_ICON,
+  OCEANIC_PRODUCTION_LOGO,
+  HAMLET_APP_ICON,
+  HAMLET_PRODUCTION_LOGO
+} from '../data/demoArtwork.js';
 
 export const SPOTCUE_STORAGE_KEY = 'spotcue_workspace_v1';
 export const CURRENT_SCHEMA_VERSION = 1;
@@ -103,8 +109,27 @@ function normalizeSpotBeamSizesList(rawList) {
     .filter(Boolean);
 }
 
+function cleanDemoLensSetup(val) {
+  if (typeof val !== 'string') return val;
+  const trimmed = val.trim();
+  if (trimmed === 'Short Throw 7°–14.5° · Soft Frost F5') return '7°–14.5°';
+  if (trimmed === 'Short Throw 7°–14.5°') return '7°–14.5°';
+  if (trimmed === 'Long Throw 4.5°–8°') return '4.5°–8°';
+  return val;
+}
+
+const HAMLET_SPOT_BACKFILL = {
+  'FS 1': { throwDistance: '42 m', trimHeight: '16.5 m', beamAngle: '24°', radioChannel: '4 · LX' },
+  'FS 2': { throwDistance: '31 m', trimHeight: '12.8 m', beamAngle: '26°', radioChannel: '4 · LX' },
+  'FS 3': { throwDistance: '31 m', trimHeight: '12.8 m', beamAngle: '26°', radioChannel: '4 · LX' }
+};
+
 function migrateSingleProjectState(p, upgradeCols = false) {
   if (!p || typeof p !== 'object') return p;
+  const titleLower = String(p.title || '').trim().toLowerCase();
+  const isOceanicDemo = titleLower === 'oceanic gala';
+  const isHamletDemo = titleLower === 'hamlet 2026';
+
   const nextBeamSizes = normalizeBeamSizesList(p.beamSizes);
   const nextStagePositions =
     Array.isArray(p.stagePositions) && p.stagePositions.length > 0
@@ -114,24 +139,34 @@ function migrateSingleProjectState(p, upgradeCols = false) {
   const nextSpots = Array.isArray(p.spots)
     ? p.spots.map((s) => {
         const spotBeams = normalizeSpotBeamSizesList(s.beamSizes);
+        const hmFill = isHamletDemo ? HAMLET_SPOT_BACKFILL[String(s.name || '').trim()] : null;
+        const normalizedRadio =
+          s.radioChannel !== undefined ? normalizeLegacyChannelString(s.radioChannel) : '';
         return {
           ...s,
+          lensSetup: cleanDemoLensSetup(s.lensSetup),
           defaultIntensity: s.defaultIntensity !== undefined ? s.defaultIntensity : '100',
           defaultSize: s.defaultSize !== undefined ? s.defaultSize : 'Half Body',
           defaultColor: s.defaultColor !== undefined ? s.defaultColor : 'Open',
-          throwDistance: s.throwDistance !== undefined ? s.throwDistance : '',
-          beamAngle: s.beamAngle !== undefined ? s.beamAngle : '',
-          trimHeight: s.trimHeight !== undefined ? s.trimHeight : '',
+          throwDistance:
+            s.throwDistance !== undefined && String(s.throwDistance).trim() !== ''
+              ? s.throwDistance
+              : hmFill?.throwDistance || '',
+          beamAngle:
+            s.beamAngle !== undefined && String(s.beamAngle).trim() !== ''
+              ? s.beamAngle
+              : hmFill?.beamAngle || '',
+          trimHeight:
+            s.trimHeight !== undefined && String(s.trimHeight).trim() !== ''
+              ? s.trimHeight
+              : hmFill?.trimHeight || '',
           powerCircuit: s.powerCircuit !== undefined ? s.powerCircuit : '',
           dmxAddress: s.dmxAddress !== undefined ? s.dmxAddress : '',
           intercomChannel:
             s.intercomChannel !== undefined
               ? normalizeLegacyChannelString(s.intercomChannel)
               : '',
-          radioChannel:
-            s.radioChannel !== undefined
-              ? normalizeLegacyChannelString(s.radioChannel)
-              : '',
+          radioChannel: normalizedRadio || hmFill?.radioChannel || '',
           modifiers: normalizeSpotModifiers(s.modifiers),
           modifiersPlacement: s.modifiersPlacement === 'separate' ? 'separate' : 'color',
           defaultModifiers: s.defaultModifiers !== undefined ? String(s.defaultModifiers) : '',
@@ -154,6 +189,18 @@ function migrateSingleProjectState(p, upgradeCols = false) {
 
   const castModel = normalizeProjectCastModel(p, generateId, sanitizeLogoDataUrl);
 
+  const sanitizedLogoImg = p.logoImage ? sanitizeLogoDataUrl(p.logoImage) : '';
+  const sanitizedProdLogo = p.productionLogo ? sanitizeLogoDataUrl(p.productionLogo) : '';
+
+  const nextLogoImage =
+    sanitizedLogoImg ||
+    (isOceanicDemo ? OCEANIC_APP_ICON : isHamletDemo ? HAMLET_APP_ICON : '');
+  const nextProductionLogo =
+    sanitizedProdLogo ||
+    (isOceanicDemo ? OCEANIC_PRODUCTION_LOGO : isHamletDemo ? HAMLET_PRODUCTION_LOGO : '');
+  const nextLogoColor =
+    isHamletDemo && p.logoColor === '#818CF8' ? '#B91C1C' : p.logoColor;
+
   return {
     ...p,
     globalWidth: p.globalWidth === 245 || p.globalWidth === 184 ? 192 : p.globalWidth,
@@ -164,7 +211,9 @@ function migrateSingleProjectState(p, upgradeCols = false) {
     ...castModel,
     tags: Array.isArray(p.tags) ? p.tags : [],
     pinned: Boolean(p.pinned),
-    productionLogo: p.productionLogo ? sanitizeLogoDataUrl(p.productionLogo) : '',
+    logoColor: nextLogoColor,
+    logoImage: nextLogoImage,
+    productionLogo: nextProductionLogo,
     creativeTeam: Array.isArray(p.creativeTeam)
       ? p.creativeTeam.map((m) => normalizeCreativeTeamMember(m, generateId))
       : [],
@@ -192,16 +241,83 @@ function normalizeOperatorRecord(op) {
   };
 }
 
+function alignListIdsByKey(list, canonicalList, keyFn) {
+  if (!Array.isArray(list) || !Array.isArray(canonicalList)) return list;
+  const idByKey = new Map();
+  canonicalList.forEach((item) => {
+    if (!item || typeof item !== 'object' || !item.id) return;
+    const k = keyFn(item);
+    if (k && !idByKey.has(k)) idByKey.set(k, item.id);
+  });
+  return list.map((item) => {
+    if (!item || typeof item !== 'object') return item;
+    const k = keyFn(item);
+    const canonId = k ? idByKey.get(k) : null;
+    return canonId && item.id !== canonId ? { ...item, id: canonId } : item;
+  });
+}
+
+function alignSnapshotEntityIds(snapshot, canonicalProject) {
+  if (!snapshot || !canonicalProject) return snapshot;
+  const nameKey = (x) => String(x?.name || '').trim().toLowerCase();
+  const codeKey = (x) => String(x?.code || '').trim().toLowerCase();
+  const roleNameKey = (x) =>
+    `${String(x?.role || '').trim().toLowerCase()}|${String(x?.name || '').trim().toLowerCase()}`;
+  const stationKey = (x) =>
+    `${String(x?.role || '').trim().toLowerCase()}|${String(x?.person || '').trim().toLowerCase()}`;
+
+  const nextComms =
+    snapshot.commsConfig && canonicalProject.commsConfig
+      ? {
+          ...snapshot.commsConfig,
+          intercomChannels: alignListIdsByKey(
+            snapshot.commsConfig.intercomChannels,
+            canonicalProject.commsConfig.intercomChannels,
+            codeKey
+          ),
+          radioChannels: alignListIdsByKey(
+            snapshot.commsConfig.radioChannels,
+            canonicalProject.commsConfig.radioChannels,
+            codeKey
+          ),
+          channels: alignListIdsByKey(
+            snapshot.commsConfig.channels,
+            canonicalProject.commsConfig.channels,
+            stationKey
+          )
+        }
+      : snapshot.commsConfig;
+
+  return {
+    ...snapshot,
+    casts: alignListIdsByKey(snapshot.casts, canonicalProject.casts, nameKey),
+    performers: alignListIdsByKey(snapshot.performers, canonicalProject.performers, nameKey),
+    characters: alignListIdsByKey(snapshot.characters, canonicalProject.characters, nameKey),
+    creativeTeam: alignListIdsByKey(
+      snapshot.creativeTeam,
+      canonicalProject.creativeTeam,
+      roleNameKey
+    ),
+    commsConfig: nextComms
+  };
+}
+
 function migrateWorkspaceLayout(ws) {
   if (!ws || !Array.isArray(ws.projects)) return ws;
-  if (ws.layoutRev === 13) return ws;
+  if (ws.layoutRev === 15) return ws;
 
   const projects = ws.projects.map((p) => {
     const upgraded = migrateSingleProjectState(p, true);
     const versions = Array.isArray(p.versions)
       ? p.versions.map((v) =>
           v?.snapshot
-            ? { ...v, snapshot: migrateSingleProjectState(v.snapshot, true) }
+            ? {
+                ...v,
+                snapshot: alignSnapshotEntityIds(
+                  migrateSingleProjectState(v.snapshot, true),
+                  upgraded
+                )
+              }
             : v
         )
       : p.versions;
@@ -220,7 +336,7 @@ function migrateWorkspaceLayout(ws) {
 
   return {
     ...ws,
-    layoutRev: 13,
+    layoutRev: 15,
     folders,
     operators,
     appPreferences: {
