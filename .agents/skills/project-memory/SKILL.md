@@ -11,6 +11,14 @@ Use this skill whenever:
 - The user mentions a future idea, reference, or satellite deliverable (Manual, Academic Paper, Website, Stage 2 feature) that should not derail the current task.
 - The conversation is getting long and we are preparing a clean handoff to a fresh chat.
 
+## Factual Rigor Rule (Non-Negotiable)
+
+These living documents are the factual backbone for future development, the **User Manual**, and the **Academic Paper**:
+- Record **only** facts verified against actual code, `npm run build` output, real screenshots, or real git commits.
+- Document unresolved bugs, visual flaws, and open gaps honestly — never use optimistic spin, filler, or unverified claims.
+- Never invent metrics, benchmarks, or features not present in the codebase.
+- Never promote a UI module to `✅ Estable` or `🔒 Congelado` without real visual verification and explicit user approval.
+
 ## Steps
 
 1. **Update `docs/PROJECT_STATE.md`**

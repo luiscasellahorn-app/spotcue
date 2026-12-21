@@ -33,5 +33,7 @@ Este archivo es descubierto automáticamente por Antigravity al iniciar cualquie
 - **Privacidad (`src/utils/privacy.js`):** `birthday`, `teamSport`, `drink`, `vibesNotes` y `avatarImage` **jamás** se exponen en Impresión, PDF, CSV ni `.spotcue`. Los contactos internos van apagados por defecto al imprimir.
 - **Etapa 1:** 100% local-first / offline PWA (`vite-plugin-pwa`), sin backend ni WebSockets todavía.
 
-## 6. Mantenimiento Continuo de Memoria
+## 6. Mantenimiento Continuo de Memoria (Rigor Factual Estricto)
 - Al cerrar cada hito o bloque relevante, al tomar una decisión estructural nueva o al surgir una idea fuera del alcance inmediato, activá el skill **`project-memory`** (`.agents/skills/project-memory/SKILL.md`) para mantener sincronizados `docs/PROJECT_STATE.md`, `docs/DECISIONS.md` y `docs/IDEAS_BACKLOG.md` antes de cerrar o pasar a un chat nuevo.
+- **Veracidad estricta:** registrá únicamente hechos verificados en código, `npm run build`, capturas reales o commits concretos. Documentá abiertamente lo que quedó pendiente, incompleto o con defectos — **jamás** adornes, supongas ni inventes funcionalidades o métricas (estos documentos también alimentan el Manual de Usuario y el Artículo Académico).
+- Nunca marques un módulo como `✅ Estable` o `🔒 Congelado` sin verificación real y aprobación explícita del usuario.
