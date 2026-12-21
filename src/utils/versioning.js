@@ -16,6 +16,7 @@ function buildContentObject(project) {
     logoText: project.logoText || '',
     logoColor: project.logoColor || '#0A84FF',
     logoImage: project.logoImage || '',
+    productionLogo: project.productionLogo || '',
     creativeTeam: project.creativeTeam || [],
     commsConfig: project.commsConfig || null,
     intercomInfo: project.intercomInfo || '',

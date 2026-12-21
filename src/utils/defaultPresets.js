@@ -22,8 +22,11 @@ export const DEFAULT_PRINT_VISIBLE_COLS = Object.freeze({
 export function renumberPresetFrames(rawFrames = []) {
   const list = Array.isArray(rawFrames) && rawFrames.length > 0 ? rawFrames : createDefaultBoomerang();
   let slotNum = 1;
-  return list.map((f, idx) => {
-    const isOpen = idx === 0 && (String(f?.brand || '').toLowerCase() === 'open' || String(f?.slot || '').toLowerCase() === 'open');
+  return list.map((f) => {
+    const isOpen =
+      String(f?.brand || '').toLowerCase() === 'open' ||
+      String(f?.slot || '').toLowerCase() === 'open' ||
+      String(f?.code || '').toLowerCase() === 'open';
     const slot = isOpen ? 'Open' : `F${slotNum++}`;
     return {
       id: f?.id || generateId(),

@@ -154,6 +154,7 @@ function migrateSingleProjectState(p, upgradeCols = false) {
     ...castModel,
     tags: Array.isArray(p.tags) ? p.tags : [],
     pinned: Boolean(p.pinned),
+    productionLogo: p.productionLogo ? sanitizeLogoDataUrl(p.productionLogo) : '',
     creativeTeam: Array.isArray(p.creativeTeam)
       ? p.creativeTeam.map((m) => normalizeCreativeTeamMember(m, generateId))
       : [],
@@ -350,10 +351,10 @@ export function exportBackup(workspace) {
 const MAX_IMPORT_BYTES = 15 * 1024 * 1024;
 const SAFE_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
 
-export function sanitizeLogoDataUrl(raw) {
+export function sanitizeLogoDataUrl(raw, maxChars = 360000) {
   if (typeof raw !== 'string') return '';
   const trimmed = raw.trim();
-  if (!trimmed || trimmed.length > 160000) return '';
+  if (!trimmed || trimmed.length > maxChars) return '';
   return SAFE_DATA_IMAGE_RE.test(trimmed) ? trimmed : '';
 }
 
@@ -466,6 +467,7 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
     logoText: String(rawProject.logoText || candidateTitle.slice(0, 2)).slice(0, 4).toUpperCase(),
     logoColor: String(rawProject.logoColor || '#0A84FF'),
     logoImage: sanitizeLogoDataUrl(rawProject.logoImage),
+    productionLogo: sanitizeLogoDataUrl(rawProject.productionLogo),
     creativeTeam: Array.isArray(rawProject.creativeTeam)
       ? rawProject.creativeTeam.map((m) => normalizeCreativeTeamMember(m, generateId))
       : [],

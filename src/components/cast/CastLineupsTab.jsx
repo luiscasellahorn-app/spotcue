@@ -72,10 +72,12 @@ export default function CastLineupsTab({
   t,
 }) {
   const [railFilter, setRailFilter] = useState('available');
+  const [addingCharInline, setAddingCharInline] = useState(false);
   const [newCharName, setNewCharName] = useState('');
   const [nameError, setNameError] = useState('');
   const [dateError, setDateError] = useState('');
   const nameInputRef = useRef(null);
+  const newCharInputRef = useRef(null);
   const lastFocusTokenRef = useRef(focusNewNameToken);
 
   const casts = project?.casts || [];
@@ -719,9 +721,9 @@ export default function CastLineupsTab({
                 </div>
               </div>
 
-              {/* Row 1: Cast Name + Category */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
-                <div className="md:col-span-6 space-y-1">
+              {/* Row 1: Cast Name + Category + Start Date + End Date on ONE proportional row */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[minmax(170px,1.4fr)_minmax(145px,1fr)_152px_152px] gap-3 text-xs">
+                <div className="space-y-1">
                   <label className="block text-[11px] font-semibold text-zinc-400">
                     {t('cast.castNameLabel')}
                   </label>
@@ -743,7 +745,7 @@ export default function CastLineupsTab({
                   {nameError && <p className="text-[11px] text-rose-400">{nameError}</p>}
                 </div>
 
-                <div className="md:col-span-6 space-y-1">
+                <div className="space-y-1">
                   <label className="block text-[11px] font-semibold text-zinc-400">
                     {t('cast.castCategoryLabel')}
                   </label>
@@ -761,11 +763,8 @@ export default function CastLineupsTab({
                     options={categoryOptions}
                   />
                 </div>
-              </div>
 
-              {/* Row 2: Start Date + End Date (DD MMM YYYY) */}
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
-                <div className="md:col-span-4 space-y-1">
+                <div className="space-y-1">
                   <label className="block text-[11px] font-semibold text-zinc-400">
                     {t('cast.startDateLabel')}
                   </label>
@@ -780,7 +779,7 @@ export default function CastLineupsTab({
                   />
                 </div>
 
-                <div className="md:col-span-4 space-y-1">
+                <div className="space-y-1">
                   <label className="block text-[11px] font-semibold text-zinc-400">
                     {t('cast.endDateLabel')}
                   </label>
@@ -799,7 +798,7 @@ export default function CastLineupsTab({
                 </div>
               </div>
 
-              {/* Row 3: Lineup Notes */}
+              {/* Row 2: Lineup Notes */}
               <div className="space-y-1 text-xs">
                 <label className="block text-[11px] font-semibold text-zinc-400">
                   {t('cast.castNotesLabel')}
@@ -977,34 +976,69 @@ export default function CastLineupsTab({
                 })}
               </div>
 
-              {/* Quick inline + Character */}
+              {/* Button-first + Character creation */}
               {!isReadOnly && (
-                <div className="flex items-center gap-2 pt-1">
-                  <div className="relative flex-1 max-w-xs">
-                    <Sparkles className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={newCharName}
-                      onChange={(e) => setNewCharName(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          handleQuickAddCharacter();
-                        }
+                <div className="pt-1">
+                  {!addingCharInline ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAddingCharInline(true);
+                        setTimeout(() => newCharInputRef.current?.focus(), 20);
                       }}
-                      placeholder={t('cast.newCharPlaceholder')}
-                      className="w-full pl-8 pr-2.5 py-1.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#0A84FF]"
-                    />
-                  </div>
-                  <button
-                    type="button"
-                    disabled={!newCharName.trim()}
-                    onClick={handleQuickAddCharacter}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 disabled:opacity-40 transition-colors"
-                  >
-                    <Plus className="w-3.5 h-3.5 text-sky-400" />
-                    <span>{t('cast.addChar')}</span>
-                  </button>
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-dashed border-zinc-700 hover:border-[#0A84FF] bg-zinc-950/60 hover:bg-[#0A84FF]/10 text-xs font-semibold text-zinc-300 hover:text-zinc-100 transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5 text-[#0A84FF]" />
+                      <span>{t('cast.addChar')}</span>
+                    </button>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="relative flex-1 min-w-[200px] max-w-xs">
+                        <Sparkles className="w-3.5 h-3.5 text-[#0A84FF] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                        <input
+                          ref={newCharInputRef}
+                          type="text"
+                          value={newCharName}
+                          onChange={(e) => setNewCharName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              if (newCharName.trim()) {
+                                handleQuickAddCharacter();
+                                setAddingCharInline(false);
+                              }
+                            } else if (e.key === 'Escape') {
+                              setNewCharName('');
+                              setAddingCharInline(false);
+                            }
+                          }}
+                          placeholder={t('cast.newCharPlaceholder')}
+                          className="w-full h-[31px] pl-8 pr-2.5 rounded-md bg-zinc-950 border border-[#0A84FF] text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!newCharName.trim()}
+                        onClick={() => {
+                          handleQuickAddCharacter();
+                          setAddingCharInline(false);
+                        }}
+                        className="px-3 h-[31px] rounded-md text-xs font-semibold bg-[#0A84FF] hover:bg-[#409CFF] text-white disabled:opacity-40 transition-colors"
+                      >
+                        {t('cueSheet.confirm')}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewCharName('');
+                          setAddingCharInline(false);
+                        }}
+                        className="px-2.5 h-[31px] rounded-md text-xs font-medium bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 transition-colors"
+                      >
+                        {t('cueSheet.cancel')}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 

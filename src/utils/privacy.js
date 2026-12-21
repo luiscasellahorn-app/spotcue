@@ -148,6 +148,7 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       logoText: project.logoText,
       logoColor: project.logoColor,
       logoImage: project.logoImage || '',
+      productionLogo: project.productionLogo || '',
       creativeTeam: sanitizeCreativeTeamForExport(project.creativeTeam, false),
       commsConfig: project.commsConfig || null,
       intercomInfo: project.intercomInfo || '',

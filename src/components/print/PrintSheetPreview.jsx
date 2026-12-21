@@ -262,12 +262,18 @@ export default function PrintSheetPreview({
 
   const renderBadgeOrLogo = (size = 'md') => {
     const dim = size === 'lg' ? 'w-14 h-14 text-lg' : 'w-10 h-10 text-sm';
-    if (project.logoImage) {
+    const printLogoSrc = project.productionLogo || project.logoImage;
+    if (printLogoSrc) {
+      const logoDim = project.productionLogo
+        ? size === 'lg'
+          ? 'h-16 max-w-[220px] px-2'
+          : 'h-10 max-w-[140px] px-1.5'
+        : dim;
       return (
         <img
-          src={project.logoImage}
+          src={printLogoSrc}
           alt={project.title}
-          className={`${dim} rounded-lg object-contain border border-zinc-300 bg-white shrink-0`}
+          className={`${logoDim} rounded-lg object-contain border border-zinc-300 bg-white shrink-0`}
         />
       );
     }
@@ -460,7 +466,7 @@ export default function PrintSheetPreview({
                               op.venueExt ? `Ext: ${op.venueExt}` : '',
                               op.breakRoom,
                               op.intercomChannel ? `IC: ${op.intercomChannel}` : '',
-                              op.handyChannel ? `Handy: ${op.handyChannel}` : '',
+                              op.handyChannel ? `Radio: ${op.handyChannel}` : '',
                               op.email
                             ]
                               .filter(Boolean)

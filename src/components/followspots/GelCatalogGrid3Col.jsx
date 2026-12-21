@@ -6,6 +6,13 @@ import { useLang } from '../../i18n/LangContext.jsx';
 import FrameSwatch from './FrameSwatch.jsx';
 import { isFrostItem } from '../../utils/tracking.js';
 
+const OPEN_WHITE_GEL = Object.freeze({
+  code: 'Open',
+  brand: 'Open',
+  name: 'Open White',
+  hex: '#FFFFFF'
+});
+
 export default function GelCatalogGrid3Col({
   onAddGel,
   disabled = false,
@@ -35,7 +42,7 @@ export default function GelCatalogGrid3Col({
           ? roscoFilters
           : brandFilter === 'Custom'
             ? customGels
-            : [...customGels, ...leeFilters, ...roscoFilters];
+            : [OPEN_WHITE_GEL, ...customGels, ...leeFilters, ...roscoFilters];
 
     if (!q) return base;
     return base.filter(

@@ -360,26 +360,30 @@ export default function CharactersDirectoryTab({
             </span>
           </div>
 
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('cast.searchPlaceholder')}
-              className="w-full pl-8 pr-2.5 py-1.5 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#0A84FF]"
-            />
-          </div>
+          <div className="flex items-center gap-1.5">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('cast.searchPlaceholder')}
+                className="w-full h-[30px] pl-8 pr-2 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#0A84FF]"
+              />
+            </div>
 
-          <SelectPopover
-            size="sm"
-            value={catFilter}
-            onChange={setCatFilter}
-            options={[
-              { value: 'ALL', label: t('cast.allCategories') },
-              ...categoryOptions,
-            ]}
-          />
+            <div className="w-[118px] shrink-0">
+              <SelectPopover
+                size="sm"
+                value={catFilter}
+                onChange={setCatFilter}
+                options={[
+                  { value: 'ALL', label: t('cast.allCategories') },
+                  ...categoryOptions,
+                ]}
+              />
+            </div>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-2 space-y-1">
@@ -502,9 +506,9 @@ export default function CharactersDirectoryTab({
               </div>
 
               <div className="flex flex-col sm:flex-row gap-4 items-start">
-                {/* 56x56 Character Photo */}
-                <div className="flex flex-col items-center gap-1.5 shrink-0">
-                  <div className="relative group">
+                {/* 56x56 Character Photo (fixed width, zero layout shift) */}
+                <div className="w-[72px] shrink-0 flex flex-col items-center gap-1.5">
+                  <div className="relative w-14 h-14">
                     {sheetDraft.photoImage ? (
                       <img
                         src={sheetDraft.photoImage}
@@ -516,6 +520,16 @@ export default function CharactersDirectoryTab({
                         {getInitials(sheetDraft.name)}
                       </div>
                     )}
+                    {sheetDraft.photoImage && !isReadOnly && (
+                      <button
+                        type="button"
+                        title={t('followspots.removePhotoTitle')}
+                        onClick={() => setSheetDraft((prev) => ({ ...prev, photoImage: '' }))}
+                        className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-zinc-900 hover:bg-rose-600 border border-zinc-600 hover:border-rose-400 text-zinc-300 hover:text-white flex items-center justify-center text-[10px] leading-none shadow transition-colors z-10"
+                      >
+                        ×
+                      </button>
+                    )}
                   </div>
                   <input
                     ref={fileInputRef}
@@ -524,76 +538,66 @@ export default function CharactersDirectoryTab({
                     className="hidden"
                     onChange={handleUploadPhoto}
                   />
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={isReadOnly}
-                      onClick={() => fileInputRef.current?.click()}
-                      className="flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300 disabled:opacity-40"
-                    >
-                      <Upload className="w-2.5 h-2.5" />
-                      <span>{t('followspots.uploadPhotoBtn')}</span>
-                    </button>
-                    {sheetDraft.photoImage && !isReadOnly && (
-                      <button
-                        type="button"
-                        title={t('followspots.removePhotoTitle')}
-                        onClick={() => setSheetDraft((prev) => ({ ...prev, photoImage: '' }))}
-                        className="px-1.5 py-0.5 rounded bg-zinc-950 hover:bg-rose-500/20 border border-zinc-800 text-[10px] text-zinc-400 hover:text-rose-300"
-                      >
-                        ×
-                      </button>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    disabled={isReadOnly}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300 disabled:opacity-40 transition-colors"
+                  >
+                    <Upload className="w-2.5 h-2.5" />
+                    <span>{t('followspots.uploadPhotoBtn')}</span>
+                  </button>
                   {photoError && (
-                    <span className="text-[10px] text-rose-400">{photoError}</span>
+                    <span className="text-[10px] text-rose-400 text-center">{photoError}</span>
                   )}
                 </div>
 
-                {/* Fields */}
-                <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 w-full text-xs">
-                  <div className="md:col-span-7 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('cast.charNameLabel')}
-                    </label>
-                    <input
-                      ref={nameInputRef}
-                      type="text"
-                      disabled={isReadOnly}
-                      value={sheetDraft.name}
-                      onChange={(e) => {
-                        setSheetNameError('');
-                        setSheetDraft((prev) => ({ ...prev, name: e.target.value }));
-                      }}
-                      className={`w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border text-xs text-zinc-100 focus:outline-none disabled:opacity-50 ${
-                        sheetNameError
-                          ? 'border-rose-500 focus:border-rose-400'
-                          : 'border-zinc-800 focus:border-[#0A84FF]'
-                      }`}
-                    />
-                    {sheetNameError && (
-                      <p className="text-[11px] text-rose-400">{sheetNameError}</p>
-                    )}
+                {/* Fields (sized-to-content) */}
+                <div className="flex-1 min-w-0 space-y-3 w-full text-xs">
+                  <div className="flex flex-wrap items-start gap-3">
+                    <div className="w-full sm:w-64 space-y-1">
+                      <label className="block text-[11px] font-semibold text-zinc-400">
+                        {t('cast.charNameLabel')}
+                      </label>
+                      <input
+                        ref={nameInputRef}
+                        type="text"
+                        disabled={isReadOnly}
+                        value={sheetDraft.name}
+                        onChange={(e) => {
+                          setSheetNameError('');
+                          setSheetDraft((prev) => ({ ...prev, name: e.target.value }));
+                        }}
+                        className={`w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border text-xs text-zinc-100 focus:outline-none disabled:opacity-50 ${
+                          sheetNameError
+                            ? 'border-rose-500 focus:border-rose-400'
+                            : 'border-zinc-800 focus:border-[#0A84FF]'
+                        }`}
+                      />
+                      {sheetNameError && (
+                        <p className="text-[11px] text-rose-400">{sheetNameError}</p>
+                      )}
+                    </div>
+                    <div className="w-full sm:w-48 space-y-1">
+                      <label className="block text-[11px] font-semibold text-zinc-400">
+                        {t('cast.charCategoryLabel')}
+                      </label>
+                      <SelectPopover
+                        searchable
+                        searchPlaceholder={t('cast.searchOrCreateCat')}
+                        createOptionLabel={t('cast.createCategoryLabel')}
+                        onCreateOption={!isReadOnly ? handleCreateCharCategory : null}
+                        size="sm"
+                        disabled={isReadOnly}
+                        value={sheetDraft.category || 'Principal'}
+                        onChange={(val) =>
+                          setSheetDraft((prev) => ({ ...prev, category: val }))
+                        }
+                        options={categoryOptions}
+                      />
+                    </div>
                   </div>
-                  <div className="md:col-span-5 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('cast.charCategoryLabel')}
-                    </label>
-                    <SelectPopover
-                      searchable
-                      searchPlaceholder={t('cast.searchOrCreateCat')}
-                      createOptionLabel={t('cast.createCategoryLabel')}
-                      onCreateOption={!isReadOnly ? handleCreateCharCategory : null}
-                      size="sm"
-                      disabled={isReadOnly}
-                      value={sheetDraft.category || 'Principal'}
-                      onChange={(val) =>
-                        setSheetDraft((prev) => ({ ...prev, category: val }))
-                      }
-                      options={categoryOptions}
-                    />
-                  </div>
-                  <div className="md:col-span-12 space-y-1">
+                  <div className="space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('cast.visualRefLabel')}
                     </label>

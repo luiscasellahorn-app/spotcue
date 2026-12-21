@@ -658,6 +658,7 @@ export function createDemoWorkspace() {
     logoText: 'OG',
     logoColor: '#0A84FF',
     logoImage: '',
+    productionLogo: '',
     creativeTeam: [
       {
         id: generateId(),
@@ -1079,6 +1080,7 @@ export function createDemoWorkspace() {
     logoText: 'HM',
     logoColor: '#818CF8',
     logoImage: '',
+    productionLogo: '',
     creativeTeam: [
       {
         id: generateId(),

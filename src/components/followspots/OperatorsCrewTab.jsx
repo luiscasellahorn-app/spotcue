@@ -223,8 +223,8 @@ export default function OperatorsCrewTab({
                 )}
 
                 <div className="flex flex-col sm:flex-row gap-4 items-start">
-                  {/* 56x56 Circular Person Photo */}
-                  <div className="flex flex-col items-center gap-1.5 shrink-0">
+                  {/* 56x56 Circular Person Photo (fixed width, zero layout shift) */}
+                  <div className="w-[72px] shrink-0 flex flex-col items-center gap-1.5">
                     <input
                       ref={fileRef}
                       type="file"
@@ -232,46 +232,46 @@ export default function OperatorsCrewTab({
                       onChange={handleAvatarUpload}
                       className="hidden"
                     />
-                    <button
-                      type="button"
-                      onClick={() => fileRef.current?.click()}
-                      title={t('followspots.uploadPhotoBtn')}
-                      className="group/avatar relative w-14 h-14 rounded-full bg-zinc-950 border border-zinc-700 hover:border-[#0A84FF] overflow-hidden flex items-center justify-center font-mono font-bold text-sm text-zinc-200 shrink-0 transition-colors"
-                    >
-                      {draftOp.avatarImage ? (
-                        <img
-                          src={draftOp.avatarImage}
-                          alt={draftOp.name}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <span>{getInitials(draftOp.name)}</span>
-                      )}
-                      <span className="absolute inset-0 bg-black/55 opacity-0 group-hover/avatar:opacity-100 flex items-center justify-center transition-opacity">
-                        <Camera className="w-4 h-4 text-white" />
-                      </span>
-                    </button>
-
-                    <div className="flex items-center gap-1">
+                    <div className="relative w-14 h-14">
                       <button
                         type="button"
                         onClick={() => fileRef.current?.click()}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-medium text-zinc-300 transition-colors"
+                        title={t('followspots.uploadPhotoBtn')}
+                        className="group/avatar relative w-14 h-14 rounded-full bg-zinc-950 border border-zinc-700 hover:border-[#0A84FF] overflow-hidden flex items-center justify-center font-mono font-bold text-sm text-zinc-200 transition-colors"
                       >
-                        <Camera className="w-2.5 h-2.5 text-[#0A84FF]" />
-                        <span>{t('followspots.uploadPhotoBtn')}</span>
+                        {draftOp.avatarImage ? (
+                          <img
+                            src={draftOp.avatarImage}
+                            alt={draftOp.name}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span>{getInitials(draftOp.name)}</span>
+                        )}
+                        <span className="absolute inset-0 bg-black/55 opacity-0 group-hover/avatar:opacity-100 flex items-center justify-center transition-opacity">
+                          <Camera className="w-4 h-4 text-white" />
+                        </span>
                       </button>
                       {draftOp.avatarImage && (
                         <button
                           type="button"
                           title={t('followspots.removePhotoTitle')}
                           onClick={() => patchDraftOp({ avatarImage: '' })}
-                          className="inline-flex items-center justify-center w-5 h-5 rounded bg-zinc-950 hover:bg-rose-950/60 border border-zinc-800 hover:border-rose-500/50 text-zinc-400 hover:text-rose-300 transition-colors"
+                          className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-zinc-900 hover:bg-rose-600 border border-zinc-600 hover:border-rose-400 text-zinc-300 hover:text-white flex items-center justify-center shadow transition-colors z-10"
                         >
-                          <X className="w-3 h-3" />
+                          <X className="w-2.5 h-2.5" />
                         </button>
                       )}
                     </div>
+
+                    <button
+                      type="button"
+                      onClick={() => fileRef.current?.click()}
+                      className="w-full inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] font-medium text-zinc-300 transition-colors"
+                    >
+                      <Camera className="w-2.5 h-2.5 text-[#0A84FF]" />
+                      <span>{t('followspots.uploadPhotoBtn')}</span>
+                    </button>
                   </div>
 
                   {/* Fields */}

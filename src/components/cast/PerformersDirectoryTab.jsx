@@ -321,23 +321,27 @@ export default function PerformersDirectoryTab({
             </span>
           </div>
 
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t('cast.searchPlaceholder')}
-              className="w-full pl-8 pr-2.5 py-1.5 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#0A84FF]"
-            />
-          </div>
+          <div className="flex items-center gap-1.5">
+            <div className="relative flex-1 min-w-0">
+              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder={t('cast.searchPlaceholder')}
+                className="w-full h-[30px] pl-8 pr-2 rounded-md bg-zinc-900 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-[#0A84FF]"
+              />
+            </div>
 
-          <SelectPopover
-            size="sm"
-            value={roleFilter}
-            onChange={setRoleFilter}
-            options={[{ value: 'ALL', label: t('cast.allRoles') }, ...roleOptions]}
-          />
+            <div className="w-[112px] shrink-0">
+              <SelectPopover
+                size="sm"
+                value={roleFilter}
+                onChange={setRoleFilter}
+                options={[{ value: 'ALL', label: t('cast.allRoles') }, ...roleOptions]}
+              />
+            </div>
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-2 space-y-1">
@@ -415,36 +419,20 @@ export default function PerformersDirectoryTab({
               </div>
 
               <div className="flex flex-col sm:flex-row gap-4 items-start">
-                {/* 56x56 Circular Performer Photo */}
-                <div className="flex flex-col items-center gap-1.5 shrink-0">
-                  {profileDraft.avatarImage ? (
-                    <img
-                      src={profileDraft.avatarImage}
-                      alt={profileDraft.name}
-                      className="w-14 h-14 rounded-full object-cover border border-zinc-700 bg-zinc-950"
-                    />
-                  ) : (
-                    <div className="w-14 h-14 rounded-full bg-zinc-950 border border-zinc-800 flex items-center justify-center text-sm font-bold text-zinc-300">
-                      {getInitials(profileDraft.name)}
-                    </div>
-                  )}
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={handleUploadPhoto}
-                  />
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={isReadOnly}
-                      onClick={() => fileInputRef.current?.click()}
-                      className="flex items-center gap-1 px-2 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300 disabled:opacity-40"
-                    >
-                      <Upload className="w-2.5 h-2.5" />
-                      <span>{t('followspots.uploadPhotoBtn')}</span>
-                    </button>
+                {/* 56x56 Circular Performer Photo (fixed width, zero layout shift) */}
+                <div className="w-[72px] shrink-0 flex flex-col items-center gap-1.5">
+                  <div className="relative w-14 h-14">
+                    {profileDraft.avatarImage ? (
+                      <img
+                        src={profileDraft.avatarImage}
+                        alt={profileDraft.name}
+                        className="w-14 h-14 rounded-full object-cover border border-zinc-700 bg-zinc-950"
+                      />
+                    ) : (
+                      <div className="w-14 h-14 rounded-full bg-zinc-950 border border-zinc-800 flex items-center justify-center text-sm font-bold text-zinc-300">
+                        {getInitials(profileDraft.name)}
+                      </div>
+                    )}
                     {profileDraft.avatarImage && !isReadOnly && (
                       <button
                         type="button"
@@ -452,118 +440,135 @@ export default function PerformersDirectoryTab({
                         onClick={() =>
                           setProfileDraft((prev) => ({ ...prev, avatarImage: '' }))
                         }
-                        className="px-1.5 py-0.5 rounded bg-zinc-950 hover:bg-rose-500/20 border border-zinc-800 text-[10px] text-zinc-400 hover:text-rose-300"
+                        className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-zinc-900 hover:bg-rose-600 border border-zinc-600 hover:border-rose-400 text-zinc-300 hover:text-white flex items-center justify-center text-[10px] leading-none shadow transition-colors z-10"
                       >
                         ×
                       </button>
                     )}
                   </div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={handleUploadPhoto}
+                  />
+                  <button
+                    type="button"
+                    disabled={isReadOnly}
+                    onClick={() => fileInputRef.current?.click()}
+                    className="w-full inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 text-[10px] text-zinc-300 disabled:opacity-40 transition-colors"
+                  >
+                    <Upload className="w-2.5 h-2.5" />
+                    <span>{t('followspots.uploadPhotoBtn')}</span>
+                  </button>
                   {photoError && (
-                    <span className="text-[10px] text-rose-400">{photoError}</span>
+                    <span className="text-[10px] text-rose-400 text-center">{photoError}</span>
                   )}
                 </div>
 
-                {/* Fields */}
-                <div className="flex-1 grid grid-cols-1 md:grid-cols-12 gap-3 w-full text-xs">
-                  <div className="md:col-span-6 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('cast.performerNameLabel')}
-                    </label>
-                    <input
-                      ref={nameInputRef}
-                      type="text"
-                      disabled={isReadOnly}
-                      value={profileDraft.name}
-                      onChange={(e) => {
-                        setProfileNameError('');
-                        setProfileDraft((prev) => ({ ...prev, name: e.target.value }));
-                      }}
-                      className={`w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border text-xs text-zinc-100 focus:outline-none disabled:opacity-50 ${
-                        profileNameError
-                          ? 'border-rose-500 focus:border-rose-400'
-                          : 'border-zinc-800 focus:border-[#0A84FF]'
-                      }`}
-                    />
-                    {profileNameError && (
-                      <p className="text-[11px] text-rose-400">{profileNameError}</p>
-                    )}
+                {/* Fields: 1 proportional row on desktop + Visual Notes below */}
+                <div className="flex-1 min-w-0 space-y-3 w-full text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[minmax(160px,1.35fr)_minmax(125px,0.9fr)_minmax(125px,0.95fr)_146px_146px] gap-2.5">
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-zinc-400">
+                        {t('cast.performerNameLabel')}
+                      </label>
+                      <input
+                        ref={nameInputRef}
+                        type="text"
+                        disabled={isReadOnly}
+                        value={profileDraft.name}
+                        onChange={(e) => {
+                          setProfileNameError('');
+                          setProfileDraft((prev) => ({ ...prev, name: e.target.value }));
+                        }}
+                        className={`w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border text-xs text-zinc-100 focus:outline-none disabled:opacity-50 ${
+                          profileNameError
+                            ? 'border-rose-500 focus:border-rose-400'
+                            : 'border-zinc-800 focus:border-[#0A84FF]'
+                        }`}
+                      />
+                      {profileNameError && (
+                        <p className="text-[11px] text-rose-400">{profileNameError}</p>
+                      )}
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-zinc-400">
+                        {t('cast.performerRoleLabel')}
+                      </label>
+                      <SelectPopover
+                        searchable
+                        searchPlaceholder={t('cast.searchOrCreateRole')}
+                        createOptionLabel={t('cast.createRoleLabel')}
+                        onCreateOption={!isReadOnly ? handleCreatePerformerRole : null}
+                        size="sm"
+                        disabled={isReadOnly}
+                        value={profileDraft.role || 'Principal'}
+                        onChange={(val) =>
+                          setProfileDraft((prev) => ({ ...prev, role: val }))
+                        }
+                        options={roleOptions}
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-zinc-400">
+                        {t('cast.performerContractLabel')}
+                      </label>
+                      <input
+                        type="text"
+                        disabled={isReadOnly}
+                        value={profileDraft.contractTag || ''}
+                        onChange={(e) =>
+                          setProfileDraft((prev) => ({ ...prev, contractTag: e.target.value }))
+                        }
+                        placeholder={t('cast.performerContractPlaceholder')}
+                        className="w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-zinc-400">
+                        {t('cast.contractStartLabel')}
+                      </label>
+                      <DatePickerField
+                        disabled={isReadOnly}
+                        clearable
+                        value={profileDraft.startDate}
+                        inheritedValue={inheritedCast?.startDate || ''}
+                        inheritedHint={inheritedHint}
+                        onChange={(val) => {
+                          setDateError('');
+                          setProfileDraft((prev) => ({ ...prev, startDate: val }));
+                        }}
+                        placeholder="—"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-semibold text-zinc-400">
+                        {t('cast.contractEndLabel')}
+                      </label>
+                      <DatePickerField
+                        disabled={isReadOnly}
+                        clearable
+                        error={Boolean(dateError)}
+                        value={profileDraft.endDate}
+                        inheritedValue={inheritedCast?.endDate || ''}
+                        inheritedHint={inheritedCast?.endDate ? inheritedHint : ''}
+                        onChange={(val) => {
+                          setDateError('');
+                          setProfileDraft((prev) => ({ ...prev, endDate: val }));
+                        }}
+                        placeholder={t('cast.endDatePlaceholder')}
+                      />
+                      {dateError && <p className="text-[11px] text-rose-400">{dateError}</p>}
+                    </div>
                   </div>
 
-                  <div className="md:col-span-6 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('cast.performerRoleLabel')}
-                    </label>
-                    <SelectPopover
-                      searchable
-                      searchPlaceholder={t('cast.searchOrCreateRole')}
-                      createOptionLabel={t('cast.createRoleLabel')}
-                      onCreateOption={!isReadOnly ? handleCreatePerformerRole : null}
-                      size="sm"
-                      disabled={isReadOnly}
-                      value={profileDraft.role || 'Principal'}
-                      onChange={(val) =>
-                        setProfileDraft((prev) => ({ ...prev, role: val }))
-                      }
-                      options={roleOptions}
-                    />
-                  </div>
-
-                  {/* Contract Tag + Inherited Start / End Dates */}
-                  <div className="md:col-span-4 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('cast.performerContractLabel')}
-                    </label>
-                    <input
-                      type="text"
-                      disabled={isReadOnly}
-                      value={profileDraft.contractTag || ''}
-                      onChange={(e) =>
-                        setProfileDraft((prev) => ({ ...prev, contractTag: e.target.value }))
-                      }
-                      placeholder={t('cast.performerContractPlaceholder')}
-                      className="w-full h-[31px] px-2.5 rounded-md bg-zinc-950 border border-zinc-800 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF] disabled:opacity-50"
-                    />
-                  </div>
-
-                  <div className="md:col-span-4 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('cast.contractStartLabel')}
-                    </label>
-                    <DatePickerField
-                      disabled={isReadOnly}
-                      clearable
-                      value={profileDraft.startDate}
-                      inheritedValue={inheritedCast?.startDate || ''}
-                      inheritedHint={inheritedHint}
-                      onChange={(val) => {
-                        setDateError('');
-                        setProfileDraft((prev) => ({ ...prev, startDate: val }));
-                      }}
-                      placeholder="—"
-                    />
-                  </div>
-
-                  <div className="md:col-span-4 space-y-1">
-                    <label className="block text-[11px] font-semibold text-zinc-400">
-                      {t('cast.contractEndLabel')}
-                    </label>
-                    <DatePickerField
-                      disabled={isReadOnly}
-                      clearable
-                      error={Boolean(dateError)}
-                      value={profileDraft.endDate}
-                      inheritedValue={inheritedCast?.endDate || ''}
-                      inheritedHint={inheritedCast?.endDate ? inheritedHint : ''}
-                      onChange={(val) => {
-                        setDateError('');
-                        setProfileDraft((prev) => ({ ...prev, endDate: val }));
-                      }}
-                      placeholder={t('cast.endDatePlaceholder')}
-                    />
-                    {dateError && <p className="text-[11px] text-rose-400">{dateError}</p>}
-                  </div>
-
-                  <div className="md:col-span-12 space-y-1">
+                  <div className="space-y-1">
                     <label className="block text-[11px] font-semibold text-zinc-400">
                       {t('cast.performerNotesLabel')}
                     </label>
