@@ -77,6 +77,7 @@ Toda modificación visual, de layout o de documentos impresos sigue **estrictame
   2. **Ficha Técnica:** proporciones reales en Equipos y Matriz de Comms (sin columnas con cientos de píxeles vacíos ni relleno `"Followspot"`, sin recortar DMX/circuitos), contenida limpiamente en 1 página A4 Horizontal por defecto.
   3. **Panel Izquierdo de Print:** más compacto, escaneable y jerarquizado (evitar un muro plano de controles con igual peso visual).
   4. **Activos Demo (`src/data/demoArtwork.js`):** logos PNG de alta calidad estética, sin typos ni aspecto genérico, cumpliendo `SAFE_DATA_IMAGE_RE` (≤ 360k chars).
+  5. **Elasticidad validada sobre 4 Casos Testigo (`1`, `2`, `5` y `10` seguidores) y reserva de `Calling Script`:** todas las reglas de layout, paginación y *smart defaults* de Fase A se validan contra la *Benchmark Suite* completa (`ADR-11`), dejando reservado el 3.er sub-tab en `Print` (`Master | Individual | Calling Script`) para Fase B (`ADR-12`).
 
 ### 📋 PENDIENTE POST-PRINT
 - Pulido visual de vistas secundarias (`ProjectsLibraryView`, `VersionsView`, `BackupsView`, `PreferencesView`, `AccountView`) y verificación final de compilación/instalación PWA.
