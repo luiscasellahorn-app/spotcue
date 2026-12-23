@@ -32,7 +32,7 @@
 - [ ] **Sincronización en tiempo real (WebSockets / QR):** conexión en vivo entre Spot Caller y operadores en cabina; seguimiento en tiempo real del cue activo.
 - [ ] **Telemetría en `StatusBar`:** estado de red, vinculación con consola de luces (OSC / MIDI / Art-Net / sACN) y timecode en vivo (espacio ya reservado en `StatusBar.jsx`).
 - [ ] **Cloud Sync y Cuentas de Usuario:** sincronización multi-dispositivo aprovechando `src/utils/storage.js` desacoplado e IDs UUID.
-- [ ] **Mapa / Diagrama Visual Interactivo de Comms y Radios:** visualización gráfica tipo plano/flujo mostrando canales de intercom y radios, quién escucha, quién habla y distribución por puestos/departamentos.
+- [ ] **Rediseño Integral de Comms y Radios (Topología Real):** descartada la matriz plana en Etapa 1 (`ADR-13`), diseñar desde cero en un ciclo dedicado el modelo real de comunicaciones (partyline vs. punto a punto, dual-channel, quién escucha/habla, distribución por puestos y stock) antes de volver a incluir una matriz en Print.
 
 ---
 

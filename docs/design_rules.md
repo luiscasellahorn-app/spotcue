@@ -58,26 +58,35 @@ Toda modificación visual, de layout o de documentos impresos sigue **estrictame
 
 ---
 
+## 3.5. Reglas de Nomenclatura y Claridad en Controles UI
+
+- **Estándar universal de impresión:** usar nombres convencionales del diálogo de impresión del SO/navegador (`Horizontal / Vertical`, `Márgenes: Estrecho / Normal / Ancho`, `Anillado`, `Zoom: Ajustar / 100% / − / +`). Prohibido inventar términos crípticos o ambiguos (`Dossier`, `Encab. P.1`, `Carpeta` como margen, `Flujo de Secciones`, `Balance`, `Por Zona`, `Manual ✂`, `Auto` sin contexto).
+- **Lenguaje descriptivo + ayuda de 1 línea:** toda opción cuya acción no sea 100% obvia por una sola palabra debe usar un nombre literal (`Solo tapa`, `Con resumen`, `Encabezado`, `Parejo`, `Por ubicación`, `Corte manual`, `No dividir`, `Continuo`, `1 por hoja`, `Restablecer`) y acompañarse de 1 línea concisa debajo explicando qué hace.
+- **Verificación obligatoria antes de entregar cualquier boceto o pantalla:** auditar cada etiqueta del panel y barras superiores contra esta sección antes de mostrarlo al usuario.
+
+---
+
 ## 4. Mapa de Módulos: Congelados, Estables y Pendientes
 
 ### 🔒 CONGELADOS (NO modificar diseño ni layout salvo pedido expreso)
-- **`Cue Sheet` (`src/components/cuesheet/`):** pozos oscuros sin grillas pesadas, texto alineado a la izquierda, acciones completas en MAYÚSCULAS (`STANDBY`, `SNAP IN`, `FADE OUT`, etc.), regla automática `Fade 0s → Snap`, secciones sticky, numeración jerárquica de duplicados (`1.1`, `1.1.1`), selección acumulativa de spots, columnas anchas priorizando `Action` y `Target`.
+- **`Cue Sheet` (`src/components/cuesheet/`):** pozos oscuros sin grillas pesadas, texto alineado a la izquierda, acciones completas en MAYÚSCULAS (`STANDBY`, `SNAP IN`, `FADE OUT`), regla automática `Fade 0s → Snap`, secciones sticky, numeración jerárquica de duplicados (`1.1`, `1.1.1`), selección acumulativa de spots, columnas anchas priorizando `Action` y `Target`.
 - **`Timeline` (`src/components/timeline/`):** `Q#` centrado al inicio del cue, estela roja de salida, snap full-height, inspector manual / doble clic, edición batch multiselección, cabecera izquierda compacta (`114px`).
 - **`CueInspector` y `ShowModeView`.**
 
 ### ✅ ESTABLES (funcionales y estructurados — solo pulido menor al final)
 - **`Followspots` (`Followspots` + `Crew`):** ficha técnica compacta, color de columna (4 presets + `+` custom), switches ópticos (`FROST` con swatch difuso, `CTO`), Boomerang con `Open` movible y gel dual custom, biblioteca a la izquierda / rack del seguidor a la derecha, duplicar seguidor, nuevo seguidor hereda configuración técnica y limpia identidad. `Crew` con avatar 1:1 (zero-shift), tarjeta intermedia de contacto/ubicación en teatro y notas personales separadas.
 - **`Cast` (`Elencos` / `Personajes` / `Artistas`):** pensado para giras y cruceros con historial y archivo, fechas `DD MMM YYYY`, creación bidireccional desde cues, categorías editables en `Show Settings`, sellado al exportar.
-- **`Show Settings` (`General`, `Team`, `Comms`, `Libraries`):** doble identidad gráfica (`App Icon 1:1` para UI oscura vs `Production Logo` apaisado para impresión), catálogo de canales Intercom/Radio sin `"Ch "` con `Units`, matriz de comunicaciones sincronizada con Followspots (`Assigned`, `Qty`, carga asignada).
+- **`Show Settings` (`General`, `Team`, `Comms`, `Libraries`):** doble identidad gráfica (`App Icon 1:1` para UI oscura vs `Production Logo` apaisado para impresión), catálogo de canales Intercom/Radio sin `"Ch "` con `Units`, matriz de comunicaciones sincronizada con Followspots (`Assigned`, `Qty`, carga asignada). *(Nota `ADR-13`: en Etapa 1 se descarta la Matriz de Estaciones Comms impresa y del flujo prioritario hasta rediseñar la topología real en un módulo aparte).*
 
-### 🔧 FOCO PRIORITARIO ACTUAL — `Print & Export Pro` (`src/components/print/`)
-- **Motor técnico listo y validado:** 5 tamaños de papel (`A4`, `Letter`, `Legal`, `Oficio`, `A3`), `Master` (`Auto-Fit` / `Split` `1A`–`1B`), `Individual` (`Compact` / `Aligned` / `All Spots Packet`), `Font Scale` real, paginación de secciones (3 modos + tijeras externas `no-print`), zoom `Fit` en barra de sub-tabs, exportación CSV y `.spotcue` con auto-sellado.
+### 🔧 FOCO PRIORITARIO ACTUAL — `Print & Export` (`src/components/print/`)
+- **Motor técnico listo y validado:** 5 tamaños de papel (`A4`, `Letter`, `Legal`, `Oficio`, `A3`), `Master` (`Auto-Fit` / `Split` `1A`–`1B`), `Individual` (`Compact` / `Aligned` / `All Spots Packet`), `Font Scale` real, paginación de secciones (3 modos + tijeras externas `no-print`), zoom `Ajustar / 100% / ±`, exportación CSV y `.spotcue` con auto-sellado.
 - **Pendiente de rediseño visual fino (siempre boceto primero):**
-  1. **Carátula:** si existe `productionLogo` apaisado que ya trae el nombre de la obra, NO duplicar el título gigante debajo. Diseñar como pieza editorial/teatral auténtica (tipografía, filetes finos, acento de marca, aire intencional) y no como caja SaaS con tarjetas vacías.
-  2. **Ficha Técnica:** proporciones reales en Equipos y Matriz de Comms (sin columnas con cientos de píxeles vacíos ni relleno `"Followspot"`, sin recortar DMX/circuitos), contenida limpiamente en 1 página A4 Horizontal por defecto.
-  3. **Panel Izquierdo de Print:** más compacto, escaneable y jerarquizado (evitar un muro plano de controles con igual peso visual).
-  4. **Activos Demo (`src/data/demoArtwork.js`):** logos PNG de alta calidad estética, sin typos ni aspecto genérico, cumpliendo `SAFE_DATA_IMAGE_RE` (≤ 360k chars).
-  5. **Elasticidad validada sobre 4 Casos Testigo (`1`, `2`, `5` y `10` seguidores) y reserva de `Calling Script`:** todas las reglas de layout, paginación y *smart defaults* de Fase A se validan contra la *Benchmark Suite* completa (`ADR-11`), dejando reservado el 3.er sub-tab en `Print` (`Master | Individual | Calling Script`) para Fase B (`ADR-12`).
+  1. **Portada:** si existe `productionLogo` apaisado que ya trae el nombre de la obra, NO duplicar el título gigante debajo. 3 formatos claros (`Solo tapa`, `Con resumen`, `Encabezado`), sin cabecera/pie en tapa aparte.
+  2. **Ficha Técnica y Comms (`ADR-13`):** se descarta la Matriz de Comms en Etapa 1; solo queda la columna `Comms` directa por seguidor dentro de la tabla `Equipos`, junto con `Energía` y `DMX` separados y ajustados al contenido.
+  3. **Bloques modulares acotados (`ADR-14`):** estilo widgets (Notion / pantalla de inicio del teléfono): clic para seleccionar, tamaños predefinidos acotados al contenido (`1/3 · 1/2 · 2/3 · 100%`), reordenamiento por drag-and-drop y columnas de tabla ajustadas al contenido con redimensionado opcional arrastrando divisores.
+  4. **Panel Izquierdo de Print:** 4 acordeones independientes (`Papel`, `Portada`, `Ficha Técnica`, `Cue Sheet`) con nomenclatura estándar de impresión y ayudas de 1 línea.
+  5. **Activos Demo (`src/data/demoArtwork.js`):** logos PNG de alta calidad estética, sin typos ni aspecto genérico, cumpliendo `SAFE_DATA_IMAGE_RE` (≤ 360k chars).
+  6. **Elasticidad validada sobre 4 Casos Testigo (`1`, `2`, `5` y `10` seguidores) y reserva de `Calling Script`:** todas las reglas de layout, paginación y *smart defaults* de Fase A se validan contra la *Benchmark Suite* completa (`ADR-11`), dejando reservado el 3.er sub-tab en `Print` (`Master | Individual | Calling Script`) para Fase B (`ADR-12`).
 
 ### 📋 PENDIENTE POST-PRINT
 - Pulido visual de vistas secundarias (`ProjectsLibraryView`, `VersionsView`, `BackupsView`, `PreferencesView`, `AccountView`) y verificación final de compilación/instalación PWA.
@@ -98,6 +107,7 @@ Toda modificación visual, de layout o de documentos impresos sigue **estrictame
 Antes de hacer `git push origin main` en cualquier cambio de UI o impresión, verificar **todos** los puntos mirando las capturas reales:
 
 - [ ] ¿Se presentó boceto/maqueta visual y fue aprobado antes de codear el layout definitivo?
+- [ ] ¿Cero etiquetas crípticas o ambiguas (`Dossier`, `Encab. P.1`, `Carpeta`, `Balance`, `Por Zona`, `Manual ✂`, `Auto` sin contexto), respetando Sección 3.5?
 - [ ] ¿Hay cero títulos, versiones (`Version v1.1`) o etiquetas duplicadas?
 - [ ] ¿Ninguna tarjeta ni columna tiene >40% de espacio muerto sin intención editorial?
 - [ ] ¿Cero textos técnicos recortados con `...` (DMX, circuitos, canales, códigos de gel)?
