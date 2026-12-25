@@ -5,7 +5,8 @@
 ---
 
 ## A. Cierre de Etapa 1 (Corto Plazo — Chat de Producto)
-- [ ] **Fase A — Rediseño visual y elástico de `Print & Export Pro`** (Carátula, Ficha Técnica, Cue Sheets, Panel Izquierdo y logos demo en `src/data/demoArtwork.js`) validado sobre los **4 Casos Testigo** (`1`, `2`, `5` y `10` seguidores) con flujo *boceto HTML primero*, dejando reservado el espacio para `Calling Script`.
+- [x] **Fase A — Rediseño visual y modular de `Print & Export` (v7)** (`087feef`, `c35c27a`, `0da490c`, `baa12c8`): 4 acordeones en rail izquierdo con selectores apilados `size="stacked"` y `Color Format` unificado, edición modular acotada 12 cols, tabla `Equipos` de 13 columnas redimensionables, `Boomerang` agrupado/individual, encabezados de sección negros de alto contraste, `FIN DEL GUION` único, sin Matriz de Comms ni `B&N`, y slot reservado para `Calling Script`. Validado en Vercel.
+- [ ] **Renovación de logos demo (`src/data/demoArtwork.js`)** (logos PNG de alta calidad estética, sin typos ni aspecto genérico, cumpliendo `SAFE_DATA_IMAGE_RE`).
 - [ ] **Fase B — Motor de `Calling Script` (`Guion de Llamada`) + Hoja Impresa + Evolución de `Show Mode` (Live Calling):** motor puro compartido (`src/utils/callingScript.js`) que genera un guion lineal listo para leer por intercom con tiempos configurables (*Warning*, *Standby/Prevenido*, *GO*, más respaldo para cues sin timecode), orden personalizable de parámetros y agrupación inteligente de seguidores (fusión total si comparten acción/parámetros o agrupación por raíz común con diferencial puntual). Alimenta el 3.er tab de Print (`Master | Individual | Calling Script`) y el descongelado futuro de `ShowModeView.jsx`.
 - [ ] **Pulido visual de vistas secundarias:** `ProjectsLibraryView`, `VersionsView`, `BackupsView`, `PreferencesView`, `AccountView`.
 - [ ] **Prueba real de compilación e instalación PWA offline** en computadora/tablet (verificación de Service Worker, actualización y uso sin red).

@@ -78,17 +78,18 @@ Toda modificación visual, de layout o de documentos impresos sigue **estrictame
 - **`Cast` (`Elencos` / `Personajes` / `Artistas`):** pensado para giras y cruceros con historial y archivo, fechas `DD MMM YYYY`, creación bidireccional desde cues, categorías editables en `Show Settings`, sellado al exportar.
 - **`Show Settings` (`General`, `Team`, `Comms`, `Libraries`):** doble identidad gráfica (`App Icon 1:1` para UI oscura vs `Production Logo` apaisado para impresión), catálogo de canales Intercom/Radio sin `"Ch "` con `Units`, matriz de comunicaciones sincronizada con Followspots (`Assigned`, `Qty`, carga asignada). *(Nota `ADR-13`: en Etapa 1 se descarta la Matriz de Estaciones Comms impresa y del flujo prioritario hasta rediseñar la topología real en un módulo aparte).*
 
-### 🔧 IMPLEMENTADO (pendiente validación del usuario) — `Print & Export` (`src/components/print/`)
-- **Arquitectura modular v7 en React:**
+- **`Print & Export` (`src/components/print/` — Fase A cerrada en `baa12c8`):**
   - `PrintExportView.jsx` — shell split, `ModuleHeader` (`Master | Individual | Calling Script [Fase B]` + filtro `Ver:`), toolbar con resumen + hint contextual + zoom (`Ajustar / 100% / − / +`), `@page` dinámico por tamaño/margen, exportación CSV y `.spotcue` con auto-sellado.
-  - `PrintLeftRail.jsx` — 4 acordeones independientes (`Papel`, `Portada` con switch, `Ficha Técnica` con switch, `Cue Sheet` siempre incluido), siempre a color (sin toggle `B&N`), vista previa de color en línea (`F1`, `F1 · L201`, `● F1 · L201`) y pie de privacidad.
+  - `PrintLeftRail.jsx` — 4 acordeones independientes (`Papel`, `Portada` con switch, `Ficha Técnica` con switch, `Cue Sheet` siempre incluido), siempre a color (sin toggle `B&N`), selectores con gráficos/previews apilados verticalmente sobre `SegmentedControl` (`size="stacked"`, gráfico/preview arriba y etiqueta abajo; `min-w-0` solo en `stacked` para evitar recortes en `sm`/`md`) y pie de privacidad.
   - `PrintModularWidget.jsx` — grilla acotada de 12 columnas estilo widgets de iOS (`1/3 · 1/2 · 2/3 · 100%`), drag-and-drop y redimensionado arrastrando borde derecho o esquina curva inferior derecha (cero chrome cuando no está en modo edición ni al imprimir).
   - `PrintCoverAndTechPages.jsx` — Portada `Visual` limpia sin cabecera/pie (no duplica título si hay `productionLogo`), `Resumen` modular, hoja `Elenco` dedicada automática/forzada, `Ficha Técnica` 1/2 hojas con tabla `Equipos` de 13 columnas separadas redimensionables (`.col-resizer`), `Boomerang` agrupado o individual, `NOTAS DE ELENCO` y `NOTAS DE SALA Y CABINA` estrictamente separadas, glosario rápido y `+ Texto libre` en vivo.
-  - `PrintSheetPreview.jsx` y `PrintPageChrome.jsx` — manifiesto unificado (`hidden print:block` al filtrar vista previa), barra de tijeras de columna (`no-print`), encabezados editoriales `#eef2f6`, tijeras externas de sección/cue en el margen izquierdo, modo tabular de 1 spot con `Notas` y `Dur.` separados, y `FIN DEL GUION` únicamente en la última hoja de cues.
-- **Pendiente:** validación interactiva del usuario en Vercel (`https://spotcue-nu.vercel.app/`), eventual renovación de `src/data/demoArtwork.js` y `Calling Script` en Fase B (`ADR-12`).
+  - `PrintSheetPreview.jsx` y `PrintPageChrome.jsx` — manifiesto unificado (`hidden print:block` al filtrar vista previa), barra de tijeras de columna (`no-print`), encabezados de columna claros `#eef2f6` combinados con **encabezados de sección negros de alto contraste (`bg-zinc-900 text-white`)** y tipografía/altura ampliadas para escaneo rápido en cabina, tijeras externas de sección/cue en el margen izquierdo, modo tabular de 1 spot con `Notas` y `Dur.` separados, y `FIN DEL GUION` únicamente en la última hoja de cues.
+  - *Convenciones bloqueadas en Fase A:* (a) en paneles angostos, todo selector multi-opción con gráfico o vista previa usa `SegmentedControl` `size="stacked"` (elemento visual arriba, etiqueta abajo) manteniendo el mismo chrome que el resto del rail; (b) en el Cue Sheet impreso, `thead` claro `#eef2f6` + barras de sección oscuras `bg-zinc-900 text-white`.
+  - *Pendiente fuera de Fase A:* `Calling Script` en Fase B (`ADR-12`) y renovación opcional de `src/data/demoArtwork.js`.
 
-### 📋 PENDIENTE POST-PRINT
-- Pulido visual de vistas secundarias (`ProjectsLibraryView`, `VersionsView`, `BackupsView`, `PreferencesView`, `AccountView`) y verificación final de compilación/instalación PWA.
+### 📋 PENDIENTE
+- **Fase B:** motor compartido `Calling Script` (`src/utils/callingScript.js`) + hoja impresa (3.er tab de `Print & Export`) + evolución de `ShowModeView.jsx` (previo descongelado explícito y boceto HTML).
+- Pulido visual de vistas secundarias (`ProjectsLibraryView`, `VersionsView`, `BackupsView`, `PreferencesView`, `AccountView`), renovación de logos demo (`src/data/demoArtwork.js`) y verificación final de compilación/instalación PWA offline.
 - Opcional al final de todo: minijuego / entrenador de seguidor (no prioritario ahora).
 
 ---

@@ -4,7 +4,7 @@
 - **Repositorio:** `luiscasellahorn-app/spotcue` (rama `main`)
 - **Preview en producción (Vercel):** `https://spotcue-nu.vercel.app/`
 - **Etapa actual:** Etapa 1 — 100% local-first / offline PWA (`schemaVersion: 1`, `layoutRev: 15`)
-- **Último build verificado:** `npm run build` OK (`0` errores, PWA precache de 15 entradas, `1183.81 KiB`, `✓ built in 6.38s`)
+- **Último build verificado:** `npm run build` OK (`0` errores, PWA precache de 15 entradas, `1184.41 KiB`, `✓ built in 6.29s`) en `baa12c8`
 
 ---
 
@@ -21,16 +21,16 @@
 | **Show Settings** | `src/components/settings/` | ✅ **Estable** | 4 tabs (`General`, `Team`, `Comms`, `Libraries`), doble logo (App Icon 1:1 + Production Logo apaisado), Comms sin `"Ch "` con `Units` y matriz sincronizada. |
 | **Default Values (2 niveles)** | `src/components/views/UserDefaultsView.jsx`, `src/utils/defaultPresets.js` | ✅ **Estable** | Botones `Defaults` por bloque + presets personales capturables desde cualquier show. Actualizado en v7 sin `printTheme`, con `coverLayout` (`Visual | Resumen | Encabezado`), `dur` y nuevo orden de `sectionFlow`. |
 | **Persistencia, Privacidad y PWA** | `src/utils/storage.js`, `src/utils/privacy.js`, `vite.config.js` | ✅ **Estable** | `localStorage` + `IndexedDB`, `alignSnapshotEntityIds` (`layoutRev: 15`), sanitización estricta de crew, `vite-plugin-pwa` offline. |
-| **Print & Export** | `src/components/print/` | 🔧 **Implementado (v7 — pendiente validación interactiva del usuario en Vercel)** | Rediseño modular v7 implementado en 14 archivos (`PrintLeftRail`, `PrintModularWidget`, `PrintPageChrome`, `PrintCoverAndTechPages`, `PrintSheetPreview`, `PrintExportView`, `PrintOptionSchematics`, `printLayout.js`, `defaultPresets.js`, `UserDefaultsView.jsx`, `ModuleHeader.jsx`, `es.js`, `en.js`, `index.css`). 4 acordeones (`Papel`, `Portada`, `Ficha Técnica`, `Cue Sheet`), siempre a color, sin Matriz de Comms, `Calling Script` reservado (`Fase B`), edición modular acotada 12 cols con asas de borde/esquina y drag-and-drop, tabla `Equipos` con 13 columnas separadas redimensionables, `Boomerang` agrupado/individual, orígenes separados (`NOTAS DE ELENCO` vs `NOTAS DE SALA Y CABINA`), `FIN DEL GUION` único. Verificado con `npm run build` (`0`), Playwright (`0` errores consola/página, `0` fugas de privacidad con `Contactos Internos` ON, `0` desbordamientos) y auditoría visual de 6 capturas reales. **Pendiente:** prueba interactiva del usuario en Vercel y eventual renovación de `src/data/demoArtwork.js`. |
+| **Print & Export** | `src/components/print/` | ✅ **Estable (Fase A cerrada)** | Rediseño modular v7 completado y cerrado en `087feef`..`baa12c8`, desplegado y verificado en Vercel (`c35c27a`). 4 acordeones (`Papel`, `Portada`, `Ficha Técnica`, `Cue Sheet`) con selectores apilados `size="stacked"` y gráficos ampliados en `Distribución de seguidores` / `Paginación de secciones`, `Formato de Color` unificado en `SegmentedControl`, siempre a color, sin Matriz de Comms (`ADR-13`), edición modular acotada 12 cols con asas de borde/esquina y drag-and-drop, tabla `Equipos` de 13 columnas separadas redimensionables, `Boomerang` agrupado/individual, orígenes separados (`NOTAS DE ELENCO` vs `NOTAS DE SALA Y CABINA`), encabezados de sección negros (`bg-zinc-900 text-white`) con tipografía y altura ampliadas (`secHeaderCost: 0.95 * rowScale`), `FIN DEL GUION` único. Verificado con `npm run build` (`0`), Playwright EN/ES (`0` errores consola/página, `0` fugas de privacidad con `Contactos Internos` ON, `0` desbordamientos) y capturas reales. **Pendiente fuera de Fase A:** `Calling Script` (Fase B) y renovación opcional de `src/data/demoArtwork.js`. |
 | **Vistas Secundarias** | `ProjectsLibraryView`, `VersionsView`, `BackupsView`, `PreferencesView`, `AccountView` | 📋 **Pendiente post-Print** | Funcionales; falta barrido final de pulido visual y verificación de instalación PWA en computadora real. |
 
 ---
 
 ## Próximos 3 Pasos Concretos
 
-1. **Validación interactiva de `Print & Export` (v7) en Vercel:**
-   - El usuario revisa `https://spotcue-nu.vercel.app/` en escritorio/impresión real (PDF/Chrome Print) con shows chicos y grandes; aplicar ajustes puntuales que surjan antes de marcar `Print & Export` como `✅ Estable`, y evaluar renovación de `src/data/demoArtwork.js`.
-2. **Fase B — Motor de `Calling Script` (`Guion de Llamada`) + Hoja Impresa + Evolución de `Show Mode` (Live Calling):**
-   - Construir motor puro compartido (`src/utils/callingScript.js`) con alertas configurables (*Warning / Standby / GO*), orden personalizable de fraseo y agrupación inteligente de seguidores (total o parcial con diferencial), habilitando el 3.er tab de Print (`Master | Individual | Calling Script`, hoy deshabilitado con badge `Fase B`) y la futura vista en vivo al descongelar `ShowModeView.jsx`.
-3. **Barrido final de Etapa 1:**
-   - Pulido visual de vistas secundarias (`Projects`, `Versions`, `Backups`, `Preferences`, `Account`) y prueba real de compilación/instalación PWA offline para cerrar v1.0.
+1. **Fase B — Motor de `Calling Script` (`Guion de Llamada`) + Hoja Impresa + Evolución de `Show Mode` (Live Calling):**
+   - Construir motor puro compartido (`src/utils/callingScript.js`) con alertas configurables (*Warning / Standby / GO*), orden personalizable de fraseo y agrupación inteligente de seguidores (total o parcial con diferencial), habilitando el 3.er tab de Print (`Master | Individual | Calling Script`, hoy deshabilitado con badge `Fase B`) y la futura vista en vivo al descongelar `ShowModeView.jsx` (siempre *boceto HTML primero*).
+2. **Vistas secundarias y activos demo:**
+   - Pulido visual de `ProjectsLibraryView`, `VersionsView`, `BackupsView`, `PreferencesView` y `AccountView`, más renovación de logos demo en `src/data/demoArtwork.js`.
+3. **Cierre de Etapa 1 (v1.0):**
+   - Prueba real de instalación y actualización PWA offline en computadora/tablet (verificando Service Worker sin red) antes de abrir entregables satélite (Manual, Paper, Web).
