@@ -9,7 +9,12 @@ export default function SegmentedControl({
   fullWidth = false,
   className = ''
 }) {
-  const padClass = size === 'sm' ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs';
+  const padClass =
+    size === 'stacked'
+      ? 'px-1.5 py-1.5 text-[10.5px]'
+      : size === 'sm'
+        ? 'px-2.5 py-1 text-[11px]'
+        : 'px-3 py-1.5 text-xs';
 
   return (
     <div
@@ -28,7 +33,11 @@ export default function SegmentedControl({
             disabled={disabled || opt.disabled}
             onClick={() => !disabled && !opt.disabled && onChange?.(opt.value)}
             className={`${
-              fullWidth ? 'flex-1 text-center' : ''
+              fullWidth
+                ? size === 'stacked'
+                  ? 'flex-1 min-w-0 text-center'
+                  : 'flex-1 text-center'
+                : ''
             } ${padClass} rounded-md font-semibold transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed ${
               isActive
                 ? activeStyle

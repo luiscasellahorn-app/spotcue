@@ -652,25 +652,29 @@ export default function PrintLeftRail({
                     </div>
                     <SegmentedControl
                       fullWidth
-                      size="sm"
+                      size="stacked"
                       value={masterLayoutMode}
                       onChange={onChangeMasterLayoutMode}
                       options={[
                         {
                           value: 'autofit',
                           label: (
-                            <span className="inline-flex items-center justify-center gap-1.5">
+                            <span className="flex flex-col items-center justify-center gap-1.5 leading-none">
                               <MicroLayoutIcon mode="autofit" />
-                              <span>{t('print.layoutAutoFit')}</span>
+                              <span className="text-[10.5px] font-semibold truncate max-w-full">
+                                {t('print.layoutAutoFit')}
+                              </span>
                             </span>
                           )
                         },
                         {
                           value: 'split',
                           label: (
-                            <span className="inline-flex items-center justify-center gap-1.5">
+                            <span className="flex flex-col items-center justify-center gap-1.5 leading-none">
                               <MicroLayoutIcon mode="split" />
-                              <span>{t('print.layoutSplit')}</span>
+                              <span className="text-[10.5px] font-semibold truncate max-w-full">
+                                {t('print.layoutSplit')}
+                              </span>
                             </span>
                           )
                         }
@@ -714,34 +718,40 @@ export default function PrintLeftRail({
             </div>
             <SegmentedControl
               fullWidth
-              size="sm"
+              size="stacked"
               value={sectionFlow}
               onChange={onChangeSectionFlow}
               options={[
                 {
                   value: 'continuous',
                   label: (
-                    <span className="inline-flex items-center justify-center gap-1">
+                    <span className="flex flex-col items-center justify-center gap-1.5 leading-none">
                       <MicroFlowIcon mode="continuous" />
-                      <span>{t('print.flowContinuous')}</span>
+                      <span className="text-[10px] font-semibold truncate max-w-full">
+                        {t('print.flowContinuous')}
+                      </span>
                     </span>
                   )
                 },
                 {
                   value: 'keep_together',
                   label: (
-                    <span className="inline-flex items-center justify-center gap-1">
+                    <span className="flex flex-col items-center justify-center gap-1.5 leading-none">
                       <MicroFlowIcon mode="keep_together" />
-                      <span>{t('print.flowKeepTogether')}</span>
+                      <span className="text-[10px] font-semibold truncate max-w-full">
+                        {t('print.flowKeepTogether')}
+                      </span>
                     </span>
                   )
                 },
                 {
                   value: 'per_section',
                   label: (
-                    <span className="inline-flex items-center justify-center gap-1">
+                    <span className="flex flex-col items-center justify-center gap-1.5 leading-none">
                       <MicroFlowIcon mode="per_section" />
-                      <span>{t('print.flowPerSection')}</span>
+                      <span className="text-[10px] font-semibold truncate max-w-full">
+                        {t('print.flowPerSection')}
+                      </span>
                     </span>
                   )
                 }
@@ -794,57 +804,62 @@ export default function PrintLeftRail({
             </div>
           </div>
 
-          {/* Color Format with Inline Swatch Previews */}
+          {/* Color Format with Inline Swatch Previews (unified SegmentedControl) */}
           <div className="space-y-1.5">
             <div className="text-[9.5px] font-bold uppercase tracking-[0.06em] text-zinc-500">
               {t('print.colorFormat')}
             </div>
-            <div className="grid grid-cols-3 gap-1">
-              {[
+            <SegmentedControl
+              fullWidth
+              size="stacked"
+              value={colorFormat}
+              onChange={onChangeColorFormat}
+              options={[
                 {
                   value: 'frame',
-                  label: t('print.colorFrameOnly'),
-                  preview: <span className="font-mono text-[9px] text-zinc-300">F1</span>
+                  label: (
+                    <span className="flex flex-col items-center justify-center gap-1 leading-none">
+                      <span className="inline-flex items-center px-1.5 py-[2px] rounded bg-black/25 font-mono text-[9px] leading-none text-zinc-100">
+                        F1
+                      </span>
+                      <span className="text-[10px] font-semibold truncate max-w-full">
+                        {t('print.colorFrameOnly')}
+                      </span>
+                    </span>
+                  )
                 },
                 {
                   value: 'frame_code',
-                  label: t('print.colorFrameCode'),
-                  preview: <span className="font-mono text-[9px] text-zinc-300">F1 · L201</span>
+                  label: (
+                    <span className="flex flex-col items-center justify-center gap-1 leading-none">
+                      <span className="inline-flex items-center px-1.5 py-[2px] rounded bg-black/25 font-mono text-[9px] leading-none text-zinc-100">
+                        F1 · L201
+                      </span>
+                      <span className="text-[10px] font-semibold truncate max-w-full">
+                        {t('print.colorFrameCode')}
+                      </span>
+                    </span>
+                  )
                 },
                 {
                   value: 'swatch_frame_code',
-                  label: t('print.colorSwatchFull'),
-                  preview: (
-                    <span className="inline-flex items-center gap-1 font-mono text-[9px] text-zinc-200">
-                      <span
-                        className="inline-block w-2 h-2 rounded-full border border-zinc-400"
-                        style={{ backgroundColor: '#5B9BD5' }}
-                      />
-                      <span>F1 · L201</span>
+                  label: (
+                    <span className="flex flex-col items-center justify-center gap-1 leading-none">
+                      <span className="inline-flex items-center gap-1 px-1.5 py-[2px] rounded bg-black/25 font-mono text-[9px] leading-none text-zinc-100">
+                        <span
+                          className="inline-block w-2 h-2 rounded-full border border-white/60 shrink-0"
+                          style={{ backgroundColor: '#5B9BD5' }}
+                        />
+                        <span>F1 · L201</span>
+                      </span>
+                      <span className="text-[10px] font-semibold truncate max-w-full">
+                        {t('print.colorSwatchFull')}
+                      </span>
                     </span>
                   )
                 }
-              ].map((opt) => {
-                const active = colorFormat === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => onChangeColorFormat(opt.value)}
-                    className={`flex flex-col items-center justify-center gap-1 px-1 py-1.5 rounded-lg border text-center transition-colors ${
-                      active
-                        ? 'bg-[#0A84FF]/15 border-[#0A84FF] text-white'
-                        : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-zinc-600'
-                    }`}
-                  >
-                    <span className="text-[9.5px] font-semibold leading-none truncate max-w-full">
-                      {opt.label}
-                    </span>
-                    <span className="leading-none">{opt.preview}</span>
-                  </button>
-                );
-              })}
-            </div>
+              ]}
+            />
           </div>
         </AccordionSection>
       </div>
