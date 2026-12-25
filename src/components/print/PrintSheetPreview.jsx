@@ -53,7 +53,8 @@ function getScaleTokens(fontScale = 'normal', isDenseAutoFit = false) {
       return {
         body: 'text-[8px] leading-tight',
         thead: 'text-[7px]',
-        section: 'text-[8px]',
+        section: 'text-[9.5px]',
+        sectionPad: 'py-1',
         qNum: 'text-[11px]',
         time: 'text-[8px]',
         target: 'text-[8.5px]',
@@ -72,7 +73,8 @@ function getScaleTokens(fontScale = 'normal', isDenseAutoFit = false) {
       return {
         body: 'text-[9.8px] leading-snug',
         thead: 'text-[8px]',
-        section: 'text-[9.2px]',
+        section: 'text-[11.5px]',
+        sectionPad: 'py-1.5',
         qNum: 'text-[13.5px]',
         time: 'text-[9.5px]',
         target: 'text-[10.2px]',
@@ -90,7 +92,8 @@ function getScaleTokens(fontScale = 'normal', isDenseAutoFit = false) {
     return {
       body: 'text-[8.8px] leading-tight',
       thead: 'text-[7.4px]',
-      section: 'text-[8.5px]',
+      section: 'text-[10.5px]',
+      sectionPad: 'py-1.5',
       qNum: 'text-[12px]',
       time: 'text-[8.5px]',
       target: 'text-[9.2px]',
@@ -110,7 +113,8 @@ function getScaleTokens(fontScale = 'normal', isDenseAutoFit = false) {
     return {
       body: 'text-[8.8px] leading-tight',
       thead: 'text-[7.4px]',
-      section: 'text-[8.4px]',
+      section: 'text-[10px]',
+      sectionPad: 'py-1',
       qNum: 'text-[12.5px]',
       time: 'text-[8.8px]',
       target: 'text-[9.5px]',
@@ -130,7 +134,8 @@ function getScaleTokens(fontScale = 'normal', isDenseAutoFit = false) {
     return {
       body: 'text-[11.5px] leading-snug',
       thead: 'text-[8.8px]',
-      section: 'text-[10.5px]',
+      section: 'text-[13px]',
+      sectionPad: 'py-2',
       qNum: 'text-[17px]',
       time: 'text-[11px]',
       target: 'text-[12px]',
@@ -149,7 +154,8 @@ function getScaleTokens(fontScale = 'normal', isDenseAutoFit = false) {
   return {
     body: 'text-[9.8px] leading-snug',
     thead: 'text-[7.8px]',
-    section: 'text-[9.2px]',
+    section: 'text-[11.5px]',
+    sectionPad: 'py-1.5',
     qNum: 'text-[14.5px]',
     time: 'text-[9.8px]',
     target: 'text-[10.6px]',
@@ -870,11 +876,11 @@ export default function PrintSheetPreview({
                     return (
                       <tr
                         key={`sec-${sec.id}-${itemIdx}`}
-                        className="print-section-header bg-[#edf2f7] border-t-[1.5px] border-t-zinc-700 border-b border-b-zinc-300"
+                        className="print-section-header bg-zinc-900 text-white border-y border-zinc-900"
                       >
                         <td
                           colSpan={totalColSpan}
-                          className={`cut-anchor px-2 py-1 ${st.section} font-extrabold uppercase tracking-[0.09em] text-zinc-900`}
+                          className={`cut-anchor px-2.5 ${st.sectionPad} ${st.section} font-extrabold uppercase tracking-[0.11em] text-white`}
                         >
                           {canCutSection &&
                             renderExternalCutHandle({
@@ -886,7 +892,9 @@ export default function PrintSheetPreview({
                             })}
                           <span>
                             {sec.title}
-                            {item.continued ? ' (cont.)' : ''}
+                            {item.continued ? (
+                              <span className="text-zinc-300 font-semibold"> (cont.)</span>
+                            ) : null}
                           </span>
                         </td>
                       </tr>

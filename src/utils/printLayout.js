@@ -906,7 +906,7 @@ export function paginateCuesForPrint({
   const rowScale = fontScale === 'compact' ? 0.8 : fontScale === 'large' ? 1.28 : 1.0;
   const firstHeaderCost = docType === 'individual' ? 3.8 : 2.4;
   const runningHeaderCost = 1.55;
-  const secHeaderCost = 0.78 * rowScale;
+  const secHeaderCost = 0.95 * rowScale;
 
   const computeCueCost = (cue) => {
     const hasNotes = cols.notes && Boolean(cue.notes);
