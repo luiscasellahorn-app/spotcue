@@ -60,8 +60,8 @@ Toda modificación visual, de layout o de documentos impresos sigue **estrictame
 
 ## 3.5. Reglas de Nomenclatura y Claridad en Controles UI
 
-- **Estándar universal de impresión:** usar nombres convencionales del diálogo de impresión del SO/navegador (`Horizontal / Vertical`, `Márgenes: Estrecho / Normal / Ancho`, `Anillado`, `Zoom: Ajustar / 100% / − / +`). Prohibido inventar términos crípticos o ambiguos (`Dossier`, `Encab. P.1`, `Carpeta` como margen, `Flujo de Secciones`, `Balance`, `Por Zona`, `Manual ✂`, `Auto` sin contexto).
-- **Lenguaje descriptivo + ayuda de 1 línea:** toda opción cuya acción no sea 100% obvia por una sola palabra debe usar un nombre literal (`Solo tapa`, `Con resumen`, `Encabezado`, `Parejo`, `Por ubicación`, `Corte manual`, `No dividir`, `Continuo`, `1 por hoja`, `Restablecer`) y acompañarse de 1 línea concisa debajo explicando qué hace.
+- **Estándar universal de impresión:** usar nombres convencionales del diálogo de impresión del SO/navegador (`Horizontal / Vertical`, `Márgenes: Estrecho / Normal / Ancho`, `Anillado: Ninguno / Izquierda / Superior`, `Zoom: Ajustar / 100% / − / +`). Prohibido inventar términos crípticos o ambiguos (`Dossier`, `Encab. P.1`, `Carpeta` como margen, `Flujo de Secciones`, `Balance`, `Por Zona`, `Manual ✂`, `escenas`).
+- **Lenguaje positivo, descriptivo + ayuda de 1 línea:** toda opción cuya acción no sea 100% obvia usa un nombre literal y consistente con el Cue Sheet (`Visual / Resumen / Encabezado`, `Distribución de seguidores: Auto-ajustar / Dividir`, `División de seguidores: Parejo / Por ubicación / Manual`, `Paginación de secciones: Continuo / Agrupadas / 1 por hoja`, `Campos del Cue`, `Restablecer`) acompañado de 1 línea concisa explicando qué hace.
 - **Verificación obligatoria antes de entregar cualquier boceto o pantalla:** auditar cada etiqueta del panel y barras superiores contra esta sección antes de mostrarlo al usuario.
 
 ---
@@ -78,15 +78,14 @@ Toda modificación visual, de layout o de documentos impresos sigue **estrictame
 - **`Cast` (`Elencos` / `Personajes` / `Artistas`):** pensado para giras y cruceros con historial y archivo, fechas `DD MMM YYYY`, creación bidireccional desde cues, categorías editables en `Show Settings`, sellado al exportar.
 - **`Show Settings` (`General`, `Team`, `Comms`, `Libraries`):** doble identidad gráfica (`App Icon 1:1` para UI oscura vs `Production Logo` apaisado para impresión), catálogo de canales Intercom/Radio sin `"Ch "` con `Units`, matriz de comunicaciones sincronizada con Followspots (`Assigned`, `Qty`, carga asignada). *(Nota `ADR-13`: en Etapa 1 se descarta la Matriz de Estaciones Comms impresa y del flujo prioritario hasta rediseñar la topología real en un módulo aparte).*
 
-### 🔧 FOCO PRIORITARIO ACTUAL — `Print & Export` (`src/components/print/`)
-- **Motor técnico listo y validado:** 5 tamaños de papel (`A4`, `Letter`, `Legal`, `Oficio`, `A3`), `Master` (`Auto-Fit` / `Split` `1A`–`1B`), `Individual` (`Compact` / `Aligned` / `All Spots Packet`), `Font Scale` real, paginación de secciones (3 modos + tijeras externas `no-print`), zoom `Ajustar / 100% / ±`, exportación CSV y `.spotcue` con auto-sellado.
-- **Pendiente de rediseño visual fino (siempre boceto primero):**
-  1. **Portada:** si existe `productionLogo` apaisado que ya trae el nombre de la obra, NO duplicar el título gigante debajo. 3 formatos claros (`Solo tapa`, `Con resumen`, `Encabezado`), sin cabecera/pie en tapa aparte.
-  2. **Ficha Técnica y Comms (`ADR-13`):** se descarta la Matriz de Comms en Etapa 1; solo queda la columna `Comms` directa por seguidor dentro de la tabla `Equipos`, junto con `Energía` y `DMX` separados y ajustados al contenido.
-  3. **Bloques modulares acotados (`ADR-14`):** estilo widgets (Notion / pantalla de inicio del teléfono): clic para seleccionar, tamaños predefinidos acotados al contenido (`1/3 · 1/2 · 2/3 · 100%`), reordenamiento por drag-and-drop y columnas de tabla ajustadas al contenido con redimensionado opcional arrastrando divisores.
-  4. **Panel Izquierdo de Print:** 4 acordeones independientes (`Papel`, `Portada`, `Ficha Técnica`, `Cue Sheet`) con nomenclatura estándar de impresión y ayudas de 1 línea.
-  5. **Activos Demo (`src/data/demoArtwork.js`):** logos PNG de alta calidad estética, sin typos ni aspecto genérico, cumpliendo `SAFE_DATA_IMAGE_RE` (≤ 360k chars).
-  6. **Elasticidad validada sobre 4 Casos Testigo (`1`, `2`, `5` y `10` seguidores) y reserva de `Calling Script`:** todas las reglas de layout, paginación y *smart defaults* de Fase A se validan contra la *Benchmark Suite* completa (`ADR-11`), dejando reservado el 3.er sub-tab en `Print` (`Master | Individual | Calling Script`) para Fase B (`ADR-12`).
+### 🔧 IMPLEMENTADO (pendiente validación del usuario) — `Print & Export` (`src/components/print/`)
+- **Arquitectura modular v7 en React:**
+  - `PrintExportView.jsx` — shell split, `ModuleHeader` (`Master | Individual | Calling Script [Fase B]` + filtro `Ver:`), toolbar con resumen + hint contextual + zoom (`Ajustar / 100% / − / +`), `@page` dinámico por tamaño/margen, exportación CSV y `.spotcue` con auto-sellado.
+  - `PrintLeftRail.jsx` — 4 acordeones independientes (`Papel`, `Portada` con switch, `Ficha Técnica` con switch, `Cue Sheet` siempre incluido), siempre a color (sin toggle `B&N`), vista previa de color en línea (`F1`, `F1 · L201`, `● F1 · L201`) y pie de privacidad.
+  - `PrintModularWidget.jsx` — grilla acotada de 12 columnas estilo widgets de iOS (`1/3 · 1/2 · 2/3 · 100%`), drag-and-drop y redimensionado arrastrando borde derecho o esquina curva inferior derecha (cero chrome cuando no está en modo edición ni al imprimir).
+  - `PrintCoverAndTechPages.jsx` — Portada `Visual` limpia sin cabecera/pie (no duplica título si hay `productionLogo`), `Resumen` modular, hoja `Elenco` dedicada automática/forzada, `Ficha Técnica` 1/2 hojas con tabla `Equipos` de 13 columnas separadas redimensionables (`.col-resizer`), `Boomerang` agrupado o individual, `NOTAS DE ELENCO` y `NOTAS DE SALA Y CABINA` estrictamente separadas, glosario rápido y `+ Texto libre` en vivo.
+  - `PrintSheetPreview.jsx` y `PrintPageChrome.jsx` — manifiesto unificado (`hidden print:block` al filtrar vista previa), barra de tijeras de columna (`no-print`), encabezados editoriales `#eef2f6`, tijeras externas de sección/cue en el margen izquierdo, modo tabular de 1 spot con `Notas` y `Dur.` separados, y `FIN DEL GUION` únicamente en la última hoja de cues.
+- **Pendiente:** validación interactiva del usuario en Vercel (`https://spotcue-nu.vercel.app/`), eventual renovación de `src/data/demoArtwork.js` y `Calling Script` en Fase B (`ADR-12`).
 
 ### 📋 PENDIENTE POST-PRINT
 - Pulido visual de vistas secundarias (`ProjectsLibraryView`, `VersionsView`, `BackupsView`, `PreferencesView`, `AccountView`) y verificación final de compilación/instalación PWA.

@@ -14,6 +14,7 @@ export const DEFAULT_PRINT_VISIBLE_COLS = Object.freeze({
   notes: true,
   pos: true,
   int: true,
+  dur: true,
   size: true,
   color: true,
   fsNote: true
@@ -24,15 +25,16 @@ export const DEFAULT_PRINT_COVER_BLOCKS = Object.freeze({
   team: true,
   operators: true,
   cast: true,
-  notes: false
+  notes: false,
+  customText: false
 });
 
 export const DEFAULT_PRINT_TECH_BLOCKS = Object.freeze({
   fixtures: true,
   boomerang: true,
-  comms: true,
   houseNotes: true,
-  glossary: false
+  glossary: false,
+  customText: false
 });
 
 export function renumberPresetFrames(rawFrames = []) {
@@ -126,25 +128,41 @@ export function resolveDefaultPresets(userDefaults = null) {
       docType: ud.printOptions?.docType === 'individual' ? 'individual' : 'master',
       individualMode: ud.printOptions?.individualMode === 'aligned' ? 'aligned' : 'compact',
       masterLayoutMode: ud.printOptions?.masterLayoutMode === 'split' ? 'split' : 'autofit',
+      splitStrategy: ['balanced', 'zone', 'manual'].includes(ud.printOptions?.splitStrategy)
+        ? ud.printOptions.splitStrategy
+        : 'balanced',
       paperSize: ['a4', 'letter', 'legal', 'oficio', 'a3'].includes(ud.printOptions?.paperSize)
         ? ud.printOptions.paperSize
         : 'a4',
       orientation: ud.printOptions?.orientation === 'portrait' ? 'portrait' : 'landscape',
+      marginPreset: ['narrow', 'normal', 'wide'].includes(ud.printOptions?.marginPreset)
+        ? ud.printOptions.marginPreset
+        : 'normal',
+      bindingEdge: ['none', 'left', 'top'].includes(ud.printOptions?.bindingEdge)
+        ? ud.printOptions.bindingEdge
+        : 'none',
       fontScale: ud.printOptions?.fontScale || 'normal',
       colorFormat: ['frame', 'frame_code', 'swatch_frame_code'].includes(
         ud.printOptions?.colorFormat
       )
         ? ud.printOptions.colorFormat
         : 'swatch_frame_code',
-      printTheme: ud.printOptions?.printTheme === 'mono' ? 'mono' : 'color',
       coverLayout:
-        ud.printOptions?.coverLayout === 'editorial'
-          ? 'editorial'
-          : ud.printOptions?.coverLayout === 'poster'
-            ? 'poster'
-            : ud.printOptions?.coverStyle === 'minimal'
-              ? 'editorial'
-              : 'poster',
+        ud.printOptions?.coverLayout === 'dossier' || ud.printOptions?.coverLayout === 'header'
+          ? ud.printOptions.coverLayout
+          : ud.printOptions?.coverLayout === 'editorial'
+            ? 'dossier'
+            : 'visual',
+      castPlacement: ['auto', 'cover', 'separate'].includes(ud.printOptions?.castPlacement)
+        ? ud.printOptions.castPlacement
+        : 'auto',
+      boomerangMode: ud.printOptions?.boomerangMode === 'individual' ? 'individual' : 'grouped',
+      techPages: ['auto', '1', '2'].includes(ud.printOptions?.techPages)
+        ? ud.printOptions.techPages
+        : 'auto',
+      techLayoutMode: ['optimal', 'linear', 'custom'].includes(ud.printOptions?.techLayoutMode)
+        ? ud.printOptions.techLayoutMode
+        : 'optimal',
       coverBlocks: {
         ...DEFAULT_PRINT_COVER_BLOCKS,
         ...(ud.printOptions?.coverBlocks || {})
@@ -160,8 +178,14 @@ export function resolveDefaultPresets(userDefaults = null) {
         : ud.printOptions?.breakPerSection === true
           ? 'per_section'
           : 'keep_together',
-      includeCoverPage: Boolean(ud.printOptions?.includeCoverPage),
-      includeTechSheet: Boolean(ud.printOptions?.includeTechSheet),
+      includeCoverPage:
+        ud.printOptions?.includeCoverPage !== undefined
+          ? Boolean(ud.printOptions.includeCoverPage)
+          : true,
+      includeTechSheet:
+        ud.printOptions?.includeTechSheet !== undefined
+          ? Boolean(ud.printOptions.includeTechSheet)
+          : true,
       breakPerSection:
         ud.printOptions?.sectionFlow === 'per_section' ||
         (!ud.printOptions?.sectionFlow && Boolean(ud.printOptions?.breakPerSection)),

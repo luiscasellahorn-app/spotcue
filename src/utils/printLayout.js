@@ -56,7 +56,53 @@ export const SECTION_FLOW_MODES = Object.freeze([
   'per_section'
 ]);
 
-export const COVER_STYLE_MODES = Object.freeze(['poster', 'editorial']);
+export const MARGIN_PRESETS = Object.freeze({
+  narrow: { id: 'narrow', px: 20, mm: 6 },
+  normal: { id: 'normal', px: 32, mm: 10 },
+  wide: { id: 'wide', px: 44, mm: 14 }
+});
+
+export const COVER_STYLE_MODES = Object.freeze(['visual', 'dossier', 'header']);
+
+export const SPAN_LABELS = Object.freeze({
+  4: '1/3',
+  6: '1/2',
+  8: '2/3',
+  12: '100%'
+});
+
+export function getSheetPadding(marginPreset = 'normal', bindingEdge = 'none') {
+  const base = MARGIN_PRESETS[marginPreset]?.px ?? MARGIN_PRESETS.normal.px;
+  const top = bindingEdge === 'top' ? base + 22 : Math.round(base * 0.72);
+  const right = base;
+  const bottom = Math.round(base * 0.72);
+  const left = bindingEdge === 'left' ? base + 24 : base;
+  return { top, right, bottom, left, base };
+}
+
+export function computeLayoutMetrics(
+  paperSize = 'a4',
+  orientation = 'landscape',
+  marginPreset = 'normal',
+  bindingEdge = 'none'
+) {
+  const paperDims = getPaperDimensions(paperSize, orientation);
+  const pad = getSheetPadding(marginPreset, bindingEdge);
+  const usableW = paperDims.widthPx - pad.left - pad.right;
+  const usableH = paperDims.heightPx - pad.top - pad.bottom - 52 - 34;
+  const isWide = usableW >= 880;
+  return { paperDims, pad, usableW, usableH, isWide };
+}
+
+/**
+ * Normalizes legacy coverLayout values ('poster' -> 'visual', 'editorial' -> 'dossier')
+ * into the v7 presets: 'visual' | 'dossier' | 'header'.
+ */
+export function normalizeCoverLayout(raw = 'visual') {
+  if (raw === 'visual' || raw === 'dossier' || raw === 'header') return raw;
+  if (raw === 'editorial') return 'dossier';
+  return 'visual';
+}
 
 /**
  * Formats a version label as a standalone badge token (e.g. 'v1.1', 'Draft')
@@ -142,28 +188,432 @@ export function formatPrintColor(
   };
 }
 
+function getSpotZoneKey(spot) {
+  const explicit = String(spot?.zone || '').trim();
+  if (explicit) return explicit;
+  const loc = String(spot?.location || '').trim();
+  if (!loc) return 'General';
+  // Extract leading location token (e.g. "FOH Port" -> "FOH", "Balcony Left" -> "Balcony")
+  const firstToken = loc.split(/[\s·/\-–]+/)[0];
+  return firstToken || loc;
+}
+
 /**
- * Partitions selected Master spots into 1 group (Auto-Fit) or paired spread slices (Split).
+ * Partitions selected Master spots into 1 group (Auto-Fit) or split spreads
+ * supporting 'balanced' (even split), 'zone' (by location), and 'manual' (scissors).
  */
 export function buildMasterSpotGroups(
   spots = [],
   paperSize = 'a4',
   orientation = 'landscape',
-  masterLayoutMode = 'autofit'
+  masterLayoutMode = 'autofit',
+  splitStrategy = 'balanced',
+  manualColBreaks = []
 ) {
   const list = Array.isArray(spots) ? spots : [];
   if (list.length === 0) return [[]];
-  if (masterLayoutMode !== 'split') return [list];
+  if (masterLayoutMode !== 'split' || list.length <= 1) return [list];
 
+  if (splitStrategy === 'zone') {
+    const grouped = [];
+    list.forEach((sp) => {
+      const z = getSpotZoneKey(sp);
+      const last = grouped[grouped.length - 1];
+      if (last && last.zone === z) last.spots.push(sp);
+      else grouped.push({ zone: z, spots: [sp] });
+    });
+    return grouped.map((g) => g.spots);
+  }
+
+  if (splitStrategy === 'manual') {
+    const sorted = [...(Array.isArray(manualColBreaks) ? manualColBreaks : [])]
+      .filter((i) => Number.isInteger(i) && i >= 0 && i < list.length - 1)
+      .sort((a, b) => a - b);
+    if (sorted.length === 0) return [list];
+    const groups = [];
+    let start = 0;
+    sorted.forEach((brk) => {
+      groups.push(list.slice(start, brk + 1));
+      start = brk + 1;
+    });
+    groups.push(list.slice(start));
+    return groups.filter((g) => g.length > 0);
+  }
+
+  // 'balanced': distribute evenly across ceil(n / maxSpotsPerSheet) sheets
   const { maxSpotsPerSheet } = getPaperDimensions(paperSize, orientation);
   const perSheet = Math.max(1, maxSpotsPerSheet);
   if (list.length <= perSheet) return [list];
 
+  const numSheets = Math.ceil(list.length / perSheet);
+  const base = Math.floor(list.length / numSheets);
+  const rem = list.length % numSheets;
   const groups = [];
-  for (let i = 0; i < list.length; i += perSheet) {
-    groups.push(list.slice(i, i + perSheet));
+  let idx = 0;
+  for (let i = 0; i < numSheets; i += 1) {
+    const size = base + (i < rem ? 1 : 0);
+    groups.push(list.slice(idx, idx + size));
+    idx += size;
   }
   return groups;
+}
+
+/**
+ * Groups followspots that share identical boomerang frame loads.
+ */
+export function groupBoomerangs(spots = []) {
+  const groups = [];
+  (Array.isArray(spots) ? spots : []).forEach((sp) => {
+    const frames = Array.isArray(sp?.frames) ? sp.frames : [];
+    const sig = JSON.stringify(
+      frames.map((f) => `${f.slot || ''}:${f.code || ''}:${f.hex || ''}:${f.hex2 || ''}:${f.refImage || ''}`)
+    );
+    const match = groups.find((g) => g.sig === sig);
+    if (match) match.spots.push(sp);
+    else groups.push({ sig, spots: [sp], frames });
+  });
+  return groups;
+}
+
+/**
+ * Decides whether Cast & Visual Reference should be printed as a dedicated page after Cover.
+ */
+export function resolveCastSeparate({
+  project,
+  includeCoverPage = true,
+  coverPreset = 'visual',
+  coverCustomEdit = false,
+  coverBlocks = {},
+  castPlacement = 'auto',
+  orientation = 'landscape'
+}) {
+  const hasSeparateCover = includeCoverPage && coverPreset !== 'header';
+  const charCount = Array.isArray(project?.characters) ? project.characters.length : 0;
+  if (!hasSeparateCover || charCount === 0) return false;
+  if (coverPreset === 'visual' && !coverCustomEdit) return true;
+  if (coverBlocks.cast === false) return false;
+  if (castPlacement === 'cover') return false;
+  if (castPlacement === 'separate') return true;
+  return charCount > (orientation === 'portrait' ? 6 : 8);
+}
+
+/**
+ * Height-aware single-page estimator calibrated to real Tech Sheet rendered row heights.
+ */
+export function estimateTechSinglePageHeight({
+  activeSpots = [],
+  metrics,
+  techBlocks = {},
+  boomerangMode = 'grouped',
+  techLayoutMode = 'optimal',
+  isEnrichedFirst = false
+}) {
+  let h = isEnrichedFirst ? 52 : 0;
+  const gap = 14;
+  if (techBlocks.fixtures !== false) {
+    h += 48 + activeSpots.length * (metrics.isWide ? 34 : 38) + gap;
+  }
+  const boomGroups = groupBoomerangs(activeSpots);
+  if (techBlocks.boomerang !== false && boomGroups.length > 0) {
+    const maxFrames = Math.max(...boomGroups.map((g) => g.frames.length), 3);
+    const boomH =
+      boomerangMode === 'grouped'
+        ? 52 + maxFrames * 22
+        : 46 + activeSpots.length * 26;
+    h += boomH + gap;
+  }
+  const houseStacked =
+    techLayoutMode === 'linear' ||
+    !(boomGroups.length === 1 && techBlocks.boomerang !== false && metrics.isWide);
+  if (techBlocks.houseNotes !== false && houseStacked) {
+    h += 48 + gap;
+  }
+  if (techBlocks.glossary) h += 42 + gap;
+  if (techBlocks.customText) h += 48 + gap;
+  return h + 24;
+}
+
+export function resolveTechTwoPages({
+  techPages = 'auto',
+  activeSpots = [],
+  metrics,
+  techBlocks = {},
+  boomerangMode = 'grouped',
+  techLayoutMode = 'optimal',
+  isEnrichedFirst = false
+}) {
+  if (techPages === '1') return false;
+  if (techPages === '2') return true;
+  const estH = estimateTechSinglePageHeight({
+    activeSpots,
+    metrics,
+    techBlocks,
+    boomerangMode,
+    techLayoutMode,
+    isEnrichedFirst
+  });
+  return estH > metrics.usableH;
+}
+
+/**
+ * Constrained 12-column modular widget specifications (ADR-14).
+ */
+export function getWidgetSpec(
+  scope,
+  id,
+  {
+    project,
+    activeSpots = [],
+    isWide = true,
+    boomerangMode = 'grouped',
+    techBlocks = {},
+    coverBlocks = {},
+    castSeparate = false,
+    labels = {}
+  }
+) {
+  const lbl = (key, fallback) => labels[key] || fallback;
+  if (scope === 'tech') {
+    const boomCount = groupBoomerangs(activeSpots).length;
+    if (id === 'fixtures') {
+      return {
+        label: lbl('fixtures', 'Equipos'),
+        allowedSpans: [12],
+        defaultSpan: 12,
+        lockedReason: lbl('lockFixtures', 'Fijo 100% por cantidad de columnas')
+      };
+    }
+    if (id === 'boomerang') {
+      if (boomerangMode === 'grouped' && boomCount === 1) {
+        return {
+          label: lbl('boomerang', 'Boomerang'),
+          allowedSpans: isWide ? [4, 6, 12] : [6, 12],
+          defaultSpan: isWide ? 4 : 6,
+          lockedReason: ''
+        };
+      }
+      if (boomerangMode === 'grouped' && boomCount === 2) {
+        return {
+          label: lbl('boomerang', 'Boomerang'),
+          allowedSpans: isWide ? [6, 8, 12] : [12],
+          defaultSpan: isWide ? 8 : 12,
+          lockedReason: isWide ? '' : lbl('lockBoom2V', 'Fijo 100% en vertical para 2 sets')
+        };
+      }
+      return {
+        label: lbl('boomerang', 'Boomerang'),
+        allowedSpans: [12],
+        defaultSpan: 12,
+        lockedReason: lbl('lockBoomSets', 'Fijo 100% por sets de color')
+      };
+    }
+    if (id === 'houseNotes') {
+      const singleBoomOn =
+        boomCount === 1 && techBlocks.boomerang !== false && boomerangMode === 'grouped';
+      return {
+        label: lbl('houseNotes', 'Notas de Sala'),
+        allowedSpans: isWide ? [4, 6, 8, 12] : [6, 12],
+        defaultSpan: singleBoomOn ? (isWide ? 8 : 6) : 12,
+        lockedReason: ''
+      };
+    }
+    if (id === 'customText') {
+      return {
+        label: lbl('customText', 'Texto libre'),
+        allowedSpans: isWide ? [4, 6, 8, 12] : [6, 12],
+        defaultSpan: 12,
+        lockedReason: ''
+      };
+    }
+    return {
+      label: lbl('glossary', 'Glosario'),
+      allowedSpans: isWide ? [6, 12] : [12],
+      defaultSpan: 12,
+      lockedReason: isWide ? '' : lbl('lockVertical', 'Fijo 100% en vertical')
+    };
+  }
+
+  // scope === 'cover'
+  const chars = project?.characters || [];
+  const team = project?.creativeTeam || [];
+  const showCastInline = coverBlocks.cast !== false && chars.length > 0 && !castSeparate;
+  const mainCount =
+    (coverBlocks.team !== false ? 1 : 0) +
+    (coverBlocks.operators !== false ? 1 : 0) +
+    (showCastInline ? 1 : 0);
+
+  if (id === 'team') {
+    if (!isWide) {
+      return {
+        label: lbl('team', 'Equipo'),
+        allowedSpans: team.length > 3 ? [12] : [6, 12],
+        defaultSpan: team.length > 3 ? 12 : 6,
+        lockedReason: team.length > 3 ? lbl('lockVertical', 'Fijo 100% en vertical') : ''
+      };
+    }
+    return {
+      label: lbl('team', 'Equipo'),
+      allowedSpans: [4, 6, 12],
+      defaultSpan: mainCount === 3 ? 4 : mainCount === 2 ? 6 : 12,
+      lockedReason: ''
+    };
+  }
+  if (id === 'operators') {
+    if (activeSpots.length >= 6) {
+      if (!isWide) {
+        return {
+          label: lbl('operators', 'Operadores'),
+          allowedSpans: [12],
+          defaultSpan: 12,
+          lockedReason: lbl('lockOps6', 'Fijo 100% para 6+ seguidores')
+        };
+      }
+      return {
+        label: lbl('operators', 'Operadores'),
+        allowedSpans: [8, 12],
+        defaultSpan: coverBlocks.team !== false ? 8 : 12,
+        lockedReason: ''
+      };
+    }
+    if (!isWide) {
+      return {
+        label: lbl('operators', 'Operadores'),
+        allowedSpans: [6, 12],
+        defaultSpan: activeSpots.length >= 4 ? 12 : 6,
+        lockedReason: ''
+      };
+    }
+    return {
+      label: lbl('operators', 'Operadores'),
+      allowedSpans: [4, 6, 8, 12],
+      defaultSpan: mainCount === 3 ? 4 : mainCount === 2 ? 6 : 12,
+      lockedReason: ''
+    };
+  }
+  if (id === 'cast') {
+    if (!isWide) {
+      return {
+        label: lbl('cast', 'Elenco'),
+        allowedSpans: [12],
+        defaultSpan: 12,
+        lockedReason: lbl('lockVertical', 'Fijo 100% en vertical')
+      };
+    }
+    return {
+      label: lbl('cast', 'Elenco'),
+      allowedSpans: [4, 6, 12],
+      defaultSpan: mainCount === 3 ? 4 : mainCount === 2 ? 6 : 12,
+      lockedReason: ''
+    };
+  }
+  if (id === 'customText') {
+    return {
+      label: lbl('customText', 'Texto libre'),
+      allowedSpans: isWide ? [4, 6, 8, 12] : [6, 12],
+      defaultSpan: 12,
+      lockedReason: ''
+    };
+  }
+  return {
+    label: lbl('houseNotes', 'Notas de Sala'),
+    allowedSpans: isWide ? [6, 12] : [12],
+    defaultSpan: 12,
+    lockedReason: isWide ? '' : lbl('lockVertical', 'Fijo 100% en vertical')
+  };
+}
+
+export function resolveWidgetSpan(
+  scope,
+  id,
+  spec,
+  { techLayoutMode = 'optimal', techSpans = {}, coverSpans = {} } = {}
+) {
+  if (scope === 'tech' && techLayoutMode === 'linear') return 12;
+  if (scope === 'tech' && techLayoutMode === 'optimal') return spec.defaultSpan;
+  const overrides = scope === 'tech' ? techSpans : coverSpans;
+  const desired = overrides?.[id] ?? spec.defaultSpan;
+  if (spec.allowedSpans.includes(desired)) return desired;
+  return spec.allowedSpans.reduce(
+    (best, s) => (Math.abs(s - desired) < Math.abs(best - desired) ? s : best),
+    spec.allowedSpans[spec.allowedSpans.length - 1]
+  );
+}
+
+/**
+ * Computes content-fitted percentage column widths for the separated Fixtures table
+ * with safe minimums so no technical column clips on Landscape or Portrait.
+ */
+export function buildFixtureColsSpec(
+  activeSpots = [],
+  isWide = true,
+  { anyMods = false, anyDmx = false, anyComms = false, anyNotes = false, customWidths = null } = {},
+  opNameById = () => '',
+  colLabels = {}
+) {
+  const maxLen = (fn, fallback) =>
+    Math.max(fallback, ...activeSpots.map((s) => String(fn(s) || '').length));
+  const defs = [
+    { key: 'spot', label: colLabels.spot || 'Spot', align: 'left', min: isWide ? 4.2 : 5.0, w: maxLen((s) => s.name, 4) * 1.1 },
+    { key: 'location', label: colLabels.location || 'Posición', align: 'left', min: isWide ? 7.0 : 7.7, w: maxLen((s) => s.location, 8) * 1.0 },
+    { key: 'operator', label: colLabels.operator || 'Operador', align: 'left', min: isWide ? 9.2 : 9.0, w: maxLen((s) => opNameById(s.operatorId), 10) * 0.92 },
+    { key: 'fixture', label: colLabels.fixture || 'Equipo', align: 'left', min: isWide ? 12.0 : 11.0, w: maxLen((s) => s.fixtureModel, 14) * 1.02 },
+    { key: 'lens', label: colLabels.lens || 'Óptica', align: 'center', min: isWide ? 5.6 : 6.3, w: maxLen((s) => s.lensSetup, 6) * 1.0 }
+  ];
+  if (anyMods) {
+    defs.push({
+      key: 'mods',
+      label: colLabels.mods || 'Mod.',
+      align: 'center',
+      min: isWide ? 4.6 : 5.2,
+      w: maxLen((s) => (Array.isArray(s.modifiers) ? s.modifiers.filter((m) => m.enabled).map((m) => m.code).join(' ') : ''), 5) * 0.95
+    });
+  }
+  defs.push(
+    { key: 'throw', label: colLabels.throw || 'Tiro', align: 'center', min: isWide ? 4.0 : 4.7, w: maxLen((s) => s.throwDistance, 4) * 0.95 },
+    { key: 'trim', label: colLabels.trim || 'Alt.', align: 'center', min: isWide ? 4.2 : 4.9, w: maxLen((s) => s.trimHeight, 4) * 0.95 },
+    { key: 'angle', label: colLabels.angle || 'Áng.', align: 'center', min: isWide ? 3.8 : 4.2, w: maxLen((s) => s.beamAngle, 4) * 0.95 },
+    { key: 'power', label: colLabels.power || 'Energía', align: 'left', min: isWide ? 8.2 : 7.9, w: maxLen((s) => s.powerCircuit, 9) * 0.88 }
+  );
+  if (anyDmx) {
+    defs.push({
+      key: 'dmx',
+      label: colLabels.dmx || 'DMX',
+      align: 'center',
+      min: isWide ? 5.4 : 5.8,
+      w: maxLen((s) => (s.dmxAddress && s.dmxAddress !== '—' ? s.dmxAddress : ''), 5) * 1.05
+    });
+  }
+  if (anyComms) {
+    defs.push({
+      key: 'comms',
+      label: colLabels.comms || 'Comms',
+      align: 'left',
+      min: isWide ? 8.8 : 9.8,
+      w: maxLen((s) => s.intercomChannel, 7) * 0.92
+    });
+  }
+  if (anyNotes) {
+    defs.push({
+      key: 'notes',
+      label: colLabels.notes || 'Notas de Cabina',
+      align: 'left',
+      min: isWide ? 10.5 : 10.1,
+      w: Math.min(32, maxLen((s) => s.boothNotes, 10)) * 0.86
+    });
+  }
+
+  if (Array.isArray(customWidths) && customWidths.length === defs.length) {
+    return defs.map((d, i) => ({ ...d, width: customWidths[i] }));
+  }
+
+  const minSum = defs.reduce((acc, d) => acc + d.min, 0);
+  const remain = Math.max(0, 100 - minSum);
+  const weightSum = defs.reduce((acc, d) => acc + Math.max(1, d.w), 0);
+  const raw = defs.map((d) => d.min + remain * (Math.max(1, d.w) / weightSum));
+  const rounded = raw.map((v) => Math.round(v * 10) / 10);
+  const diff = Math.round((100 - rounded.reduce((a, b) => a + b, 0)) * 10) / 10;
+  rounded[rounded.length - 1] = Math.round((rounded[rounded.length - 1] + diff) * 10) / 10;
+  return defs.map((d, i) => ({ ...d, width: rounded[i] }));
 }
 
 function normStr(val) {
@@ -437,6 +887,7 @@ export function paginateCuesForPrint({
   spots = [],
   paperSize = 'a4',
   orientation = 'landscape',
+  marginPreset = 'normal',
   fontScale = 'normal',
   docType = 'master',
   sectionFlow = 'keep_together',
@@ -450,7 +901,8 @@ export function paginateCuesForPrint({
       : 'keep_together';
 
   const { baseUnits } = getPaperDimensions(paperSize, orientation);
-  const maxUnits = baseUnits;
+  const marginFactor = marginPreset === 'wide' ? 0.92 : marginPreset === 'narrow' ? 1.06 : 1.0;
+  const maxUnits = baseUnits * marginFactor;
   const rowScale = fontScale === 'compact' ? 0.8 : fontScale === 'large' ? 1.28 : 1.0;
   const firstHeaderCost = docType === 'individual' ? 3.8 : 2.4;
   const runningHeaderCost = 1.55;

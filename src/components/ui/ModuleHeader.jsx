@@ -44,10 +44,28 @@ export default function ModuleHeader({
           <div className="flex items-center gap-7">
             {subTabs.map((tab) => {
               const isActive = tab.value === activeSubTab;
+              if (tab.disabled) {
+                return (
+                  <span
+                    key={tab.value}
+                    title={tab.title || ''}
+                    aria-disabled="true"
+                    className="relative inline-flex items-center gap-1.5 pb-2.5 text-[13px] font-semibold border-b-2 border-transparent -mb-px text-zinc-600 cursor-not-allowed select-none"
+                  >
+                    <span>{tab.label}</span>
+                    {tab.badge && (
+                      <span className="px-1.5 py-[1px] rounded border border-zinc-800 text-[9px] font-mono uppercase text-zinc-500 leading-tight">
+                        {tab.badge}
+                      </span>
+                    )}
+                  </span>
+                );
+              }
               return (
                 <button
                   key={tab.value}
                   type="button"
+                  title={tab.title || undefined}
                   onClick={() => onChangeSubTab?.(tab.value)}
                   className={`relative inline-flex items-center gap-2 pb-2.5 text-[13px] font-semibold transition-colors border-b-2 -mb-px ${
                     isActive
@@ -65,6 +83,11 @@ export default function ModuleHeader({
                       }`}
                     >
                       {tab.count}
+                    </span>
+                  )}
+                  {tab.badge && (
+                    <span className="px-1.5 py-[1px] rounded border border-zinc-700 text-[9px] font-mono uppercase text-zinc-400 leading-tight">
+                      {tab.badge}
                     </span>
                   )}
                 </button>

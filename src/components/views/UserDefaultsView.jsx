@@ -876,8 +876,8 @@ export default function UserDefaultsView({
                     }))
                   }
                   options={[
-                    { value: 'keep_together', label: t('print.flowKeepTogether') },
                     { value: 'continuous', label: t('print.flowContinuous') },
+                    { value: 'keep_together', label: t('print.flowKeepTogether') },
                     { value: 'per_section', label: t('print.flowPerSection') }
                   ]}
                 />
@@ -890,7 +890,7 @@ export default function UserDefaultsView({
                 <SegmentedControl
                   fullWidth
                   size="sm"
-                  value={draft.printOptions.coverLayout || 'poster'}
+                  value={draft.printOptions.coverLayout || 'visual'}
                   onChange={(val) =>
                     setDraft((prev) => ({
                       ...prev,
@@ -898,59 +898,35 @@ export default function UserDefaultsView({
                     }))
                   }
                   options={[
-                    { value: 'poster', label: t('print.coverLayoutPoster') },
-                    { value: 'editorial', label: t('print.coverLayoutEditorial') }
+                    { value: 'visual', label: t('print.coverLayoutVisual') },
+                    { value: 'dossier', label: t('print.coverLayoutDossier') },
+                    { value: 'header', label: t('print.coverLayoutHeader') }
                   ]}
                 />
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-2 border-t border-zinc-800">
-              <div className="flex flex-wrap items-center gap-5">
-                <ToggleSwitch
-                  checked={draft.printOptions.includeCoverPage}
-                  onChange={(val) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      printOptions: { ...prev.printOptions, includeCoverPage: val }
-                    }))
-                  }
-                  label={t('print.includeCoverPage')}
-                />
-                <ToggleSwitch
-                  checked={draft.printOptions.includeTechSheet}
-                  onChange={(val) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      printOptions: { ...prev.printOptions, includeTechSheet: val }
-                    }))
-                  }
-                  label={t('print.includeTechSheet')}
-                />
-              </div>
-
-              <div className="flex items-center gap-2">
-                <label className="text-[11px] font-semibold text-zinc-400">
-                  {t('print.printThemeLabel')}
-                </label>
-                <div className="w-[144px]">
-                  <SegmentedControl
-                    fullWidth
-                    size="sm"
-                    value={draft.printOptions.printTheme || 'color'}
-                    onChange={(val) =>
-                      setDraft((prev) => ({
-                        ...prev,
-                        printOptions: { ...prev.printOptions, printTheme: val }
-                      }))
-                    }
-                    options={[
-                      { value: 'color', label: t('print.themeColor') },
-                      { value: 'mono', label: t('print.themeMono') }
-                    ]}
-                  />
-                </div>
-              </div>
+            <div className="flex flex-wrap items-center gap-5 pt-2 border-t border-zinc-800">
+              <ToggleSwitch
+                checked={draft.printOptions.includeCoverPage}
+                onChange={(val) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    printOptions: { ...prev.printOptions, includeCoverPage: val }
+                  }))
+                }
+                label={t('print.includeCoverPage')}
+              />
+              <ToggleSwitch
+                checked={draft.printOptions.includeTechSheet}
+                onChange={(val) =>
+                  setDraft((prev) => ({
+                    ...prev,
+                    printOptions: { ...prev.printOptions, includeTechSheet: val }
+                  }))
+                }
+                label={t('print.includeTechSheet')}
+              />
             </div>
           </SettingsSection>
         </div>

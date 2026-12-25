@@ -1,153 +1,60 @@
 import React from 'react';
 
-export function CoverStyleSchematic({ mode = 'poster', caption = '' }) {
-  const isPoster = mode !== 'editorial';
+export function MicroLayoutIcon({ mode = 'autofit' }) {
+  if (mode === 'autofit') {
+    return (
+      <svg width="26" height="15" viewBox="0 0 26 15" fill="none" aria-hidden="true">
+        <rect x="0.7" y="0.7" width="24.6" height="13.6" rx="1.8" stroke="currentColor" strokeWidth="1.1" />
+        <rect x="3" y="3.5" width="3" height="8" rx="0.5" fill="currentColor" opacity="0.4" />
+        <rect x="7" y="3.5" width="3.5" height="8" rx="0.5" fill="#A855F7" />
+        <rect x="11.5" y="3.5" width="3.5" height="8" rx="0.5" fill="#EC4899" />
+        <rect x="16" y="3.5" width="3.5" height="8" rx="0.5" fill="#818CF8" />
+        <rect x="20.5" y="3.5" width="2.5" height="8" rx="0.5" fill="#14B8A6" />
+      </svg>
+    );
+  }
   return (
-    <div className="rounded-md border border-zinc-800/90 bg-zinc-950/70 px-2.5 py-2 flex items-center gap-2.5">
-      <div className="w-11 h-14 rounded-[3px] bg-white/95 border border-zinc-400 overflow-hidden flex flex-col shrink-0 shadow-sm">
-        {/* Top accent strip */}
-        <div className="h-[2.5px] w-full bg-[#0A84FF]" />
-        <div className="p-1 flex-1 flex flex-col justify-between">
-          {isPoster ? (
-            /* Centered Poster Hero */
-            <div className="rounded-[2px] bg-zinc-100 border border-zinc-200 px-1 py-1 flex flex-col items-center gap-[2px]">
-              <div className="w-6 h-2.5 rounded-[1.5px] bg-[#0A84FF]/85" />
-              <div className="h-[2.5px] w-7 bg-zinc-900 rounded-full" />
-              <div className="h-[1.5px] w-4 bg-amber-500/80 rounded-full" />
-            </div>
-          ) : (
-            /* Left Architectural Editorial Masthead */
-            <div className="flex items-center justify-between gap-1 pb-1 border-b border-zinc-800">
-              <div className="space-y-[2px]">
-                <div className="w-5 h-2 rounded-[1px] bg-[#0A84FF]/85" />
-                <div className="h-[2.5px] w-6 bg-zinc-900 rounded-full" />
-              </div>
-              <div className="w-2.5 h-2.5 rounded-[1.5px] bg-zinc-900 shrink-0" />
-            </div>
-          )}
-
-          {/* Compact Playbill credit & cast cards */}
-          <div className="space-y-[2.5px] pt-[2px]">
-            <div className="grid grid-cols-2 gap-[2px]">
-              <div className="border-l-[1.5px] border-[#0A84FF] pl-[2px] space-y-[1px]">
-                <div className="h-[1.5px] w-3 bg-zinc-400 rounded-full" />
-                <div className="h-[2px] w-full bg-zinc-800 rounded-full" />
-              </div>
-              <div className="border-l-[1.5px] border-[#0A84FF] pl-[2px] space-y-[1px]">
-                <div className="h-[1.5px] w-3 bg-zinc-400 rounded-full" />
-                <div className="h-[2px] w-full bg-zinc-800 rounded-full" />
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-[1.5px] pt-[1.5px] border-t border-zinc-200">
-              <div className="h-[3px] rounded-[1px] bg-zinc-200" />
-              <div className="h-[3px] rounded-[1px] bg-zinc-200" />
-              <div className="h-[3px] rounded-[1px] bg-zinc-200" />
-            </div>
-          </div>
-        </div>
-      </div>
-      <p className="text-[10px] leading-snug text-zinc-400">{caption}</p>
-    </div>
+    <svg width="26" height="15" viewBox="0 0 26 15" fill="none" aria-hidden="true">
+      <rect x="0.7" y="0.7" width="11" height="13.6" rx="1.8" stroke="currentColor" strokeWidth="1.1" />
+      <rect x="14.3" y="0.7" width="11" height="13.6" rx="1.8" stroke="currentColor" strokeWidth="1.1" />
+      <rect x="2.8" y="3.5" width="3" height="8" rx="0.5" fill="#A855F7" />
+      <rect x="6.8" y="3.5" width="3" height="8" rx="0.5" fill="#EC4899" />
+      <rect x="16.4" y="3.5" width="3" height="8" rx="0.5" fill="#818CF8" />
+      <rect x="20.4" y="3.5" width="3" height="8" rx="0.5" fill="#14B8A6" />
+    </svg>
   );
 }
 
-export function SectionFlowSchematic({ mode = 'keep_together', caption = '' }) {
+export function MicroFlowIcon({ mode = 'keep_together' }) {
+  if (mode === 'continuous' || mode === 'maxfit') {
+    return (
+      <svg width="26" height="16" viewBox="0 0 26 16" fill="none" aria-hidden="true">
+        <rect x="0.7" y="0.7" width="10.8" height="14.6" rx="1.5" stroke="currentColor" strokeWidth="1.1" />
+        <rect x="2.3" y="2.8" width="7.6" height="1.8" rx="0.4" fill="currentColor" opacity="0.8" />
+        <rect x="2.3" y="6" width="7.6" height="1.8" rx="0.4" fill="#0A84FF" />
+        <rect x="2.3" y="9.2" width="7.6" height="1.8" rx="0.4" fill="#F59E0B" />
+        <rect x="14.5" y="0.7" width="10.8" height="14.6" rx="1.5" stroke="currentColor" strokeWidth="1.1" />
+        <rect x="16.1" y="2.8" width="7.6" height="1.8" rx="0.4" fill="#F59E0B" opacity="0.6" />
+      </svg>
+    );
+  }
+  if (mode === 'keep_together' || mode === 'whole') {
+    return (
+      <svg width="26" height="16" viewBox="0 0 26 16" fill="none" aria-hidden="true">
+        <rect x="0.7" y="0.7" width="10.8" height="14.6" rx="1.5" stroke="currentColor" strokeWidth="1.1" />
+        <rect x="2.3" y="2.8" width="7.6" height="2" rx="0.4" fill="currentColor" opacity="0.8" />
+        <rect x="2.3" y="6" width="7.6" height="2" rx="0.4" fill="#0A84FF" />
+        <rect x="14.5" y="0.7" width="10.8" height="14.6" rx="1.5" stroke="currentColor" strokeWidth="1.1" />
+        <rect x="16.1" y="2.8" width="7.6" height="2" rx="0.4" fill="#F59E0B" />
+      </svg>
+    );
+  }
   return (
-    <div className="rounded-md border border-zinc-800/90 bg-zinc-950/70 px-2.5 py-2 flex items-center gap-2.5">
-      <div className="flex items-center gap-1.5 shrink-0">
-        {/* Mini Sheet 1 */}
-        <div className="w-8 h-11 rounded-[3px] bg-white/95 border border-zinc-400 p-1 flex flex-col gap-[2px] shadow-sm">
-          <div className="h-[3.5px] w-full bg-zinc-800 rounded-[1px]" />
-          <div className="h-[2px] w-full bg-zinc-300 rounded-[1px]" />
-          <div className="h-[2px] w-full bg-zinc-300 rounded-[1px]" />
-          {mode !== 'per_section' && (
-            <>
-              <div className="h-[3.5px] w-full bg-[#0A84FF] rounded-[1px] mt-[1px]" />
-              <div className="h-[2px] w-full bg-sky-200 rounded-[1px]" />
-              <div className="h-[2px] w-full bg-sky-200 rounded-[1px]" />
-            </>
-          )}
-          {mode === 'continuous' && (
-            <>
-              <div className="h-[3.5px] w-full bg-amber-500 rounded-[1px] mt-[1px]" />
-              <div className="h-[2px] w-full bg-amber-200 rounded-[1px]" />
-            </>
-          )}
-        </div>
-
-        {/* Mini Sheet 2 */}
-        <div className="w-8 h-11 rounded-[3px] bg-white/95 border border-zinc-400 p-1 flex flex-col gap-[2px] shadow-sm">
-          {mode === 'keep_together' && (
-            <>
-              <div className="h-[3.5px] w-full bg-amber-500 rounded-[1px]" />
-              <div className="h-[2px] w-full bg-amber-200 rounded-[1px]" />
-              <div className="h-[2px] w-full bg-amber-200 rounded-[1px]" />
-              <div className="h-[2px] w-full bg-amber-200 rounded-[1px]" />
-            </>
-          )}
-          {mode === 'continuous' && (
-            <>
-              <div className="h-[3px] w-full bg-amber-300 rounded-[1px]" />
-              <div className="h-[2px] w-full bg-amber-200 rounded-[1px]" />
-              <div className="h-[2px] w-full bg-amber-200 rounded-[1px]" />
-            </>
-          )}
-          {mode === 'per_section' && (
-            <>
-              <div className="h-[3.5px] w-full bg-[#0A84FF] rounded-[1px]" />
-              <div className="h-[2px] w-full bg-sky-200 rounded-[1px]" />
-              <div className="h-[2px] w-full bg-sky-200 rounded-[1px]" />
-            </>
-          )}
-        </div>
-      </div>
-      <p className="text-[10px] leading-snug text-zinc-400">{caption}</p>
-    </div>
-  );
-}
-
-export function MasterLayoutSchematic({ mode = 'autofit', caption = '' }) {
-  const isSplit = mode === 'split';
-  return (
-    <div className="rounded-md border border-zinc-800/90 bg-zinc-950/70 px-2.5 py-2 flex items-center gap-2.5">
-      <div className="flex items-center gap-1.5 shrink-0">
-        {!isSplit ? (
-          <div className="w-12 h-10 rounded-[3px] bg-white/95 border border-zinc-400 p-1 flex flex-col gap-[2px] shadow-sm">
-            <div className="h-[3px] w-full bg-zinc-900 rounded-[1px]" />
-            <div className="grid grid-cols-5 gap-[1.5px] flex-1">
-              <div className="bg-zinc-300 rounded-[1px]" />
-              <div className="bg-purple-400/70 rounded-[1px]" />
-              <div className="bg-pink-400/70 rounded-[1px]" />
-              <div className="bg-indigo-400/70 rounded-[1px]" />
-              <div className="bg-teal-400/70 rounded-[1px]" />
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="w-8 h-10 rounded-[3px] bg-white/95 border border-zinc-400 p-1 flex flex-col gap-[2px] shadow-sm">
-              <div className="text-[5.5px] font-mono font-bold text-zinc-800 leading-none">
-                1A
-              </div>
-              <div className="grid grid-cols-3 gap-[1.5px] flex-1">
-                <div className="bg-zinc-300 rounded-[1px]" />
-                <div className="bg-purple-400/80 rounded-[1px]" />
-                <div className="bg-pink-400/80 rounded-[1px]" />
-              </div>
-            </div>
-            <div className="w-8 h-10 rounded-[3px] bg-white/95 border border-zinc-400 p-1 flex flex-col gap-[2px] shadow-sm">
-              <div className="text-[5.5px] font-mono font-bold text-zinc-800 leading-none">
-                1B
-              </div>
-              <div className="grid grid-cols-3 gap-[1.5px] flex-1">
-                <div className="bg-zinc-300 rounded-[1px]" />
-                <div className="bg-indigo-400/80 rounded-[1px]" />
-                <div className="bg-teal-400/80 rounded-[1px]" />
-              </div>
-            </div>
-          </>
-        )}
-      </div>
-      <p className="text-[10px] leading-snug text-zinc-400">{caption}</p>
-    </div>
+    <svg width="26" height="16" viewBox="0 0 26 16" fill="none" aria-hidden="true">
+      <rect x="0.7" y="0.7" width="10.8" height="14.6" rx="1.5" stroke="currentColor" strokeWidth="1.1" />
+      <rect x="2.3" y="2.8" width="7.6" height="2" rx="0.4" fill="currentColor" opacity="0.8" />
+      <rect x="14.5" y="0.7" width="10.8" height="14.6" rx="1.5" stroke="currentColor" strokeWidth="1.1" />
+      <rect x="16.1" y="2.8" width="7.6" height="2" rx="0.4" fill="#0A84FF" />
+    </svg>
   );
 }
