@@ -491,6 +491,19 @@ function resolveMatchedSpotObject(spotEntry, targetProject) {
   return null;
 }
 
+function nextClosingCueNum(baseNum, usedSet) {
+  const cleanBase = String(baseNum || '1').trim() || '1';
+  let suffix = 1;
+  while (usedSet.has(`${cleanBase}.${suffix}`)) {
+    suffix += 1;
+  }
+  const chosen = `${cleanBase}.${suffix}`;
+  usedSet.add(chosen);
+  return chosen;
+}
+
+const ENTRY_COMMANDS = new Set(['fade_in', 'snap_in', 'iris_in']);
+
 /**
  * Normalizes any rawDraft (from Spreadsheets, Word, Google Sheets, or AI JSON)
  * into a validated preview model ready for ImportPreviewStep & persistence.
@@ -500,7 +513,21 @@ export function normalizeImportDraft(rawDraft, targetProject = null, options = {
     return { ok: false, error: 'INVALID_DRAFT' };
   }
 
-  const autoCutNoSpot = options.autoCutNoSpot !== false;
+  // Backward-compatible resolution of autoCutMode ('new_cue' | 'next_cue' | 'off')
+  let autoCutMode = 'new_cue';
+  if (['new_cue', 'next_cue', 'off'].includes(options.autoCutMode)) {
+    autoCutMode = options.autoCutMode;
+  } else if (options.autoCutNoSpot === false) {
+    autoCutMode = 'off';
+  } else if (options.autoCutNoSpot === true) {
+    autoCutMode = 'next_cue';
+  }
+
+  const addSectionClosingOut =
+    options.addSectionClosingOut !== undefined
+      ? Boolean(options.addSectionClosingOut)
+      : true;
+  const lang = options.lang === 'en' ? 'en' : 'es';
   const omitEmptyCues = options.omitEmptyCues !== false;
   const stripFillerZeroTime = options.stripFillerZeroTime !== false;
   const intensityFormat = options.intensityFormat || targetProject?.intensityFormat || 'off_full';
@@ -520,6 +547,16 @@ export function normalizeImportDraft(rawDraft, targetProject = null, options = {
       matchedSpotFrames: matched?.frames || []
     };
   });
+  const spotLabelByKey = Object.fromEntries(spots.map((s) => [s.key, s.label]));
+
+  // Pre-seed all existing cue numbers so auto-generated closing cues (e.g. 6.1) never collide
+  const usedCueNums = new Set();
+  rawDraft.sections.forEach((rawSec) => {
+    (rawSec?.cues || []).forEach((rawCue) => {
+      const n = String(rawCue?.num || rawCue?.qNumber || '').trim();
+      if (n) usedCueNums.add(n);
+    });
+  });
 
   const isActiveByKey = Object.fromEntries(spots.map((s) => [s.key, false]));
   const missingGelsBySpotKey = {};
@@ -529,11 +566,76 @@ export function normalizeImportDraft(rawDraft, targetProject = null, options = {
   let zeroTimeCount = 0;
   let implicitOutCount = 0;
   const implicitOutCueIds = new Set();
+  let consecutiveFadeInSectionsCount = 0;
+  let consecutiveFadeInSpotCount = 0;
+  let autoClosingCueCount = 0;
   let fadeZeroConvertedCount = 0;
   let emptyCueCount = 0;
 
   const sections = [];
   const allCues = [];
+  let lastCueRef = null; // { sectionId, sectionTitle, num, cueId }
+
+  const makeAutoClosingCue = ({
+    idSuffix,
+    targetSectionId,
+    baseNum,
+    trigger,
+    spotKeys,
+    warningKind
+  }) => {
+    const num = nextClosingCueNum(baseNum, usedCueNums);
+    const spotActions = {};
+    const warnings = [];
+    spotKeys.forEach((sk) => {
+      spotActions[sk] = {
+        cmd: 'fade_out',
+        autoOff: true,
+        target: '',
+        pos: '',
+        intensity: formatIntensityValue(0, intensityFormat),
+        size: '',
+        color: '',
+        modifiers: '',
+        time: '',
+        spotNotes: ''
+      };
+      warnings.push({
+        kind: warningKind,
+        spotKey: sk,
+        spotLabel: spotLabelByKey[sk] || sk
+      });
+    });
+    autoClosingCueCount += 1;
+    return {
+      id: `imp-auto-${idSuffix}-${autoClosingCueCount}`,
+      sectionId: targetSectionId,
+      num,
+      flag: 'none',
+      timeMode: 'tc',
+      rawTimecode: '',
+      timecode: '',
+      isVisual: false,
+      trigger,
+      lxQ: '',
+      notes: '',
+      spots: spotActions,
+      warnings,
+      hasActiveAction: true,
+      isEmptyCue: false,
+      isAutoClosingCue: true
+    };
+  };
+
+  const insertCueAfterLastCueRef = (newCue) => {
+    if (!lastCueRef) {
+      allCues.push(newCue);
+      return;
+    }
+    const idx = allCues.findIndex((c) => c.id === lastCueRef.cueId);
+    if (idx === -1) allCues.push(newCue);
+    else allCues.splice(idx + 1, 0, newCue);
+  };
 
   rawDraft.sections.forEach((rawSec, secIdx) => {
     const secId = `imp-sec-${secIdx}`;
@@ -547,6 +649,8 @@ export function normalizeImportDraft(rawDraft, targetProject = null, options = {
     rawCues.forEach((rawCue, cueIdx) => {
       totalRawCues += 1;
       const cueId = `imp-cue-${secIdx}-${cueIdx}`;
+      const cueNum = String(rawCue?.num || rawCue?.qNumber || totalRawCues).trim();
+      usedCueNums.add(cueNum);
       const rawTc = String(rawCue?.timecode || '').trim();
       if (rawTc === '00:00' || rawTc === '00:00:00') zeroTimeCount += 1;
       const normalizedTc = rawTc ? normalizeTimecodeInput(rawTc) || rawTc : '';
@@ -555,19 +659,78 @@ export function normalizeImportDraft(rawDraft, targetProject = null, options = {
       const spotActions = {};
       let cueHasActiveAction = false;
       let cueHasMeaningfulSpotData = false;
-
       const rawSpots = rawCue?.spots && typeof rawCue.spots === 'object' ? rawCue.spots : {};
-      spots.forEach((sp) => {
-        // Match raw spot cell by exact key or case-insensitive normalized key
-        let rawCell = rawSpots[sp.key];
+
+      const findRawSpotCell = (spKey) => {
+        let rawCell = rawSpots[spKey];
         if (!rawCell) {
-          const cleanSp = sp.key.toLowerCase().replace(/\s+/g, '');
+          const cleanSp = spKey.toLowerCase().replace(/\s+/g, '');
           const foundEntry = Object.entries(rawSpots).find(
             ([k]) => String(k).toLowerCase().replace(/\s+/g, '') === cleanSp
           );
           if (foundEntry) rawCell = foundEntry[1];
         }
-        if (!rawCell || typeof rawCell !== 'object') return;
+        return rawCell && typeof rawCell === 'object' ? rawCell : null;
+      };
+
+      // Pre-check consecutive entry commands across a section boundary (e.g. 09 -> 10 -> 11, 34 -> 35)
+      if (lastCueRef && lastCueRef.sectionId !== secId) {
+        const overlappingEntryKeys = [];
+        spots.forEach((sp) => {
+          if (!isActiveByKey[sp.key]) return;
+          const rawCell = findRawSpotCell(sp.key);
+          if (!rawCell) return;
+          const rawCmdStr = String(rawCell.cmd ?? rawCell.command ?? '').trim();
+          const rawTime = rawCell.time ?? rawCell.dur ?? rawCell.duration ?? '';
+          if (TRACK_MARKER_RE.test(rawCmdStr)) return;
+          const { cmd } = normalizeCommand(rawCmdStr, rawTime);
+          if (ENTRY_COMMANDS.has(cmd)) {
+            overlappingEntryKeys.push(sp.key);
+          }
+        });
+
+        if (overlappingEntryKeys.length > 0) {
+          consecutiveFadeInSectionsCount += 1;
+          consecutiveFadeInSpotCount += overlappingEntryKeys.length;
+          if (addSectionClosingOut) {
+            // Turn off every active spot at the close of the previous section so none remain hanging
+            const activeClosingKeys = spots
+              .filter((sp) => isActiveByKey[sp.key])
+              .map((sp) => sp.key);
+            const closingTrigger =
+              lang === 'en'
+                ? `End of ${lastCueRef.sectionTitle}`
+                : `Fin de ${lastCueRef.sectionTitle}`;
+            const closingCue = makeAutoClosingCue({
+              idSuffix: `secclose-${secIdx}-${cueIdx}`,
+              targetSectionId: lastCueRef.sectionId,
+              baseNum: lastCueRef.num,
+              trigger: closingTrigger,
+              spotKeys: activeClosingKeys,
+              warningKind: 'consecutive_fade_in'
+            });
+            insertCueAfterLastCueRef(closingCue);
+            activeClosingKeys.forEach((sk) => {
+              isActiveByKey[sk] = false;
+            });
+          } else {
+            overlappingEntryKeys.forEach((sk) => {
+              warnings.push({
+                kind: 'consecutive_fade_in',
+                spotKey: sk,
+                spotLabel: spotLabelByKey[sk] || sk,
+                prevSectionTitle: lastCueRef.sectionTitle
+              });
+            });
+          }
+        }
+      }
+
+      const implicitOutSpotKeys = [];
+
+      spots.forEach((sp) => {
+        const rawCell = findRawSpotCell(sp.key);
+        if (!rawCell) return;
 
         const rawCmdStr = String(rawCell.cmd ?? rawCell.command ?? '').trim();
         const rawNote = String(rawCell.spotNotes ?? rawCell.note ?? '').trim();
@@ -609,12 +772,14 @@ export function normalizeImportDraft(rawDraft, targetProject = null, options = {
           if (isActiveByKey[sp.key]) {
             implicitOutCount += 1;
             implicitOutCueIds.add(cueId);
-            warnings.push({
-              kind: 'no_spot_cut',
-              spotKey: sp.key,
-              spotLabel: sp.label
-            });
-            if (autoCutNoSpot) {
+            implicitOutSpotKeys.push(sp.key);
+
+            if (autoCutMode === 'next_cue') {
+              warnings.push({
+                kind: 'no_spot_cut',
+                spotKey: sp.key,
+                spotLabel: sp.label
+              });
               spotActions[sp.key] = {
                 cmd: 'fade_out',
                 autoOff: true,
@@ -629,7 +794,26 @@ export function normalizeImportDraft(rawDraft, targetProject = null, options = {
               };
               cueHasActiveAction = true;
               cueHasMeaningfulSpotData = true;
+            } else if (autoCutMode === 'off') {
+              warnings.push({
+                kind: 'no_spot_cut',
+                spotKey: sp.key,
+                spotLabel: sp.label
+              });
+              spotActions[sp.key] = {
+                noSpotQuiet: true,
+                cmd: '',
+                target: '',
+                pos: '',
+                intensity: '',
+                size: '',
+                color: '',
+                modifiers: '',
+                time: '',
+                spotNotes: rawNote
+              };
             } else {
+              // 'new_cue' keeps this cell quiet; the closing cue will be inserted separately
               spotActions[sp.key] = {
                 noSpotQuiet: true,
                 cmd: '',
@@ -739,6 +923,32 @@ export function normalizeImportDraft(rawDraft, targetProject = null, options = {
         };
       });
 
+      // Emit a dedicated closing cue for implicit NO SPOT cuts when autoCutMode === 'new_cue'
+      if (autoCutMode === 'new_cue' && implicitOutSpotKeys.length > 0 && lastCueRef) {
+        const isDifferentSection = lastCueRef.sectionId !== secId;
+        const closingTrigger = isDifferentSection
+          ? lang === 'en'
+            ? `End of ${lastCueRef.sectionTitle}`
+            : `Fin de ${lastCueRef.sectionTitle}`
+          : lang === 'en'
+            ? 'Pre-cue fade out'
+            : 'Apagado previo';
+        const closingCue = makeAutoClosingCue({
+          idSuffix: `nospot-${secIdx}-${cueIdx}`,
+          targetSectionId: isDifferentSection ? lastCueRef.sectionId : secId,
+          baseNum: lastCueRef.num,
+          trigger: closingTrigger,
+          spotKeys: implicitOutSpotKeys,
+          warningKind: 'no_spot_cut'
+        });
+        if (isDifferentSection) {
+          insertCueAfterLastCueRef(closingCue);
+        } else {
+          // Insert directly before the current cue in the same section
+          allCues.push(closingCue);
+        }
+      }
+
       const lxQ = String(rawCue?.lxQ ?? rawCue?.lxCue ?? '').trim();
       const notes = String(rawCue?.notes ?? '').trim();
       const isEmptyCue = !cueHasMeaningfulSpotData && !lxQ && !notes;
@@ -747,7 +957,7 @@ export function normalizeImportDraft(rawDraft, targetProject = null, options = {
       allCues.push({
         id: cueId,
         sectionId: secId,
-        num: String(rawCue?.num || rawCue?.qNumber || allCues.length + 1),
+        num: cueNum,
         flag: ['attention', 'critical'].includes(rawCue?.flag) ? rawCue.flag : 'none',
         timeMode: rawCue?.timeMode === 'rel' ? 'rel' : 'tc',
         rawTimecode: rawTc,
@@ -761,6 +971,15 @@ export function normalizeImportDraft(rawDraft, targetProject = null, options = {
         hasActiveAction: cueHasActiveAction,
         isEmptyCue
       });
+
+      if (!isEmptyCue) {
+        lastCueRef = {
+          cueId,
+          sectionId: secId,
+          sectionTitle: secTitle,
+          num: cueNum
+        };
+      }
     });
   });
 
@@ -819,6 +1038,9 @@ export function normalizeImportDraft(rawDraft, targetProject = null, options = {
     fillerZeroDetected,
     implicitOutCount,
     implicitOutCueCount: implicitOutCueIds.size,
+    consecutiveFadeInSectionsCount,
+    consecutiveFadeInSpotCount,
+    autoClosingCueCount,
     fadeZeroConvertedCount,
     emptyCueCount,
     emptySectionsKeptCount

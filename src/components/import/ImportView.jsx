@@ -34,7 +34,7 @@ export default function ImportView({
   onApplySpotcueNewProject,
   onApplySpotcueMergeIntoActive
 }) {
-  const { t } = useLang();
+  const { lang, t } = useLang();
   const [activeTab, setActiveTab] = useState('spreadsheets'); // 'spreadsheets' | 'ai' | 'package'
   const [sheetStep, setSheetStep] = useState(1); // 1 | 2 | 3
   const [aiStep, setAiStep] = useState(1); // 1 | 2
@@ -63,7 +63,8 @@ export default function ImportView({
   // Shared preview state
   const [previewOptions, setPreviewOptions] = useState({
     omitEmptyCues: true,
-    autoCutNoSpot: true,
+    autoCutMode: 'new_cue',
+    addSectionClosingOut: true,
     stripFillerZeroTime: true,
     addMissingGels: true
   });
@@ -314,7 +315,9 @@ export default function ImportView({
       activeRawDraft,
       effectiveDestMode === 'new' ? null : activeProject,
       {
-        autoCutNoSpot: previewOptions.autoCutNoSpot,
+        autoCutMode: previewOptions.autoCutMode,
+        addSectionClosingOut: previewOptions.addSectionClosingOut,
+        lang,
         omitEmptyCues: previewOptions.omitEmptyCues,
         stripFillerZeroTime: previewOptions.stripFillerZeroTime,
         intensityFormat:
@@ -325,7 +328,7 @@ export default function ImportView({
         checkCharactersAgainstTarget: effectiveDestMode !== 'new' && Boolean(activeProject)
       }
     );
-  }, [activeRawDraft, effectiveDestMode, activeProject, previewOptions]);
+  }, [activeRawDraft, effectiveDestMode, activeProject, previewOptions, lang]);
 
   // Initialize character checkboxes (numeric-only targets start unchecked)
   useEffect(() => {

@@ -151,6 +151,11 @@ export function ImportCuePreviewTable({
                           <span className="px-1.5 py-0.5 rounded bg-zinc-800 border border-zinc-700 font-mono text-[11px] font-bold text-white tabular-nums">
                             Q{cue.num}
                           </span>
+                          {cue.isAutoClosingCue && (
+                            <span className="px-1.5 py-[1px] rounded bg-rose-500/15 border border-rose-500/35 text-[9.5px] font-bold text-rose-200 uppercase">
+                              {t('importModule.previewAutoCueBadge')}
+                            </span>
+                          )}
                           {cue.timecode && (
                             <span className="font-mono text-[11px] text-zinc-300 tabular-nums">
                               {cue.timecode}
@@ -421,13 +426,13 @@ export default function ImportPreviewStep({
     const out = [];
     cues.forEach((c) => {
       (c.warnings || []).forEach((w) => {
-        if (w.kind !== 'no_spot_cut') {
-          out.push({ cueNum: c.num, ...w });
-        }
+        if (w.kind === 'no_spot_cut') return;
+        if (w.kind === 'consecutive_fade_in' && options.addSectionClosingOut) return;
+        out.push({ cueNum: c.num, ...w });
       });
     });
     return out;
-  }, [cues]);
+  }, [cues, options.addSectionClosingOut]);
 
   const totalWarningCount = useMemo(() => {
     return cues.reduce((sum, c) => sum + (c.warnings || []).length, 0);
@@ -436,6 +441,7 @@ export default function ImportPreviewStep({
   const hasAdjustmentsBox =
     normalized.emptyCueCount > 0 ||
     normalized.implicitOutCount > 0 ||
+    normalized.consecutiveFadeInSectionsCount > 0 ||
     normalized.fillerZeroDetected ||
     normalized.missingGelCount > 0 ||
     nonCutWarnings.length > 0;
@@ -540,23 +546,55 @@ export default function ImportPreviewStep({
               )}
 
               {normalized.implicitOutCount > 0 && (
+                <div className="bg-zinc-950/50 border border-amber-500/25 rounded-lg px-3 py-2 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <span className="font-semibold text-zinc-100">
+                      {t('importModule.autoCutModeLabel')}
+                    </span>
+                    <SegmentedControl
+                      size="sm"
+                      value={options.autoCutMode}
+                      onChange={(val) =>
+                        onChangeOptions({ ...options, autoCutMode: val })
+                      }
+                      options={[
+                        { value: 'new_cue', label: t('importModule.autoCutNewCue') },
+                        { value: 'next_cue', label: t('importModule.autoCutNextCue') },
+                        { value: 'off', label: t('importModule.autoCutOff') }
+                      ]}
+                    />
+                  </div>
+                  <p className="text-amber-100/80 leading-snug">
+                    {options.autoCutMode === 'new_cue'
+                      ? t('importModule.autoCutHelpNewCue')
+                      : options.autoCutMode === 'next_cue'
+                        ? t('importModule.autoCutHelpNextCue')
+                        : t('importModule.autoCutHelpOff')}{' '}
+                    ({t('importModule.autoCutNoSpotDesc', {
+                      count: normalized.implicitOutCount,
+                      cues: normalized.implicitOutCueCount
+                    })})
+                  </p>
+                </div>
+              )}
+
+              {normalized.consecutiveFadeInSectionsCount > 0 && (
                 <label className="flex items-start gap-2.5 cursor-pointer select-none bg-zinc-950/50 border border-amber-500/25 rounded-lg px-3 py-1.5">
                   <input
                     type="checkbox"
-                    checked={options.autoCutNoSpot}
+                    checked={options.addSectionClosingOut}
                     onChange={(e) =>
-                      onChangeOptions({ ...options, autoCutNoSpot: e.target.checked })
+                      onChangeOptions({ ...options, addSectionClosingOut: e.target.checked })
                     }
                     className="mt-0.5 accent-[#0A84FF]"
                   />
                   <span>
                     <span className="font-semibold text-zinc-100">
-                      {t('importModule.autoCutNoSpotLabel')}
+                      {t('importModule.sectionClosingOutLabel')}
                     </span>
                     <span className="block text-amber-100/80">
-                      {t('importModule.autoCutNoSpotDesc', {
-                        count: normalized.implicitOutCount,
-                        cues: normalized.implicitOutCueCount
+                      {t('importModule.sectionClosingOutDesc', {
+                        count: normalized.consecutiveFadeInSectionsCount
                       })}
                     </span>
                   </span>
@@ -618,10 +656,15 @@ export default function ImportPreviewStep({
                               gel: w.gelCode,
                               spot: w.targetSpotName || w.spotLabel
                             })
-                          : t('importModule.warnFadeZero', {
-                              from: t(`commands.${w.from}`),
-                              to: t(`commands.${w.to}`)
-                            })}
+                          : w.kind === 'consecutive_fade_in'
+                            ? t('importModule.warnConsecutiveFadeIn', {
+                                spot: w.spotLabel,
+                                prev: w.prevSectionTitle || ''
+                              })
+                            : t('importModule.warnFadeZero', {
+                                from: t(`commands.${w.from}`),
+                                to: t(`commands.${w.to}`)
+                              })}
                       </span>
                     </li>
                   ))}
