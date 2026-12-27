@@ -23,6 +23,11 @@ import {
   DEFAULT_PRINT_COVER_BLOCKS,
   DEFAULT_PRINT_TECH_BLOCKS
 } from '../../utils/defaultPresets.js';
+import {
+  buildCallingScript,
+  normalizeCallingOptions,
+  formatCallingSeconds
+} from '../../utils/callingScript.js';
 import PrintLeftRail from './PrintLeftRail.jsx';
 import PrintSheetPreview from './PrintSheetPreview.jsx';
 
@@ -135,6 +140,18 @@ export default function PrintExportView({
     ...(defaultPrint.visiblePrintCols || {})
   }));
 
+  // Calling Script
+  const [callingOptions, setCallingOptions] = useState(() =>
+    normalizeCallingOptions(defaultPrint.callingOptions)
+  );
+  const [userTouchedOrientation, setUserTouchedOrientation] = useState(false);
+  const [callingStats, setCallingStats] = useState({
+    total: 0,
+    warnings: 0,
+    standbys: 0,
+    gos: 0
+  });
+
   // UI chrome
   const [previewFilter, setPreviewFilter] = useState('all'); // all | cover | tech | cues
   const [zoomMode, setZoomMode] = useState('fit'); // fit | custom
@@ -219,6 +236,29 @@ export default function PrintExportView({
         : next
     );
   }, []);
+
+  const handleCallingStatsChange = useCallback((next) => {
+    setCallingStats((prev) =>
+      prev.total === next.total &&
+      prev.warnings === next.warnings &&
+      prev.standbys === next.standbys &&
+      prev.gos === next.gos
+        ? prev
+        : next
+    );
+  }, []);
+
+  const handleOrientationChange = (nextOrient) => {
+    setUserTouchedOrientation(true);
+    setOrientation(nextOrient);
+  };
+
+  const handleDocTypeChange = (nextDocType) => {
+    setDocType(nextDocType);
+    if (!userTouchedOrientation) {
+      setOrientation(nextDocType === 'calling' ? 'portrait' : 'landscape');
+    }
+  };
 
   if (!project) return null;
 
@@ -416,6 +456,123 @@ export default function PrintExportView({
       const te = (key, vars) => translateWithDict(lang, key, vars);
       const cues = getOrderedCues(sealedProject);
       const tracking = computeProjectTracking(sealedProject);
+
+      if (docType === 'calling') {
+        const res = buildCallingScript({
+          project: sealedProject,
+          operators,
+          orderedCues: cues,
+          trackingByCue: tracking,
+          selectedSpotIds: selectedMasterSpotIds,
+          options: callingOptions,
+          colorFormat,
+          lang
+        });
+        const callHeaders = [
+          'Section',
+          te('print.calling.colQ'),
+          te('print.calling.colTime'),
+          te('print.calling.colCall'),
+          te('print.colLx'),
+          'Visual',
+          te('print.calling.chipTrigger'),
+          te('print.calling.chipNotes'),
+          te('print.calling.colScript')
+        ];
+        const callRows = [callHeaders.map(escapeCsvCell).join(',')];
+
+        const formatGroupLine = (grp) => {
+          const cmdWord = te(`commands.${grp.cmd}`).toUpperCase();
+          const parts = [grp.label, cmdWord];
+          if (grp.common?.target) parts.push(grp.common.target);
+          else if (grp.common?.targetRef) parts.push(`(${grp.common.targetRef})`);
+          if (grp.common?.pos) parts.push(grp.common.pos);
+          if (grp.common?.spotNotes) parts.push(grp.common.spotNotes);
+          if (grp.common?.size) parts.push(grp.common.size);
+          if (grp.common?.intensity) parts.push(grp.common.intensity);
+          if (grp.common?.colorObj?.text) parts.push(grp.common.colorObj.text);
+          if (grp.common?.time) parts.push(te('print.calling.inDur', { t: grp.common.time }));
+          if (grp.diffs && grp.diffs.length > 0) {
+            const diffStr = grp.diffs
+              .map((d) => {
+                const df = [];
+                if (d.fields?.target) df.push(d.fields.target);
+                if (d.fields?.pos) df.push(d.fields.pos);
+                if (d.fields?.size) df.push(d.fields.size);
+                if (d.fields?.intensity) df.push(d.fields.intensity);
+                if (d.fields?.colorObj?.text) df.push(d.fields.colorObj.text);
+                if (d.fields?.time) df.push(te('print.calling.inDur', { t: d.fields.time }));
+                if (d.fields?.spotNotes) df.push(d.fields.spotNotes);
+                return `${d.label}: ${df.join(' · ')}`;
+              })
+              .join(' | ');
+            parts.push(`[${diffStr}]`);
+          }
+          return parts.filter(Boolean).join(' · ');
+        };
+
+        res.events.forEach((ev) => {
+          const tc = ev.timeSec !== null ? formatCallingSeconds(ev.timeSec) : '';
+          const callLabel =
+            ev.type === 'warning'
+              ? te('print.calling.badgeWarn')
+              : ev.type === 'standby'
+                ? te('print.calling.badgeStandby')
+                : te('print.calling.badgeGo');
+          const scriptText =
+            ev.type === 'warning'
+              ? `${ev.textHint}${callingOptions.speakCountdown && ev.leadSec > 0 ? ` · ${te('print.calling.inSeconds', { s: ev.leadSec })}` : ''}`
+              : (ev.groups || []).map(formatGroupLine).join(' ; ') +
+                (ev.type === 'standby' && callingOptions.speakCountdown && ev.leadSec > 0
+                  ? ` · ${te('print.calling.inSeconds', { s: ev.leadSec })}`
+                  : '');
+
+          callRows.push(
+            [
+              ev.sectionTitle,
+              ev.cueNum,
+              tc,
+              callLabel,
+              ev.type === 'go' ? ev.lxQ || '' : '',
+              ev.type === 'go' && ev.isVisual ? te('print.calling.visualBadge') : '',
+              ev.type === 'go' ? ev.trigger || '' : '',
+              ev.type === 'go' ? ev.cueNotes || '' : '',
+              scriptText
+            ]
+              .map(escapeCsvCell)
+              .join(',')
+          );
+
+          if (ev.trailingStandbyGroups && ev.trailingStandbyGroups.length > 0) {
+            const targetNums = Array.from(
+              new Set(ev.trailingStandbyGroups.map((g) => g.forCueNum).filter(Boolean))
+            );
+            callRows.push(
+              [
+                ev.sectionTitle,
+                ev.cueNum,
+                tc,
+                `${te('print.calling.badgeStandby')}${targetNums.length ? ` -> Cue ${targetNums.join(', ')}` : ''}`,
+                '',
+                '',
+                '',
+                '',
+                ev.trailingStandbyGroups.map(formatGroupLine).join(' ; ')
+              ]
+                .map(escapeCsvCell)
+                .join(',')
+            );
+          }
+        });
+
+        triggerDownload(
+          `${slugTitle}_calling_${sealedVersion.label}.csv`,
+          '\uFEFF' + callRows.join('\r\n'),
+          'text/csv;charset=utf-8'
+        );
+        return;
+      }
+
       const unassignedLabel = te('cast.unassignedActor');
 
       const allProjSpots = sealedProject.spots || [];
@@ -587,7 +744,9 @@ export default function PrintExportView({
     ) &&
     Object.keys(DEFAULT_PRINT_TECH_BLOCKS).every(
       (k) => Boolean(techBlocks[k]) === Boolean(defaultPrint.techBlocks?.[k])
-    );
+    ) &&
+    JSON.stringify(callingOptions) ===
+      JSON.stringify(normalizeCallingOptions(defaultPrint.callingOptions));
 
   const handleResetPrintDefaults = () => {
     const p = resolveDefaultPresets(userDefaults).printOptions;
@@ -600,6 +759,7 @@ export default function PrintExportView({
     setIndividualMode(p.individualMode);
     setPaperSize(p.paperSize);
     setOrientation(p.orientation);
+    setUserTouchedOrientation(false);
     setMarginPreset(p.marginPreset || 'normal');
     setBindingEdge(p.bindingEdge || 'none');
     setFontScale(p.fontScale);
@@ -624,6 +784,7 @@ export default function PrintExportView({
     setSectionFlow(p.sectionFlow);
     setIncludeInternalContacts(p.includeInternalContacts);
     setVisiblePrintCols({ ...DEFAULT_PRINT_VISIBLE_COLS, ...(p.visiblePrintCols || {}) });
+    setCallingOptions(normalizeCallingOptions(p.callingOptions));
     setPreviewFilter('all');
   };
 
@@ -640,7 +801,11 @@ export default function PrintExportView({
     { value: 'all', label: t('print.filterAll', { count: manifestInfo.totalPages }), disabled: false },
     { value: 'cover', label: t('print.filterCover'), disabled: manifestInfo.coverCount === 0 },
     { value: 'tech', label: t('print.filterTech'), disabled: manifestInfo.techCount === 0 },
-    { value: 'cues', label: t('print.filterCues'), disabled: manifestInfo.cueCount === 0 }
+    {
+      value: 'cues',
+      label: docType === 'calling' ? t('print.filterCalling') : t('print.filterCues'),
+      disabled: manifestInfo.cueCount === 0
+    }
   ];
 
   return (
@@ -652,16 +817,10 @@ export default function PrintExportView({
         subTabs={[
           { value: 'master', label: 'Master' },
           { value: 'individual', label: 'Individual' },
-          {
-            value: 'calling',
-            label: t('print.callingScriptTab'),
-            disabled: true,
-            badge: t('print.phaseBBadge'),
-            title: t('print.phaseBTooltip')
-          }
+          { value: 'calling', label: t('print.callingScriptTab') }
         ]}
         activeSubTab={docType}
-        onChangeSubTab={setDocType}
+        onChangeSubTab={handleDocTypeChange}
         subTabsRight={
           <div
             className="inline-flex items-center gap-1.5"
@@ -735,7 +894,7 @@ export default function PrintExportView({
           paperSize={paperSize}
           onChangePaperSize={setPaperSize}
           orientation={orientation}
-          onChangeOrientation={setOrientation}
+          onChangeOrientation={handleOrientationChange}
           fontScale={fontScale}
           onChangeFontScale={setFontScale}
           marginPreset={marginPreset}
@@ -792,6 +951,8 @@ export default function PrintExportView({
           onChangeColorFormat={setColorFormat}
           manualBreaksCount={manualBreaksCount}
           onClearManualBreaks={handleClearManualBreaks}
+          callingOptions={callingOptions}
+          onChangeCallingOptions={setCallingOptions}
         />
 
         {/* Right Live Sheet Viewport */}
@@ -812,10 +973,19 @@ export default function PrintExportView({
               </span>
               <span
                 className={`text-[10.5px] truncate hidden md:inline ${
-                  anyCustomEditActive ? 'text-sky-300' : 'text-zinc-500'
+                  anyCustomEditActive ? 'text-sky-300' : 'text-zinc-400'
                 }`}
               >
-                {anyCustomEditActive ? t('print.hintEditActive') : t('print.hintDefault')}
+                {anyCustomEditActive
+                  ? t('print.hintEditActive')
+                  : docType === 'calling'
+                    ? t('print.calling.statsSummary', {
+                        total: callingStats.total,
+                        warn: callingStats.warnings,
+                        stby: callingStats.standbys,
+                        go: callingStats.gos
+                      })
+                    : t('print.hintDefault')}
               </span>
             </div>
 
@@ -944,6 +1114,8 @@ export default function PrintExportView({
                     widgetHandlers={widgetHandlers}
                     isReadOnly={isReadOnly}
                     onManifestChange={handleManifestChange}
+                    callingOptions={callingOptions}
+                    onCallingStatsChange={handleCallingStatsChange}
                   />
                 </div>
               </div>

@@ -7,6 +7,7 @@ import SelectPopover from '../ui/SelectPopover.jsx';
 import ToggleSwitch from '../ui/ToggleSwitch.jsx';
 import ResetDefaultsButton from '../ui/ResetDefaultsButton.jsx';
 import { MicroLayoutIcon, MicroFlowIcon } from './PrintOptionSchematics.jsx';
+import PrintCallingRailControls from './PrintCallingRailControls.jsx';
 
 function AccordionSection({
   id,
@@ -165,7 +166,11 @@ export default function PrintLeftRail({
   colorFormat,
   onChangeColorFormat,
   manualBreaksCount,
-  onClearManualBreaks
+  onClearManualBreaks,
+
+  // Calling Script
+  callingOptions,
+  onChangeCallingOptions
 }) {
   const { t } = useLang();
   const spots = project?.spots || [];
@@ -557,14 +562,32 @@ export default function PrintLeftRail({
           )}
         </AccordionSection>
 
-        {/* 4. CUE SHEET (Always included — no switch, no "Incluido" badge) */}
+        {/* 4. CUE SHEET / GUION DE LLAMADA (Always included — no switch) */}
         <AccordionSection
           id="cues"
-          title={t('print.groupCueSheet')}
+          title={docType === 'calling' ? t('print.callingScriptTab') : t('print.groupCueSheet')}
           isOpen={Boolean(openAccordions.cues)}
           onToggleOpen={onToggleAccordion}
         >
-          {docType === 'individual' ? (
+          {docType === 'calling' ? (
+            <PrintCallingRailControls
+              spots={spots}
+              selectedSpotIds={selectedMasterSpotIds}
+              onToggleSpot={onToggleMasterSpot}
+              onSelectAllSpots={onSelectAllMasterSpots}
+              callingOptions={callingOptions}
+              onChangeCallingOptions={onChangeCallingOptions}
+              sectionFlow={sectionFlow}
+              onChangeSectionFlow={onChangeSectionFlow}
+              colorFormat={colorFormat}
+              onChangeColorFormat={onChangeColorFormat}
+              manualBreaksCount={manualBreaksCount}
+              onClearManualBreaks={onClearManualBreaks}
+              isReadOnly={isReadOnly}
+            />
+          ) : (
+            <>
+              {docType === 'individual' ? (
             <div className="space-y-2">
               <div className="space-y-1">
                 <div className="text-[9.5px] font-bold uppercase tracking-[0.06em] text-zinc-500">
@@ -861,6 +884,8 @@ export default function PrintLeftRail({
               ]}
             />
           </div>
+            </>
+          )}
         </AccordionSection>
       </div>
 

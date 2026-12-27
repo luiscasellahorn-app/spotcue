@@ -19,6 +19,11 @@ import {
   DEFAULT_PRINT_COVER_BLOCKS,
   DEFAULT_PRINT_TECH_BLOCKS
 } from '../../utils/defaultPresets.js';
+import {
+  buildCallingScript,
+  paginateCallingScriptEvents,
+  DEFAULT_CALLING_OPTIONS
+} from '../../utils/callingScript.js';
 import { CommandIcon } from '../inputs/CommandIcons.jsx';
 import FrameSwatch from '../followspots/FrameSwatch.jsx';
 import {
@@ -26,6 +31,7 @@ import {
   PrintCastSheetPage,
   PrintTechSheetPage
 } from './PrintCoverAndTechPages.jsx';
+import PrintCallingScriptPage from './PrintCallingScriptPages.jsx';
 import {
   PrintBindingMarks,
   PrintRunningHeader,
@@ -299,7 +305,9 @@ export default function PrintSheetPreview({
   dropTargetKey = '',
   widgetHandlers = {},
   isReadOnly = false,
-  onManifestChange
+  onManifestChange,
+  callingOptions = DEFAULT_CALLING_OPTIONS,
+  onCallingStatsChange
 }) {
   const { lang } = useLang();
   const te = (key, vars) => translateWithDict(lang, key, vars);
@@ -406,6 +414,20 @@ export default function PrintSheetPreview({
     useEnrichedHeader
   ]);
 
+  const callingResult = useMemo(() => {
+    if (docType !== 'calling') return null;
+    return buildCallingScript({
+      project,
+      operators,
+      orderedCues,
+      trackingByCue,
+      selectedSpotIds: masterSpots.map((s) => s.id),
+      options: callingOptions,
+      colorFormat,
+      lang
+    });
+  }, [docType, project, operators, orderedCues, trackingByCue, masterSpots, callingOptions, colorFormat, lang]);
+
   const manifest = useMemo(() => {
     const list = [];
     if (hasSeparateCover) list.push({ kind: 'cover', previewKey: 'cover' });
@@ -429,7 +451,30 @@ export default function PrintSheetPreview({
       }
     }
 
-    if (docType === 'master') {
+    if (docType === 'calling') {
+      const enrichedCallingFirst = useEnrichedHeader && !includeTechSheet;
+      const scriptPages = paginateCallingScriptEvents({
+        events: callingResult?.events || [],
+        options: callingOptions,
+        paperSize,
+        orientation,
+        marginPreset,
+        bindingEdge,
+        fontScale,
+        sectionFlow,
+        isEnrichedFirst: enrichedCallingFirst
+      });
+      scriptPages.forEach((sp, spIdx) => {
+        list.push({
+          kind: 'calling',
+          previewKey: 'cues',
+          isFirstScriptSheet: spIdx === 0,
+          isEnrichedFirst: enrichedCallingFirst && spIdx === 0,
+          items: sp.items,
+          hasAnyTc: Boolean(callingResult?.hasAnyTc)
+        });
+      });
+    } else if (docType === 'master') {
       const baseCuePages = paginateCuesForPrint({
         cues: orderedCues,
         sections,
@@ -514,6 +559,8 @@ export default function PrintSheetPreview({
     techTwoPages,
     useEnrichedHeader,
     docType,
+    callingResult,
+    callingOptions,
     orderedCues,
     sections,
     masterSpots,
@@ -523,6 +570,7 @@ export default function PrintSheetPreview({
     paperSize,
     orientation,
     marginPreset,
+    bindingEdge,
     fontScale,
     sectionFlow,
     cols.notes,
@@ -534,7 +582,7 @@ export default function PrintSheetPreview({
   const techCount = manifest.filter((p) => p.previewKey === 'tech').length;
   const cueCount = manifest.filter((p) => p.previewKey === 'cues').length;
   const finalCueSheetIndex = manifest.reduce(
-    (lastIdx, p, idx) => (p.kind === 'cues' ? idx : lastIdx),
+    (lastIdx, p, idx) => (p.kind === 'cues' || p.kind === 'calling' ? idx : lastIdx),
     -1
   );
 
@@ -546,6 +594,12 @@ export default function PrintSheetPreview({
   useEffect(() => {
     onManifestChange?.({ totalPages, coverCount, techCount, cueCount });
   }, [totalPages, coverCount, techCount, cueCount, onManifestChange]);
+
+  useEffect(() => {
+    if (docType === 'calling' && callingResult?.stats) {
+      onCallingStatsChange?.(callingResult.stats);
+    }
+  }, [docType, callingResult, onCallingStatsChange]);
 
   const isSheetHidden = (previewKey) => previewFilter !== 'all' && previewFilter !== previewKey;
 
@@ -1458,6 +1512,33 @@ export default function PrintSheetPreview({
                 totalPages={totalPages}
               />
             </div>
+          );
+        }
+        if (page.kind === 'calling') {
+          return (
+            <PrintCallingScriptPage
+              key={`wrap-calling-${pageNum}`}
+              project={project}
+              items={page.items}
+              hasAnyTc={page.hasAnyTc}
+              callingOptions={callingOptions}
+              lang={lang}
+              paperDims={paperDims}
+              pad={pad}
+              orientation={orientation}
+              bindingEdge={bindingEdge}
+              fontScale={fontScale}
+              versionLabel={versionLabel}
+              todayStr={todayStr}
+              pageNum={pageNum}
+              totalPages={totalPages}
+              isFirstScriptSheet={Boolean(page.isFirstScriptSheet)}
+              isFinalScriptSheet={index === finalCueSheetIndex}
+              isEnrichedFirst={Boolean(page.isEnrichedFirst)}
+              coverBlocks={coverBlocks}
+              coverCustomText={coverCustomText}
+              hiddenClass={isSheetHidden('cues') ? 'hidden print:block' : ''}
+            />
           );
         }
         return renderCuePage(page, index);

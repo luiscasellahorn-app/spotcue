@@ -5,7 +5,13 @@ import {
   createFollowspotTemplate
 } from '../data/defaults.js';
 import { DEFAULT_SPOT_MODIFIERS, normalizeSpotModifiers } from './tracking.js';
+import {
+  DEFAULT_CALLING_OPTIONS,
+  normalizeCallingOptions
+} from './callingScript.js';
 import { generateId } from './storage.js';
+
+export { DEFAULT_CALLING_OPTIONS };
 
 export const DEFAULT_PRINT_VISIBLE_COLS = Object.freeze({
   time: true,
@@ -125,7 +131,9 @@ export function resolveDefaultPresets(userDefaults = null) {
         : DEFAULT_BEAM_SIZES.map((b) => ({ ...b })),
     castTargetDisplayMode: ud.castTargetDisplayMode || 'both',
     printOptions: {
-      docType: ud.printOptions?.docType === 'individual' ? 'individual' : 'master',
+      docType: ['master', 'individual', 'calling'].includes(ud.printOptions?.docType)
+        ? ud.printOptions.docType
+        : 'master',
       individualMode: ud.printOptions?.individualMode === 'aligned' ? 'aligned' : 'compact',
       masterLayoutMode: ud.printOptions?.masterLayoutMode === 'split' ? 'split' : 'autofit',
       splitStrategy: ['balanced', 'zone', 'manual'].includes(ud.printOptions?.splitStrategy)
@@ -193,7 +201,8 @@ export function resolveDefaultPresets(userDefaults = null) {
       visiblePrintCols: {
         ...DEFAULT_PRINT_VISIBLE_COLS,
         ...(ud.printOptions?.visiblePrintCols || {})
-      }
+      },
+      callingOptions: normalizeCallingOptions(ud.printOptions?.callingOptions)
     },
     appPreferences: {
       lang: ud.appPreferences?.lang === 'es' ? 'es' : 'en',

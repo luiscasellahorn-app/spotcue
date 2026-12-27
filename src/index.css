@@ -400,6 +400,10 @@ th:hover .col-resizer::after,
   font-family: Georgia, 'Times New Roman', Times, serif;
 }
 
+.calling-sheet-table td {
+  font-weight: 400;
+}
+
 /* Print Styles */
 @media print {
   @page {
