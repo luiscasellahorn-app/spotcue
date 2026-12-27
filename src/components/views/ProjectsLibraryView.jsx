@@ -37,7 +37,7 @@ export default function ProjectsLibraryView({
   onOpenNewModal,
   onDeleteProject,
   onImportSpotcue,
-  onOpenImportAiModal,
+  onOpenImportView,
   onBackToActive,
   onCreateFolder,
   onRenameFolder,
@@ -256,31 +256,16 @@ export default function ProjectsLibraryView({
                 <span>{t('projects.backToActive')}</span>
               </button>
             )}
-            {onOpenImportAiModal && (
+            {onOpenImportView && (
               <button
                 type="button"
-                onClick={onOpenImportAiModal}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-semibold text-zinc-100 transition-colors"
+                onClick={onOpenImportView}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-100 transition-colors"
               >
-                <Sparkles className="w-3.5 h-3.5 text-violet-400" />
-                <span>{t('projects.importAiBtn')}</span>
+                <Upload className="w-3.5 h-3.5 text-[#60A5FA]" />
+                <span>{t('projects.importBtn')}</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-medium text-zinc-200 transition-colors"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              <span>{t('projects.importSpotcue')}</span>
-            </button>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".spotcue,.json,application/json"
-              onChange={handleFileChange}
-              className="hidden"
-            />
             <button
               type="button"
               onClick={onOpenNewModal}

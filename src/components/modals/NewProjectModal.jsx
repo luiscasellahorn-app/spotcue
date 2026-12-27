@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, FolderKanban, Upload, Trash2, Sparkles } from 'lucide-react';
+import { X, FolderKanban, Upload, Trash2 } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 import { PROJECT_LOGO_COLORS } from '../../data/defaults.js';
 import { resizeProjectLogoFile } from '../../utils/storage.js';
@@ -45,7 +45,7 @@ export default function NewProjectModal({
   defaultFolder = 'Season 2026',
   onClose,
   onCreate,
-  onSwitchToAiImport
+  onSwitchToImport
 }) {
   const { t } = useLang();
   const fileRef = useRef(null);
@@ -300,14 +300,14 @@ export default function NewProjectModal({
         </div>
 
         <div className="px-4 py-3 border-t border-zinc-800 bg-zinc-950/60 flex items-center justify-between gap-2">
-          {onSwitchToAiImport ? (
+          {onSwitchToImport ? (
             <button
               type="button"
-              onClick={onSwitchToAiImport}
+              onClick={onSwitchToImport}
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-200 transition-colors"
             >
-              <Sparkles className="w-3.5 h-3.5 text-violet-400" />
-              <span>{t('projects.importAiBtn')}</span>
+              <Upload className="w-3.5 h-3.5 text-[#60A5FA]" />
+              <span>{t('projects.importBtn')}</span>
             </button>
           ) : (
             <span />

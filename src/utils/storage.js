@@ -505,11 +505,110 @@ export function importBackup(jsonText) {
   };
 }
 
-export function importSpotcueProject(jsonText, existingProjects = [], existingOperators = []) {
+export function inspectSpotcuePackage(jsonText, existingProjects = [], existingOperators = []) {
+  if (typeof jsonText !== 'string' || jsonText.length > MAX_IMPORT_BYTES) {
+    return { ok: false, error: 'FILE_TOO_LARGE' };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    return { ok: false, error: 'INVALID_JSON' };
+  }
+
+  if (parsed && parsed.format === 'spotcue-workspace-backup') {
+    return { ok: false, error: 'IS_WORKSPACE_BACKUP' };
+  }
+
+  const rawProject =
+    parsed && parsed.format === 'spotcue-project' && parsed.project ? parsed.project : parsed;
+
+  if (
+    !rawProject ||
+    typeof rawProject !== 'object' ||
+    !rawProject.title ||
+    !Array.isArray(rawProject.spots) ||
+    !Array.isArray(rawProject.cues)
+  ) {
+    return { ok: false, error: 'INVALID_SPOTCUE' };
+  }
+
+  const existingTitles = new Set(
+    (existingProjects || []).map((p) => String(p.title || '').trim().toLowerCase())
+  );
+  const originalTitle = String(rawProject.title).trim();
+  let suggestedTitle = originalTitle;
+  if (existingTitles.has(suggestedTitle.toLowerCase())) {
+    let suffix = 2;
+    while (existingTitles.has(`${originalTitle} (${suffix})`.toLowerCase())) {
+      suffix += 1;
+    }
+    suggestedTitle = `${originalTitle} (${suffix})`;
+  }
+
+  const operatorMatches = (rawProject.spots || []).map((s, idx) => {
+    const briefName = String(s?.assignedOperator?.name || '').trim();
+    const briefCallsign = String(s?.assignedOperator?.callsign || '').trim();
+    const matched = briefName
+      ? (existingOperators || []).find(
+          (op) => String(op?.name || '').trim().toLowerCase() === briefName.toLowerCase()
+        )
+      : null;
+    return {
+      spotId: s.id || `spot-${idx}`,
+      spotName: String(s.name || `FS ${idx + 1}`),
+      spotAccent: String(s.accent || '#A855F7'),
+      name: briefName,
+      callsign: briefCallsign,
+      matchedOperatorId: matched?.id || '',
+      matched: Boolean(matched)
+    };
+  });
+
+  return {
+    ok: true,
+    rawText: jsonText,
+    title: originalTitle,
+    suggestedTitle,
+    venue: String(rawProject.venue || ''),
+    folder: String(rawProject.folder || 'Season 2026'),
+    logoText: String(rawProject.logoText || originalTitle.slice(0, 2)).slice(0, 4).toUpperCase(),
+    logoColor: String(rawProject.logoColor || '#0A84FF'),
+    logoImage: sanitizeLogoDataUrl(rawProject.logoImage),
+    productionLogo: sanitizeLogoDataUrl(rawProject.productionLogo),
+    currentVersion: String(rawProject.currentVersion || 'v1.0'),
+    exportedAt: String(parsed?.exportedAt || rawProject.updatedAt || ''),
+    counts: {
+      sections: Array.isArray(rawProject.sections) ? rawProject.sections.length : 0,
+      cues: Array.isArray(rawProject.cues) ? rawProject.cues.length : 0,
+      spots: Array.isArray(rawProject.spots) ? rawProject.spots.length : 0,
+      casts: Array.isArray(rawProject.casts)
+        ? rawProject.casts.length
+        : Array.isArray(rawProject.castGroups)
+          ? rawProject.castGroups.length
+          : 0,
+      versions: Array.isArray(rawProject.versions) ? rawProject.versions.length : 0
+    },
+    operatorMatches,
+    rawProject
+  };
+}
+
+export function importSpotcueProject(
+  jsonText,
+  existingProjects = [],
+  existingOperators = [],
+  options = {}
+) {
   if (typeof jsonText !== 'string' || jsonText.length > MAX_IMPORT_BYTES) {
     throw new Error('Project file exceeds 15 MB limit');
   }
   const parsed = JSON.parse(jsonText);
+  if (parsed && parsed.format === 'spotcue-workspace-backup') {
+    const err = new Error('Workspace backup file cannot be imported as a single show');
+    err.code = 'IS_WORKSPACE_BACKUP';
+    throw err;
+  }
   const rawProject =
     parsed && parsed.format === 'spotcue-project' && parsed.project ? parsed.project : parsed;
 
@@ -525,13 +624,14 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
 
   // Ensure unique title (case-insensitive)
   const existingTitles = new Set(existingProjects.map((p) => p.title.trim().toLowerCase()));
-  let candidateTitle = String(rawProject.title).trim();
+  const requestedTitle = String(options?.title || rawProject.title || '').trim() || 'Imported Show';
+  let candidateTitle = requestedTitle;
   if (existingTitles.has(candidateTitle.toLowerCase())) {
     let suffix = 2;
-    while (existingTitles.has(`${candidateTitle} (${suffix})`.toLowerCase())) {
+    while (existingTitles.has(`${requestedTitle} (${suffix})`.toLowerCase())) {
       suffix += 1;
     }
-    candidateTitle = `${candidateTitle} (${suffix})`;
+    candidateTitle = `${requestedTitle} (${suffix})`;
   }
 
   const now = new Date().toISOString();
@@ -582,10 +682,11 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
       : ['Cast A'];
 
   const projectBeamSizes = normalizeBeamSizesList(rawProject.beamSizes);
+  const requestedFolder = String(options?.folder ?? rawProject.folder ?? 'Season 2026').trim();
 
-  return {
+  const builtProject = {
     id: generateId(),
-    folder: String(rawProject.folder || 'Season 2026'),
+    folder: requestedFolder || 'Season 2026',
     tags: Array.isArray(rawProject.tags) ? rawProject.tags.map((tg) => String(tg)) : [],
     pinned: false,
     title: candidateTitle,
@@ -646,6 +747,23 @@ export function importSpotcueProject(jsonText, existingProjects = [], existingOp
     currentVersionId: rawProject.currentVersionId || null,
     updatedAt: now
   };
+
+  // Align snapshot entity IDs so freshly imported shows stay in Saved state
+  if (Array.isArray(builtProject.versions) && builtProject.versions.length > 0) {
+    builtProject.versions = builtProject.versions.map((v) =>
+      v?.snapshot
+        ? {
+            ...v,
+            snapshot: alignSnapshotEntityIds(
+              migrateSingleProjectState(v.snapshot, false),
+              builtProject
+            )
+          }
+        : v
+    );
+  }
+
+  return builtProject;
 }
 
 /**
