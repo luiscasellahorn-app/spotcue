@@ -223,8 +223,9 @@ export default function PrintExportView({
       document.head.appendChild(styleEl);
     }
     const mm = MARGIN_PRESETS[marginPreset]?.mm ?? MARGIN_PRESETS.normal.mm;
-    styleEl.textContent = `@media print { @page { size: ${paperDims.cssSize}; margin: ${mm}mm; } }`;
-  }, [paperDims.cssSize, marginPreset]);
+    const minPageH = `calc(${paperDims.cssHeight} - ${mm * 2}mm - 2px)`;
+    styleEl.textContent = `@media print { @page { size: ${paperDims.cssSize}; margin: ${mm}mm; } :root { --spotcue-print-page-min-h: ${minPageH}; } }`;
+  }, [paperDims.cssSize, paperDims.cssHeight, marginPreset]);
 
   const handleManifestChange = useCallback((next) => {
     setManifestInfo((prev) =>
@@ -503,10 +504,11 @@ export default function PrintExportView({
                 if (d.fields?.colorObj?.text) df.push(d.fields.colorObj.text);
                 if (d.fields?.time) df.push(te('print.calling.inDur', { t: d.fields.time }));
                 if (d.fields?.spotNotes) df.push(d.fields.spotNotes);
-                return `${d.label}: ${df.join(' · ')}`;
+                return df.length > 0 ? `${d.label}: ${df.join(' · ')}` : '';
               })
+              .filter(Boolean)
               .join(' | ');
-            parts.push(`[${diffStr}]`);
+            if (diffStr) parts.push(`[${diffStr}]`);
           }
           return parts.filter(Boolean).join(' · ');
         };

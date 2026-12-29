@@ -198,16 +198,22 @@ function CallingGroupBlock({
         )}
       </div>
 
-      {group.diffs && group.diffs.length > 0 && (
-        <div className="mt-0.5 pl-2.5 border-l-2 border-black text-black text-[0.92em] flex flex-wrap items-center gap-y-0.5">
-          {group.diffs.map((d, dIdx) => {
+      {(() => {
+        const visibleDiffs = (group.diffs || [])
+          .map((d) => {
             const dTokens = [
               ...line1Keys,
               ...(showSecondaryLine ? line2Keys : [])
             ]
               .map((k) => renderFieldToken(k, d.fields, te, false))
               .filter(Boolean);
-            return (
+            return { d, dTokens };
+          })
+          .filter((item) => item.dTokens.length > 0);
+        if (visibleDiffs.length === 0) return null;
+        return (
+          <div className="mt-0.5 pl-2.5 border-l-2 border-black text-black text-[0.92em] flex flex-wrap items-center gap-y-0.5">
+            {visibleDiffs.map(({ d, dTokens }, dIdx) => (
               <React.Fragment key={`diff-${dIdx}`}>
                 {dIdx > 0 && React.cloneElement(pipeSep, { key: `psep-${dIdx}` })}
                 <span className="inline-flex items-center gap-1 flex-wrap">
@@ -226,10 +232,10 @@ function CallingGroupBlock({
                   {joinTokens(dTokens, dotSep)}
                 </span>
               </React.Fragment>
-            );
-          })}
-        </div>
-      )}
+            ))}
+          </div>
+        );
+      })()}
 
       {l2Tokens.length > 0 && (
         <div className="mt-0.5 pl-3 border-l border-black/45 text-[0.86em] font-normal text-black flex flex-wrap items-center gap-y-0.5">
@@ -301,57 +307,58 @@ export default function PrintCallingScriptPage({
   const hasEvents = items.some((it) => it.type === 'event');
 
   return (
-    <div className={hiddenClass}>
-      <article
-        data-page={pageNum}
-        data-preview-kind="calling"
+    <article
+      data-page={pageNum}
+      data-preview-kind="calling"
+      style={{
+        width: `${paperDims.widthPx}px`,
+        minHeight: `${paperDims.heightPx}px`,
+        position: 'relative'
+      }}
+      className={`print-page print-sheet-root mx-auto bg-white text-black rounded-md shadow-2xl border border-zinc-300 flex flex-col justify-between box-border${
+        hiddenClass ? ` ${hiddenClass}` : ''
+      }`}
+    >
+      <div
+        className="h-[4px] w-full shrink-0"
+        style={{ backgroundColor: project.logoColor || '#0A84FF' }}
+      />
+      <PrintBindingMarks
+        paperDims={paperDims}
+        bindingEdge={bindingEdge}
+        title={te('print.bindingHint')}
+      />
+
+      <div
         style={{
-          width: `${paperDims.widthPx}px`,
-          minHeight: `${paperDims.heightPx}px`,
-          position: 'relative'
+          padding: `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`
         }}
-        className="print-page print-sheet-root mx-auto bg-white text-black rounded-md shadow-2xl border border-zinc-300 flex flex-col justify-between box-border overflow-hidden"
+        className={`print-sheet-pad ${bindCls} flex-1 flex flex-col justify-between gap-2.5 box-border`}
       >
-        <div
-          className="h-[4px] w-full shrink-0"
-          style={{ backgroundColor: project.logoColor || '#0A84FF' }}
-        />
-        <PrintBindingMarks
-          paperDims={paperDims}
-          bindingEdge={bindingEdge}
-          title={te('print.bindingHint')}
-        />
+        <div className="shrink-0">
+          <PrintRunningHeader
+            project={project}
+            subtitle={te('print.calling.docSubtitle')}
+            versionLabel={versionLabel}
+            todayStr={todayStr}
+            pageNum={pageNum}
+            totalPages={totalPages}
+            isEnrichedFirst={isEnrichedFirst}
+            showLogo={coverBlocks.logo !== false}
+            showTeam={coverBlocks.team !== false}
+            customNote={coverCustomText}
+            showCustomNote={Boolean(coverBlocks.customText)}
+            customNoteEmptyLabel={te('print.customNoteEmpty')}
+            highContrastBlack
+          />
 
-        <div
-          style={{
-            padding: `${pad.top}px ${pad.right}px ${pad.bottom}px ${pad.left}px`
-          }}
-          className={`print-sheet-pad ${bindCls} flex-1 flex flex-col justify-between gap-2.5 box-border`}
-        >
-          <div className="flex-1 flex flex-col min-h-0">
-            <PrintRunningHeader
-              project={project}
-              subtitle={te('print.calling.docSubtitle')}
-              versionLabel={versionLabel}
-              todayStr={todayStr}
-              pageNum={pageNum}
-              totalPages={totalPages}
-              isEnrichedFirst={isEnrichedFirst}
-              showLogo={coverBlocks.logo !== false}
-              showTeam={coverBlocks.team !== false}
-              customNote={coverCustomText}
-              showCustomNote={Boolean(coverBlocks.customText)}
-              customNoteEmptyLabel={te('print.customNoteEmpty')}
-              highContrastBlack
-            />
+          {isFirstScriptSheet && !hasAnyTc && (
+            <div className="mt-2 px-2.5 py-1.5 rounded bg-amber-50 border border-amber-500 text-black text-[9.5px] font-bold">
+              ⚠ {te('print.calling.noTcHint')}
+            </div>
+          )}
 
-            {isFirstScriptSheet && !hasAnyTc && (
-              <div className="mt-2 px-2.5 py-1.5 rounded bg-amber-50 border border-amber-500 text-black text-[9.5px] font-bold">
-                ⚠ {te('print.calling.noTcHint')}
-              </div>
-            )}
-
-            <div className="mt-2.5 flex-1 min-h-0">
+          <div className="mt-2.5">
               {!hasEvents ? (
                 <div className="p-8 text-center border border-dashed border-black text-black text-[11px] font-semibold">
                   {te('print.calling.emptyScript')}
@@ -696,6 +703,5 @@ export default function PrintCallingScriptPage({
           />
         </div>
       </article>
-    </div>
   );
 }

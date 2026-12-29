@@ -225,7 +225,7 @@ export function PrintPageFooter({
   const vBadge = formatPrintVersionBadge(versionLabel);
   return (
     <footer
-      className={`mt-auto pt-2 border-t ${
+      className={`mt-auto shrink-0 pt-2 border-t ${
         highContrastBlack ? 'border-black text-black' : 'border-zinc-300 text-zinc-500'
       } flex items-center justify-between text-[8.5px]`}
     >

@@ -482,6 +482,8 @@ export default function PrintSheetPreview({
         paperSize,
         orientation,
         marginPreset,
+        bindingEdge,
+        isEnrichedFirst: useEnrichedHeader && !includeTechSheet,
         fontScale,
         docType: 'master',
         sectionFlow,
@@ -527,6 +529,8 @@ export default function PrintSheetPreview({
           paperSize,
           orientation,
           marginPreset,
+          bindingEdge,
+          isEnrichedFirst: useEnrichedHeader && !includeTechSheet && spIdx === 0,
           fontScale,
           docType: 'individual',
           sectionFlow,
@@ -740,7 +744,7 @@ export default function PrintSheetPreview({
           }}
           className={`print-sheet-pad ${bindCls} flex-1 flex flex-col justify-between gap-2.5 box-border`}
         >
-          <div>
+          <div className="shrink-0">
             <PrintRunningHeader
               project={project}
               subtitle={subtitle}
@@ -1406,7 +1410,7 @@ export default function PrintSheetPreview({
         masterSpots.length >= 2 &&
         previewFilter !== 'cover' &&
         previewFilter !== 'tech' && (
-          <div style={{ maxWidth: `${paperDims.widthPx}px` }} className="mx-auto">
+          <div style={{ maxWidth: `${paperDims.widthPx}px` }} className="no-print mx-auto">
             <PrintColumnScissorsBar
               masterSpots={masterSpots}
               masterSpotGroups={masterSpotGroups}
@@ -1423,95 +1427,86 @@ export default function PrintSheetPreview({
         const pageNum = index + 1;
         if (page.kind === 'cover') {
           return (
-            <div
-              key={`wrap-cover-${pageNum}`}
-              className={isSheetHidden('cover') ? 'hidden print:block' : ''}
-            >
-              <PrintCoverPage
-                project={project}
-                operators={operators}
-                activeSpots={masterSpots}
-                designerName={designerName}
-                lang={lang}
-                paperDims={paperDims}
-                pad={pad}
-                isWide={isWide}
-                bindingEdge={bindingEdge}
-                coverPreset={coverPreset}
-                coverCustomEdit={coverCustomEdit}
-                coverBlocks={coverBlocks}
-                coverOrder={coverOrder}
-                coverSpans={coverSpans}
-                coverCustomText={coverCustomText}
-                castSeparate={castSeparate}
-                versionLabel={versionLabel}
-                todayStr={todayStr}
-                includeInternalContacts={includeInternalContacts}
-                activeScale={activeScale}
-                dropTargetKey={dropTargetKey}
-                widgetHandlers={widgetHandlers}
-              />
-            </div>
+            <PrintCoverPage
+              key={`page-cover-${pageNum}`}
+              project={project}
+              operators={operators}
+              activeSpots={masterSpots}
+              designerName={designerName}
+              lang={lang}
+              paperDims={paperDims}
+              pad={pad}
+              isWide={isWide}
+              bindingEdge={bindingEdge}
+              coverPreset={coverPreset}
+              coverCustomEdit={coverCustomEdit}
+              coverBlocks={coverBlocks}
+              coverOrder={coverOrder}
+              coverSpans={coverSpans}
+              coverCustomText={coverCustomText}
+              castSeparate={castSeparate}
+              versionLabel={versionLabel}
+              todayStr={todayStr}
+              includeInternalContacts={includeInternalContacts}
+              activeScale={activeScale}
+              dropTargetKey={dropTargetKey}
+              widgetHandlers={widgetHandlers}
+              hiddenClass={isSheetHidden('cover') ? 'hidden print:block' : ''}
+            />
           );
         }
         if (page.kind === 'cast') {
           return (
-            <div
-              key={`wrap-cast-${pageNum}`}
-              className={isSheetHidden('cover') ? 'hidden print:block' : ''}
-            >
-              <PrintCastSheetPage
-                project={project}
-                lang={lang}
-                paperDims={paperDims}
-                pad={pad}
-                isWide={isWide}
-                bindingEdge={bindingEdge}
-                versionLabel={versionLabel}
-                todayStr={todayStr}
-                pageNum={pageNum}
-                totalPages={totalPages}
-              />
-            </div>
+            <PrintCastSheetPage
+              key={`page-cast-${pageNum}`}
+              project={project}
+              lang={lang}
+              paperDims={paperDims}
+              pad={pad}
+              isWide={isWide}
+              bindingEdge={bindingEdge}
+              versionLabel={versionLabel}
+              todayStr={todayStr}
+              pageNum={pageNum}
+              totalPages={totalPages}
+              hiddenClass={isSheetHidden('cover') ? 'hidden print:block' : ''}
+            />
           );
         }
         if (page.kind === 'tech') {
           return (
-            <div
-              key={`wrap-tech-${pageNum}`}
-              className={isSheetHidden('tech') ? 'hidden print:block' : ''}
-            >
-              <PrintTechSheetPage
-                project={project}
-                operators={operators}
-                activeSpots={masterSpots}
-                lang={lang}
-                paperDims={paperDims}
-                pad={pad}
-                isWide={isWide}
-                bindingEdge={bindingEdge}
-                pageIndex={page.pageIndex}
-                twoPages={page.twoPages}
-                isEnrichedFirst={page.isEnrichedFirst}
-                coverBlocks={coverBlocks}
-                coverCustomText={coverCustomText}
-                techBlocks={techBlocks}
-                techOrder={techOrder}
-                techSpans={techSpans}
-                techLayoutMode={techLayoutMode}
-                boomerangMode={boomerangMode}
-                techCustomText={techCustomText}
-                fixtureColWidths={fixtureColWidths}
-                onChangeFixtureColWidths={onChangeFixtureColWidths}
-                versionLabel={versionLabel}
-                todayStr={todayStr}
-                activeScale={activeScale}
-                dropTargetKey={dropTargetKey}
-                widgetHandlers={widgetHandlers}
-                pageNum={pageNum}
-                totalPages={totalPages}
-              />
-            </div>
+            <PrintTechSheetPage
+              key={`page-tech-${pageNum}`}
+              project={project}
+              operators={operators}
+              activeSpots={masterSpots}
+              lang={lang}
+              paperDims={paperDims}
+              pad={pad}
+              isWide={isWide}
+              bindingEdge={bindingEdge}
+              pageIndex={page.pageIndex}
+              twoPages={page.twoPages}
+              isEnrichedFirst={page.isEnrichedFirst}
+              coverBlocks={coverBlocks}
+              coverCustomText={coverCustomText}
+              techBlocks={techBlocks}
+              techOrder={techOrder}
+              techSpans={techSpans}
+              techLayoutMode={techLayoutMode}
+              boomerangMode={boomerangMode}
+              techCustomText={techCustomText}
+              fixtureColWidths={fixtureColWidths}
+              onChangeFixtureColWidths={onChangeFixtureColWidths}
+              versionLabel={versionLabel}
+              todayStr={todayStr}
+              activeScale={activeScale}
+              dropTargetKey={dropTargetKey}
+              widgetHandlers={widgetHandlers}
+              pageNum={pageNum}
+              totalPages={totalPages}
+              hiddenClass={isSheetHidden('tech') ? 'hidden print:block' : ''}
+            />
           );
         }
         if (page.kind === 'calling') {

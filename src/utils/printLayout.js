@@ -11,36 +11,36 @@ export const PAPER_SIZES = Object.freeze([
     id: 'a4',
     label: 'A4',
     dimLabel: '210 × 297 mm',
-    portrait: { widthPx: 794, heightPx: 1123, cssSize: 'A4 portrait', baseUnits: 28.5, maxSpots: 2 },
-    landscape: { widthPx: 1123, heightPx: 794, cssSize: 'A4 landscape', baseUnits: 19.2, maxSpots: 4 }
+    portrait: { widthPx: 794, heightPx: 1123, cssSize: 'A4 portrait', cssWidth: '210mm', cssHeight: '297mm', baseUnits: 27.2, maxSpots: 2 },
+    landscape: { widthPx: 1123, heightPx: 794, cssSize: 'A4 landscape', cssWidth: '297mm', cssHeight: '210mm', baseUnits: 18.2, maxSpots: 4 }
   },
   {
     id: 'letter',
     label: 'Letter',
     dimLabel: '8.5 × 11 in',
-    portrait: { widthPx: 816, heightPx: 1056, cssSize: 'letter portrait', baseUnits: 26.5, maxSpots: 2 },
-    landscape: { widthPx: 1056, heightPx: 816, cssSize: 'letter landscape', baseUnits: 19.8, maxSpots: 4 }
+    portrait: { widthPx: 816, heightPx: 1056, cssSize: 'letter portrait', cssWidth: '8.5in', cssHeight: '11in', baseUnits: 25.2, maxSpots: 2 },
+    landscape: { widthPx: 1056, heightPx: 816, cssSize: 'letter landscape', cssWidth: '11in', cssHeight: '8.5in', baseUnits: 18.8, maxSpots: 4 }
   },
   {
     id: 'legal',
     label: 'Legal',
     dimLabel: '8.5 × 14 in',
-    portrait: { widthPx: 816, heightPx: 1344, cssSize: 'legal portrait', baseUnits: 34.5, maxSpots: 2 },
-    landscape: { widthPx: 1344, heightPx: 816, cssSize: 'legal landscape', baseUnits: 19.8, maxSpots: 5 }
+    portrait: { widthPx: 816, heightPx: 1344, cssSize: 'legal portrait', cssWidth: '8.5in', cssHeight: '14in', baseUnits: 33.0, maxSpots: 2 },
+    landscape: { widthPx: 1344, heightPx: 816, cssSize: 'legal landscape', cssWidth: '14in', cssHeight: '8.5in', baseUnits: 18.8, maxSpots: 5 }
   },
   {
     id: 'oficio',
     label: 'Oficio',
     dimLabel: '216 × 330 mm',
-    portrait: { widthPx: 816, heightPx: 1247, cssSize: '216mm 330mm', baseUnits: 31.8, maxSpots: 2 },
-    landscape: { widthPx: 1247, heightPx: 816, cssSize: '330mm 216mm', baseUnits: 19.8, maxSpots: 5 }
+    portrait: { widthPx: 816, heightPx: 1247, cssSize: '216mm 330mm', cssWidth: '216mm', cssHeight: '330mm', baseUnits: 30.4, maxSpots: 2 },
+    landscape: { widthPx: 1247, heightPx: 816, cssSize: '330mm 216mm', cssWidth: '330mm', cssHeight: '216mm', baseUnits: 18.8, maxSpots: 5 }
   },
   {
     id: 'a3',
     label: 'A3',
     dimLabel: '297 × 420 mm',
-    portrait: { widthPx: 1123, heightPx: 1587, cssSize: 'A3 portrait', baseUnits: 41.0, maxSpots: 4 },
-    landscape: { widthPx: 1587, heightPx: 1123, cssSize: 'A3 landscape', baseUnits: 28.5, maxSpots: 6 }
+    portrait: { widthPx: 1123, heightPx: 1587, cssSize: 'A3 portrait', cssWidth: '297mm', cssHeight: '420mm', baseUnits: 39.4, maxSpots: 4 },
+    landscape: { widthPx: 1587, heightPx: 1123, cssSize: 'A3 landscape', cssWidth: '420mm', cssHeight: '297mm', baseUnits: 27.2, maxSpots: 6 }
   }
 ]);
 
@@ -57,10 +57,12 @@ export const SECTION_FLOW_MODES = Object.freeze([
 ]);
 
 export const MARGIN_PRESETS = Object.freeze({
-  narrow: { id: 'narrow', px: 20, mm: 6 },
-  normal: { id: 'normal', px: 32, mm: 10 },
-  wide: { id: 'wide', px: 44, mm: 14 }
+  narrow: { id: 'narrow', px: 23, mm: 6 },
+  normal: { id: 'normal', px: 38, mm: 10 },
+  wide: { id: 'wide', px: 53, mm: 14 }
 });
+
+const BINDING_EXTRA_PX = 30;
 
 export const COVER_STYLE_MODES = Object.freeze(['visual', 'dossier', 'header']);
 
@@ -73,10 +75,10 @@ export const SPAN_LABELS = Object.freeze({
 
 export function getSheetPadding(marginPreset = 'normal', bindingEdge = 'none') {
   const base = MARGIN_PRESETS[marginPreset]?.px ?? MARGIN_PRESETS.normal.px;
-  const top = bindingEdge === 'top' ? base + 22 : Math.round(base * 0.72);
+  const top = bindingEdge === 'top' ? base + BINDING_EXTRA_PX : base;
   const right = base;
-  const bottom = Math.round(base * 0.72);
-  const left = bindingEdge === 'left' ? base + 24 : base;
+  const bottom = base;
+  const left = bindingEdge === 'left' ? base + BINDING_EXTRA_PX : base;
   return { top, right, bottom, left, base };
 }
 
@@ -135,6 +137,8 @@ export function getPaperDimensions(paperSize = 'a4', orientation = 'landscape') 
     widthPx: dims.widthPx,
     heightPx: dims.heightPx,
     cssSize: dims.cssSize,
+    cssWidth: dims.cssWidth,
+    cssHeight: dims.cssHeight,
     baseUnits: dims.baseUnits,
     maxSpotsPerSheet: dims.maxSpots
   };
@@ -546,59 +550,179 @@ export function resolveWidgetSpan(
 export function buildFixtureColsSpec(
   activeSpots = [],
   isWide = true,
-  { anyMods = false, anyDmx = false, anyComms = false, anyNotes = false, customWidths = null } = {},
+  { anyMods = false, anyDmx = false, anyComms = false, anyNotes = false, customWidths = null, tableWidthPx = null } = {},
   opNameById = () => '',
   colLabels = {}
 ) {
-  const maxLen = (fn, fallback) =>
-    Math.max(fallback, ...activeSpots.map((s) => String(fn(s) || '').length));
+  const effectiveTableW = Number(tableWidthPx) > 200 ? Number(tableWidthPx) : isWide ? 1047 : 718;
+  const charPx = isWide ? 5.8 : 5.5;
+  const cellPadPx = isWide ? 14 : 11;
+
+  const dataMaxLen = (fn) =>
+    Math.max(0, ...activeSpots.map((s) => String(fn(s) || '').trim().length));
+  const opUnassignedLen = String(colLabels.unassigned || 'Unassigned').trim().length;
+  const opMaxLen = Math.max(
+    0,
+    ...activeSpots.map((s) => {
+      const name = String(opNameById(s.operatorId) || '').trim();
+      return name ? name.length : opUnassignedLen;
+    })
+  );
+
+  const calcHeaderMinPct = (label, structuralMin, allowWordWrap = false) => {
+    const clean = String(label || '').trim();
+    const targetLen = allowWordWrap
+      ? Math.max(...clean.split(/\s+/).map((w) => w.length), 6)
+      : clean.length;
+    const headerMinPct = ((targetLen * charPx + cellPadPx) / effectiveTableW) * 100;
+    return Math.max(structuralMin, Math.ceil(headerMinPct * 10) / 10);
+  };
+
+  const makeDef = ({ key, label, align, structuralMin, dataLen, factor = 1.0, allowWordWrap = false }) => {
+    const min = calcHeaderMinPct(label, structuralMin, allowWordWrap);
+    const labelLen = allowWordWrap
+      ? Math.max(...String(label || '').trim().split(/\s+/).map((w) => w.length), 6)
+      : String(label || '').trim().length;
+    const w = Math.max(labelLen * 0.9, dataLen) * factor;
+    return { key, label, align, min, w };
+  };
+
   const defs = [
-    { key: 'spot', label: colLabels.spot || 'Spot', align: 'left', min: isWide ? 4.2 : 5.0, w: maxLen((s) => s.name, 4) * 1.1 },
-    { key: 'location', label: colLabels.location || 'Posición', align: 'left', min: isWide ? 7.0 : 7.7, w: maxLen((s) => s.location, 8) * 1.0 },
-    { key: 'operator', label: colLabels.operator || 'Operador', align: 'left', min: isWide ? 9.2 : 9.0, w: maxLen((s) => opNameById(s.operatorId), 10) * 0.92 },
-    { key: 'fixture', label: colLabels.fixture || 'Equipo', align: 'left', min: isWide ? 12.0 : 11.0, w: maxLen((s) => s.fixtureModel, 14) * 1.02 },
-    { key: 'lens', label: colLabels.lens || 'Óptica', align: 'center', min: isWide ? 5.6 : 6.3, w: maxLen((s) => s.lensSetup, 6) * 1.0 }
+    makeDef({
+      key: 'spot',
+      label: colLabels.spot || 'Spot',
+      align: 'left',
+      structuralMin: isWide ? 4.2 : 5.0,
+      dataLen: Math.max(4, dataMaxLen((s) => s.name)) + 2,
+      factor: 1.05
+    }),
+    makeDef({
+      key: 'location',
+      label: colLabels.location || 'Posición',
+      align: 'left',
+      structuralMin: isWide ? 7.0 : 7.7,
+      dataLen: dataMaxLen((s) => s.location),
+      factor: 1.0
+    }),
+    makeDef({
+      key: 'operator',
+      label: colLabels.operator || 'Operador',
+      align: 'left',
+      structuralMin: isWide ? 9.0 : 8.8,
+      dataLen: opMaxLen,
+      factor: 0.95
+    }),
+    makeDef({
+      key: 'fixture',
+      label: colLabels.fixture || 'Equipo',
+      align: 'left',
+      structuralMin: isWide ? 11.5 : 10.5,
+      dataLen: dataMaxLen((s) => s.fixtureModel),
+      factor: 1.05
+    }),
+    makeDef({
+      key: 'lens',
+      label: colLabels.lens || 'Óptica',
+      align: 'center',
+      structuralMin: isWide ? 5.6 : 6.0,
+      dataLen: dataMaxLen((s) => s.lensSetup),
+      factor: 1.0
+    })
   ];
   if (anyMods) {
-    defs.push({
-      key: 'mods',
-      label: colLabels.mods || 'Mod.',
-      align: 'center',
-      min: isWide ? 4.6 : 5.2,
-      w: maxLen((s) => (Array.isArray(s.modifiers) ? s.modifiers.filter((m) => m.enabled).map((m) => m.code).join(' ') : ''), 5) * 0.95
-    });
+    defs.push(
+      makeDef({
+        key: 'mods',
+        label: colLabels.mods || 'Mod.',
+        align: 'center',
+        structuralMin: isWide ? 4.6 : 5.0,
+        dataLen: dataMaxLen((s) =>
+          Array.isArray(s.modifiers)
+            ? s.modifiers.filter((m) => m.enabled).map((m) => m.code).join(' ')
+            : ''
+        ),
+        factor: 0.95
+      })
+    );
   }
   defs.push(
-    { key: 'throw', label: colLabels.throw || 'Tiro', align: 'center', min: isWide ? 4.0 : 4.7, w: maxLen((s) => s.throwDistance, 4) * 0.95 },
-    { key: 'trim', label: colLabels.trim || 'Alt.', align: 'center', min: isWide ? 4.2 : 4.9, w: maxLen((s) => s.trimHeight, 4) * 0.95 },
-    { key: 'angle', label: colLabels.angle || 'Áng.', align: 'center', min: isWide ? 3.8 : 4.2, w: maxLen((s) => s.beamAngle, 4) * 0.95 },
-    { key: 'power', label: colLabels.power || 'Energía', align: 'left', min: isWide ? 8.2 : 7.9, w: maxLen((s) => s.powerCircuit, 9) * 0.88 }
+    makeDef({
+      key: 'throw',
+      label: colLabels.throw || 'Tiro',
+      align: 'center',
+      structuralMin: isWide ? 4.0 : 4.5,
+      dataLen: dataMaxLen((s) => s.throwDistance),
+      factor: 0.95
+    }),
+    makeDef({
+      key: 'trim',
+      label: colLabels.trim || 'Alt.',
+      align: 'center',
+      structuralMin: isWide ? 4.0 : 4.5,
+      dataLen: dataMaxLen((s) => s.trimHeight),
+      factor: 0.95
+    }),
+    makeDef({
+      key: 'angle',
+      label: colLabels.angle || 'Áng.',
+      align: 'center',
+      structuralMin: isWide ? 3.8 : 4.2,
+      dataLen: dataMaxLen((s) => s.beamAngle),
+      factor: 0.95
+    }),
+    makeDef({
+      key: 'power',
+      label: colLabels.power || 'Energía',
+      align: 'left',
+      structuralMin: isWide ? 5.0 : 5.2,
+      dataLen: dataMaxLen((s) => s.powerCircuit),
+      factor: 0.9
+    })
   );
   if (anyDmx) {
-    defs.push({
-      key: 'dmx',
-      label: colLabels.dmx || 'DMX',
-      align: 'center',
-      min: isWide ? 5.4 : 5.8,
-      w: maxLen((s) => (s.dmxAddress && s.dmxAddress !== '—' ? s.dmxAddress : ''), 5) * 1.05
-    });
+    defs.push(
+      makeDef({
+        key: 'dmx',
+        label: colLabels.dmx || 'DMX',
+        align: 'center',
+        structuralMin: isWide ? 5.0 : 5.4,
+        dataLen: dataMaxLen((s) => (s.dmxAddress && s.dmxAddress !== '—' ? s.dmxAddress : '')),
+        factor: 1.05
+      })
+    );
   }
   if (anyComms) {
-    defs.push({
-      key: 'comms',
-      label: colLabels.comms || 'Comms',
-      align: 'left',
-      min: isWide ? 8.8 : 9.8,
-      w: maxLen((s) => s.intercomChannel, 7) * 0.92
-    });
+    defs.push(
+      makeDef({
+        key: 'comms',
+        label: colLabels.comms || 'Comms',
+        align: 'left',
+        structuralMin: isWide ? 7.8 : 8.5,
+        dataLen: dataMaxLen((s) => s.intercomChannel),
+        factor: 0.95
+      })
+    );
   }
   if (anyNotes) {
-    defs.push({
-      key: 'notes',
-      label: colLabels.notes || 'Notas de Cabina',
-      align: 'left',
-      min: isWide ? 10.5 : 10.1,
-      w: Math.min(32, maxLen((s) => s.boothNotes, 10)) * 0.86
+    defs.push(
+      makeDef({
+        key: 'notes',
+        label: colLabels.notes || 'Notas de Cabina',
+        align: 'left',
+        structuralMin: isWide ? 10.5 : 9.8,
+        dataLen: Math.min(32, dataMaxLen((s) => s.boothNotes)),
+        factor: 0.88,
+        allowWordWrap: true
+      })
+    );
+  }
+
+  // Clamp proportional minimums if an extreme narrow sheet exceeds 100%
+  const rawMinSum = defs.reduce((acc, d) => acc + d.min, 0);
+  if (rawMinSum > 100) {
+    const scaleFactor = 100 / rawMinSum;
+    defs.forEach((d) => {
+      d.min = Math.round(d.min * scaleFactor * 10) / 10;
     });
   }
 
@@ -888,6 +1012,8 @@ export function paginateCuesForPrint({
   paperSize = 'a4',
   orientation = 'landscape',
   marginPreset = 'normal',
+  bindingEdge = 'none',
+  isEnrichedFirst = false,
   fontScale = 'normal',
   docType = 'master',
   sectionFlow = 'keep_together',
@@ -902,9 +1028,9 @@ export function paginateCuesForPrint({
 
   const { baseUnits } = getPaperDimensions(paperSize, orientation);
   const marginFactor = marginPreset === 'wide' ? 0.92 : marginPreset === 'narrow' ? 1.06 : 1.0;
-  const maxUnits = baseUnits * marginFactor;
+  const maxUnits = Math.max(8, baseUnits * marginFactor - (bindingEdge === 'top' ? 1.0 : 0));
   const rowScale = fontScale === 'compact' ? 0.8 : fontScale === 'large' ? 1.28 : 1.0;
-  const firstHeaderCost = docType === 'individual' ? 3.8 : 2.4;
+  const firstHeaderCost = (docType === 'individual' ? 3.8 : 2.4) + (isEnrichedFirst ? 1.35 : 0);
   const runningHeaderCost = 1.55;
   const secHeaderCost = 0.95 * rowScale;
 

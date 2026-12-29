@@ -462,6 +462,10 @@ th:hover .col-resizer::after,
     padding: 0 !important;
   }
 
+  .print-pages-stack > * {
+    margin: 0 !important;
+  }
+
   .print-scale-outer,
   .print-scale-inner {
     transform: none !important;
@@ -475,10 +479,13 @@ th:hover .col-resizer::after,
   .print-page {
     box-shadow: none !important;
     border: none !important;
+    border-radius: 0 !important;
     margin: 0 !important;
     width: 100% !important;
     max-width: none !important;
-    min-height: 0 !important;
+    height: auto !important;
+    min-height: var(--spotcue-print-page-min-h, 0) !important;
+    overflow: visible !important;
     padding: 0 !important;
     background: #ffffff !important;
     color: #09090b !important;
@@ -488,13 +495,14 @@ th:hover .col-resizer::after,
     page-break-after: always;
   }
 
-  .print-page:last-child {
+  .print-pages-stack > .print-page:last-child {
     break-after: auto;
     page-break-after: auto;
   }
 
   .print-sheet-pad {
     padding: 0 !important;
+    overflow: visible !important;
   }
 
   .print-sheet-pad.print-bind-left {

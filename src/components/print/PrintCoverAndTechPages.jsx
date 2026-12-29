@@ -131,7 +131,8 @@ export function PrintCoverPage({
   activeScale = 1,
   dropTargetKey = '',
   widgetHandlers = {},
-  dataPreviewPage = 'cover'
+  dataPreviewPage = 'cover',
+  hiddenClass = ''
 }) {
   const te = (key, vars) => translateWithDict(lang, key, vars);
   const blocks = { ...DEFAULT_PRINT_COVER_BLOCKS, ...(coverBlocks || {}) };
@@ -182,7 +183,9 @@ export function PrintCoverPage({
       <div
         data-preview-kind={dataPreviewPage}
         style={sheetStyle}
-        className="print-page print-sheet-root mx-auto bg-white text-zinc-900 rounded-md shadow-2xl border border-zinc-300 overflow-hidden flex flex-col box-border"
+        className={`print-page print-sheet-root mx-auto bg-white text-zinc-900 rounded-md shadow-2xl border border-zinc-300 overflow-hidden flex flex-col box-border${
+          hiddenClass ? ` ${hiddenClass}` : ''
+        }`}
       >
         <div className="h-[5px] w-full shrink-0" style={{ backgroundColor: accentHex }} />
         <PrintBindingMarks
@@ -493,7 +496,9 @@ export function PrintCoverPage({
     <div
       data-preview-kind={dataPreviewPage}
       style={sheetStyle}
-      className="print-page print-sheet-root mx-auto bg-white text-zinc-900 rounded-md shadow-2xl border border-zinc-300 overflow-hidden flex flex-col box-border"
+      className={`print-page print-sheet-root mx-auto bg-white text-zinc-900 rounded-md shadow-2xl border border-zinc-300 overflow-hidden flex flex-col box-border${
+        hiddenClass ? ` ${hiddenClass}` : ''
+      }`}
     >
       <div className="h-[5px] w-full shrink-0" style={{ backgroundColor: accentHex }} />
       <PrintBindingMarks
@@ -595,7 +600,8 @@ export function PrintCastSheetPage({
   versionLabel = 'v1.0',
   todayStr = '',
   pageNum = 2,
-  totalPages = 1
+  totalPages = 1,
+  hiddenClass = ''
 }) {
   const te = (key, vars) => translateWithDict(lang, key, vars);
   const characters = project.characters || [];
@@ -604,7 +610,6 @@ export function PrintCastSheetPage({
 
   const sheetStyle = {
     width: `${paperDims.widthPx}px`,
-    height: `${paperDims.heightPx}px`,
     minHeight: `${paperDims.heightPx}px`,
     position: 'relative'
   };
@@ -627,7 +632,9 @@ export function PrintCastSheetPage({
     <div
       data-preview-kind="cover"
       style={sheetStyle}
-      className="print-page print-sheet-root mx-auto bg-white text-zinc-900 rounded-md shadow-2xl border border-zinc-300 overflow-hidden flex flex-col box-border"
+      className={`print-page print-sheet-root mx-auto bg-white text-zinc-900 rounded-md shadow-2xl border border-zinc-300 flex flex-col box-border${
+        hiddenClass ? ` ${hiddenClass}` : ''
+      }`}
     >
       <div
         className="h-[4px] w-full shrink-0"
@@ -642,7 +649,7 @@ export function PrintCastSheetPage({
         style={padStyle}
         className={`print-sheet-pad ${bindCls} flex-1 flex flex-col justify-between box-border`}
       >
-        <div className="space-y-4">
+        <div className="space-y-4 shrink-0">
           <PrintRunningHeader
             project={project}
             subtitle={te('print.castSheetSubtitle', { count: characters.length })}
@@ -746,7 +753,8 @@ export function PrintTechSheetPage({
   dropTargetKey = '',
   widgetHandlers = {},
   pageNum = 1,
-  totalPages = 1
+  totalPages = 1,
+  hiddenClass = ''
 }) {
   const te = (key, vars) => translateWithDict(lang, key, vars);
   const blocks = { ...DEFAULT_PRINT_TECH_BLOCKS, ...(techBlocks || {}) };
@@ -780,13 +788,15 @@ export function PrintTechSheetPage({
     power: te('print.colPower'),
     dmx: te('print.colDmx'),
     comms: te('print.colComms'),
-    notes: te('print.colBoothNotes')
+    notes: te('print.colBoothNotes'),
+    unassigned: te('print.unassignedOp')
   };
 
+  const tableWidthPx = Math.max(240, paperDims.widthPx - pad.left - pad.right);
   const fixtureCols = buildFixtureColsSpec(
     spots,
     isWide,
-    { anyMods, anyDmx, anyComms, anyNotes, customWidths: fixtureColWidths },
+    { anyMods, anyDmx, anyComms, anyNotes, customWidths: fixtureColWidths, tableWidthPx },
     opNameById,
     colLabels
   );
@@ -800,8 +810,8 @@ export function PrintTechSheetPage({
     const tableW = Math.max(200, table.getBoundingClientRect().width / scale);
     const startX = e.clientX;
     const baseWidths = fixtureCols.map((c) => c.width);
-    const minL = 3.2;
-    const minR = 3.2;
+    const minL = Math.max(3.5, fixtureCols[colIdx]?.min || 3.5);
+    const minR = Math.max(3.5, fixtureCols[colIdx + 1]?.min || 3.5);
     const handleEl = e.currentTarget;
     handleEl.classList.add('is-resizing');
 
@@ -880,7 +890,6 @@ export function PrintTechSheetPage({
 
   const sheetStyle = {
     width: `${paperDims.widthPx}px`,
-    height: `${paperDims.heightPx}px`,
     minHeight: `${paperDims.heightPx}px`,
     position: 'relative'
   };
@@ -908,15 +917,25 @@ export function PrintTechSheetPage({
               ))}
             </colgroup>
             <thead>
-              <tr className="bg-[#eef2f6] border-b-[1.5px] border-zinc-800 text-zinc-800 text-[7px] uppercase tracking-[0.09em]">
+              <tr
+                className={`bg-[#eef2f6] border-b-[1.5px] border-zinc-800 text-zinc-800 text-[7px] uppercase ${
+                  isWide ? 'tracking-[0.08em]' : 'tracking-[0.05em]'
+                }`}
+              >
                 {fixtureCols.map((c, idx) => (
                   <th
                     key={`th-${c.key}`}
-                    className={`relative px-1.5 py-1.5 font-extrabold border-r border-zinc-200/80 last:border-r-0 ${
-                      c.align === 'center' ? 'text-center' : 'text-left'
-                    }`}
+                    className={`relative py-1.5 font-extrabold border-r border-zinc-200/80 last:border-r-0 ${
+                      isWide ? 'px-1.5' : 'px-1'
+                    } ${c.align === 'center' ? 'text-center' : 'text-left'}`}
                   >
-                    <span className="truncate block">{c.label}</span>
+                    <span
+                      className={`block ${
+                        c.key === 'notes' ? 'leading-tight break-words' : 'whitespace-nowrap'
+                      }`}
+                    >
+                      {c.label}
+                    </span>
                     {idx < fixtureCols.length - 1 && onChangeFixtureColWidths && (
                       <div
                         className="col-resizer no-print"
@@ -1311,7 +1330,9 @@ export function PrintTechSheetPage({
     <div
       data-preview-kind="tech"
       style={sheetStyle}
-      className="print-page print-sheet-root mx-auto bg-white text-zinc-900 rounded-md shadow-2xl border border-zinc-300 overflow-hidden flex flex-col box-border"
+      className={`print-page print-sheet-root mx-auto bg-white text-zinc-900 rounded-md shadow-2xl border border-zinc-300 flex flex-col box-border${
+        hiddenClass ? ` ${hiddenClass}` : ''
+      }`}
     >
       <div className="h-[4px] w-full shrink-0" style={{ backgroundColor: accentHex }} />
       <PrintBindingMarks
@@ -1321,9 +1342,9 @@ export function PrintTechSheetPage({
       />
       <div
         style={padStyle}
-        className={`print-sheet-pad ${bindCls} flex-1 flex flex-col justify-between gap-3 box-border overflow-hidden`}
+        className={`print-sheet-pad ${bindCls} flex-1 flex flex-col justify-between gap-3 box-border`}
       >
-        <div className="space-y-3.5 min-h-0">
+        <div className="space-y-3.5 shrink-0">
           <PrintRunningHeader
             project={project}
             subtitle={subtitle}

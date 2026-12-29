@@ -519,7 +519,31 @@ function groupSpotItems(items, allSpotsCount, opById, opts, lang) {
       (k) => new Set(buckets.map((b) => String(b.items[0].fields[k] || ''))).size > 1
     );
 
-    if (diffKeys.length <= 2) {
+    if (diffKeys.length === 0) {
+      const allSpots = buckets.flatMap((b) => b.items.map((x) => x.spot));
+      const common = {};
+      compKeys.forEach((k) => {
+        const val = buckets[0].items[0].fields[k];
+        if (val) common[k] = val;
+        if (k === 'color' && buckets[0].items[0].fields.colorObj) {
+          common.colorObj = buckets[0].items[0].fields.colorObj;
+        }
+      });
+      if (
+        buckets.every((b) => b.items[0].fields.targetRef === buckets[0].items[0].fields.targetRef) &&
+        buckets[0].items[0].fields.targetRef
+      ) {
+        common.targetRef = buckets[0].items[0].fields.targetRef;
+      }
+      finalGroups.push({
+        spots: allSpots,
+        label: formatSpotGroupLabel(allSpots, allSpotsCount, opById, opts.spotLabelMode, lang),
+        cmd,
+        forCueNum,
+        common,
+        diffs: null
+      });
+    } else if (diffKeys.length <= 2) {
       const allSpots = buckets.flatMap((b) => b.items.map((x) => x.spot));
       const common = {};
       compKeys.forEach((k) => {
@@ -538,7 +562,7 @@ function groupSpotItems(items, allSpotsCount, opById, opts, lang) {
         common.targetRef = buckets[0].items[0].fields.targetRef;
       }
 
-      const diffs = buckets.map((b) => {
+      const rawDiffs = buckets.map((b) => {
         const dSpots = b.items.map((x) => x.spot);
         const dFields = {};
         diffKeys.forEach((k) => {
@@ -553,6 +577,9 @@ function groupSpotItems(items, allSpotsCount, opById, opts, lang) {
           fields: dFields
         };
       });
+      const nonEmptyDiffs = rawDiffs.filter((d) =>
+        Object.keys(d.fields).some((k) => k !== 'colorObj' && Boolean(d.fields[k]))
+      );
 
       finalGroups.push({
         spots: allSpots,
@@ -560,7 +587,7 @@ function groupSpotItems(items, allSpotsCount, opById, opts, lang) {
         cmd,
         forCueNum,
         common,
-        diffs
+        diffs: nonEmptyDiffs.length > 0 ? nonEmptyDiffs : null
       });
     } else {
       buckets.forEach((b) => {
@@ -621,12 +648,15 @@ function buildSpokenLine1(ev, opts, lang) {
 
     if (g.diffs && g.diffs.length > 0) {
       g.diffs.forEach((d) => {
-        parts.push(d.label);
+        const diffTokens = [];
         Object.entries(d.fields).forEach(([dk, dv]) => {
           if (dk === 'colorObj' || !line1Keys.includes(dk)) return;
-          if (dk === 'color' && d.fields.colorObj) parts.push(d.fields.colorObj.text);
-          else if (dv) parts.push(String(dv));
+          if (dk === 'color' && d.fields.colorObj) diffTokens.push(d.fields.colorObj.text);
+          else if (dv) diffTokens.push(String(dv));
         });
+        if (diffTokens.length > 0) {
+          parts.push(d.label, ...diffTokens);
+        }
       });
     }
     return parts.filter(Boolean).join(' ');
@@ -724,10 +754,12 @@ export function buildCallingScript({
   const manualStandbyMap = new Map();
   const events = [];
   let prevCueSec = null;
+  let lastKnownCueSec = -1;
   let prevSecId = null;
 
   cues.forEach((cue, cueIdx) => {
     const cueSec = parseTimecodeToSeconds(cue.timecode);
+    const untimedRank = cueSec === null ? 1 : 0;
     const secObj = sectionById.get(cue.sectionId);
     const secTitle = secObj?.title || '';
     const isSectionStart = cue.sectionId !== prevSecId;
@@ -751,7 +783,10 @@ export function buildCallingScript({
     });
 
     if (activeEntries.length + manualStandbyEntries.length === 0) {
-      prevCueSec = cueSec;
+      if (cueSec !== null) {
+        prevCueSec = cueSec;
+        lastKnownCueSec = cueSec;
+      }
       prevSecId = cue.sectionId;
       return;
     }
@@ -775,39 +810,42 @@ export function buildCallingScript({
         opts.spotLabelMode,
         lang
       );
-      events.push(
-        applyTimingWithReading(
-          {
-            id: `warn-${cue.id}`,
-            type: 'warning',
-            cueId: cue.id,
-            cueNum: cue.num,
-            cueIdx,
-            sectionId: cue.sectionId,
-            sectionTitle: secTitle,
-            sectionPageBreakBefore: Boolean(secObj?.pageBreakBefore),
-            cuePageBreakBefore: Boolean(cue.pageBreakBefore),
-            isSectionStart,
-            timeSec: null,
-            targetTimeSec: null,
-            cueTimeSec: cueSec,
-            timeMode: cue.timeMode || 'tc',
-            leadSec: opts.warningLeadSec,
-            isVisual: false,
-            flag: cue.flag || '',
-            lxQ: cue.lxQ || '',
-            trigger: cue.trigger || '',
-            cueNotes: '',
-            spotLabel: warnLabel,
-            spots: warnSpots,
-            groups: [],
-            textHint: `${calling.warnPrefix}: ${warnLabel} · ${calling.warnNextCue} ${cue.num}`,
-            sortOrder: cueIdx * 10 - 2
-          },
-          opts,
-          lang
-        )
+      const warnEv = applyTimingWithReading(
+        {
+          id: `warn-${cue.id}`,
+          type: 'warning',
+          cueId: cue.id,
+          cueNum: cue.num,
+          cueIdx,
+          sectionId: cue.sectionId,
+          sectionTitle: secTitle,
+          sectionPageBreakBefore: Boolean(secObj?.pageBreakBefore),
+          cuePageBreakBefore: Boolean(cue.pageBreakBefore),
+          isSectionStart,
+          timeSec: null,
+          targetTimeSec: null,
+          cueTimeSec: cueSec,
+          timeMode: cue.timeMode || 'tc',
+          leadSec: cueSec === null ? 0 : opts.warningLeadSec,
+          isVisual: false,
+          flag: cue.flag || '',
+          lxQ: cue.lxQ || '',
+          trigger: cue.trigger || '',
+          cueNotes: '',
+          spotLabel: warnLabel,
+          spots: warnSpots,
+          groups: [],
+          textHint: `${calling.warnPrefix}: ${warnLabel} · ${calling.warnNextCue} ${cue.num}`,
+          sortOrder: cueIdx * 10 - 2
+        },
+        opts,
+        lang
       );
+      events.push({
+        ...warnEv,
+        _sortTime: warnEv.timeSec !== null ? warnEv.timeSec : lastKnownCueSec,
+        _untimedRank: untimedRank
+      });
     }
 
     if (opts.standbyEnabled && activeEntries.length > 0) {
@@ -832,37 +870,40 @@ export function buildCallingScript({
           cmd: cell.cmd,
           fields: extractActionFields(spot, cell, opts, formatCtx, false)
         }));
-        events.push(
-          applyTimingWithReading(
-            {
-              id: `stby-auto-${cue.id}`,
-              type: 'standby',
-              cueId: cue.id,
-              cueNum: cue.num,
-              cueIdx,
-              sectionId: cue.sectionId,
-              sectionTitle: secTitle,
-              sectionPageBreakBefore: Boolean(secObj?.pageBreakBefore),
-              cuePageBreakBefore: Boolean(cue.pageBreakBefore),
-              isSectionStart,
-              timeSec: null,
-              targetTimeSec: null,
-              cueTimeSec: cueSec,
-              timeMode: cue.timeMode || 'tc',
-              leadSec: opts.standbyLeadSec,
-              isVisual: Boolean(cue.isVisual),
-              flag: cue.flag || '',
-              lxQ: cue.lxQ || '',
-              trigger: cue.trigger || '',
-              cueNotes: '',
-              spots: neededForAutoStb.map((e) => e.spot),
-              groups: groupSpotItems(stbItems, allSpotsCount, opById, opts, lang),
-              sortOrder: cueIdx * 10 - 1
-            },
-            opts,
-            lang
-          )
+        const stbEv = applyTimingWithReading(
+          {
+            id: `stby-auto-${cue.id}`,
+            type: 'standby',
+            cueId: cue.id,
+            cueNum: cue.num,
+            cueIdx,
+            sectionId: cue.sectionId,
+            sectionTitle: secTitle,
+            sectionPageBreakBefore: Boolean(secObj?.pageBreakBefore),
+            cuePageBreakBefore: Boolean(cue.pageBreakBefore),
+            isSectionStart,
+            timeSec: null,
+            targetTimeSec: null,
+            cueTimeSec: cueSec,
+            timeMode: cue.timeMode || 'tc',
+            leadSec: cueSec === null ? 0 : opts.standbyLeadSec,
+            isVisual: Boolean(cue.isVisual),
+            flag: cue.flag || '',
+            lxQ: cue.lxQ || '',
+            trigger: cue.trigger || '',
+            cueNotes: '',
+            spots: neededForAutoStb.map((e) => e.spot),
+            groups: groupSpotItems(stbItems, allSpotsCount, opById, opts, lang),
+            sortOrder: cueIdx * 10 - 1
+          },
+          opts,
+          lang
         );
+        events.push({
+          ...stbEv,
+          _sortTime: stbEv.timeSec !== null ? stbEv.timeSec : lastKnownCueSec,
+          _untimedRank: untimedRank
+        });
       }
     }
 
@@ -939,7 +980,9 @@ export function buildCallingScript({
               };
           return { spot: sp, snap };
         }),
-        sortOrder: cueIdx * 10
+        sortOrder: cueIdx * 10,
+        _sortTime: cueSec !== null ? cueSec : lastKnownCueSec,
+        _untimedRank: untimedRank
       });
     } else if (trailingStandbyGroups.length > 0) {
       events.push({
@@ -968,11 +1011,16 @@ export function buildCallingScript({
         cueNotes: '',
         spots: manualStandbyEntries.map((e) => e.spot),
         groups: trailingStandbyGroups,
-        sortOrder: cueIdx * 10
+        sortOrder: cueIdx * 10,
+        _sortTime: cueSec !== null ? cueSec : lastKnownCueSec,
+        _untimedRank: untimedRank
       });
     }
 
-    prevCueSec = cueSec;
+    if (cueSec !== null) {
+      prevCueSec = cueSec;
+      lastKnownCueSec = cueSec;
+    }
     prevSecId = cue.sectionId;
   });
 
@@ -980,9 +1028,15 @@ export function buildCallingScript({
   if (opts.timelineMode === 'interleaved' && hasAnyTc) {
     const typePriority = { warning: 0, standby: 1, go: 2 };
     events.sort((a, b) => {
-      const ta = a.timeSec ?? a.cueTimeSec ?? 999999;
-      const tb = b.timeSec ?? b.cueTimeSec ?? 999999;
-      if (ta !== tb) return ta - tb;
+      if (a._sortTime !== b._sortTime) return a._sortTime - b._sortTime;
+      if (a._untimedRank !== b._untimedRank) return a._untimedRank - b._untimedRank;
+      if (a._untimedRank === 1) {
+        if (a.cueIdx !== b.cueIdx) return a.cueIdx - b.cueIdx;
+        if (typePriority[a.type] !== typePriority[b.type]) {
+          return typePriority[a.type] - typePriority[b.type];
+        }
+        return a.sortOrder - b.sortOrder;
+      }
       if (typePriority[a.type] !== typePriority[b.type]) {
         return typePriority[a.type] - typePriority[b.type];
       }
@@ -991,6 +1045,11 @@ export function buildCallingScript({
   } else {
     events.sort((a, b) => a.sortOrder - b.sortOrder);
   }
+
+  events.forEach((ev) => {
+    delete ev._sortTime;
+    delete ev._untimedRank;
+  });
 
   let warnings = 0;
   let standbys = 0;
@@ -1030,47 +1089,200 @@ export function paginateCallingScriptEvents({
   isEnrichedFirst = false
 }) {
   const opts = normalizeCallingOptions(options);
-  const { paperDims, pad } = computeLayoutMetrics(
+  const { paperDims, pad, usableW } = computeLayoutMetrics(
     paperSize,
     orientation,
     marginPreset,
     bindingEdge
   );
-  // Reserve space for top accent bar (4), header (~44), table thead (~28), footer (~30), end marker buffer (~22)
-  const baseUsableH = Math.max(220, paperDims.heightPx - pad.top - padsBottomSafe(pad) - 44 - 30 - 28 - 26);
-  const firstPageUsableH = isEnrichedFirst ? Math.max(180, baseUsableH - 38) : baseUsableH;
 
-  const scale = fontScale === 'compact' ? 0.84 : fontScale === 'large' ? 1.24 : 1.0;
-  const secHeaderH = 29 * scale;
-  const line2Enabled = getEnabledFieldKeys(opts, 2).length > 0;
-  const showL2OnGo = line2Enabled && !(opts.goStyle === 'concise' && opts.standbyEnabled);
-  const globalColChars = orientation === 'landscape' ? 32 : 26;
+  const scale = fontScale === 'compact' ? 0.88 : fontScale === 'large' ? 1.2 : 1.0;
+  const lineH = fontScale === 'compact' ? 12.2 : fontScale === 'large' ? 16.0 : 13.6;
+  const rowPadV = fontScale === 'compact' ? 9 : fontScale === 'large' ? 17 : 13;
+  const secHeaderH = fontScale === 'compact' ? 24 : fontScale === 'large' ? 35 : 29;
+  const theadH = Math.round(28 * scale);
+
+  const hasAnyTc = events.some((e) => e.timeSec !== null);
+  const noTcBannerH = hasAnyTc ? 0 : 34;
+
+  // Exact vertical budget matching @media print:
+  // top accent (4) + pad.top + pad.bottom + header (38) + mt-2.5 (10) + thead + gap-2.5 (10) + footer (25) + safety/end-of-script buffer (44)
+  const baseUsableH = Math.max(
+    220,
+    paperDims.heightPx - pad.top - padsBottomSafe(pad) - 4 - 38 - 10 - theadH - 10 - 25 - 44
+  );
+  const firstPageUsableH = Math.max(
+    180,
+    baseUsableH - (isEnrichedFirst ? 48 : 0) - noTcBannerH
+  );
+
+  const line1Keys = getEnabledFieldKeys(opts, 1);
+  const line2Keys = getEnabledFieldKeys(opts, 2);
+  const showL2OnGo = line2Keys.length > 0 && !(opts.goStyle === 'concise' && opts.standbyEnabled);
+
+  const checkColW = opts.showCheckboxes ? 26 : 0;
+  const timeColW = orientation === 'landscape' ? 224 : 192;
+  const callColW = 78;
+  const qColW = 42;
+  const scriptColW = Math.max(180, usableW - checkColW - qColW - timeColW - callColW);
+
+  const timeCharsPerLine = Math.max(
+    16,
+    Math.floor((timeColW - 18) / (fontScale === 'compact' ? 4.8 : fontScale === 'large' ? 6.2 : 5.3))
+  );
+  const scriptCharsPerLine = Math.max(
+    28,
+    Math.floor((scriptColW - 18) / (fontScale === 'compact' ? 4.9 : fontScale === 'large' ? 6.3 : 5.4))
+  );
+  const secCharsPerLine = Math.max(18, Math.floor((timeColW - 18) / 4.8));
+
+  const estimateWrappedLines = (str, charsPerLine) => {
+    const clean = String(str || '').trim();
+    if (!clean) return 0;
+    return clean
+      .split(/\r?\n/)
+      .reduce((acc, part) => acc + Math.max(1, Math.ceil(part.trim().length / charsPerLine)), 0);
+  };
+
+  const estimateGroupHeight = (grp, allowL2, countdownSec) => {
+    const l1TextParts = [grp.label || 'FS 1', `  [${String(grp.cmd || '').replace(/_/g, ' ')}]`];
+    line1Keys.forEach((k) => {
+      if (k === 'target') {
+        if (grp.common?.target) l1TextParts.push(grp.common.target);
+        else if (grp.common?.targetRef) l1TextParts.push(`(${grp.common.targetRef})`);
+      } else if (k === 'color' && grp.common?.colorObj?.text) {
+        l1TextParts.push(`[] ${grp.common.colorObj.text}`);
+      } else if (k === 'time' && grp.common?.time) {
+        l1TextParts.push(`in ${grp.common.time}`);
+      } else if (grp.common?.[k]) {
+        l1TextParts.push(String(grp.common[k]));
+      }
+    });
+    if (opts.speakCountdown && countdownSec > 0) {
+      l1TextParts.push(`in ${countdownSec} seconds`);
+    }
+    const l1Str = l1TextParts.join(' · ');
+    const l1Lines = Math.max(1, estimateWrappedLines(l1Str, scriptCharsPerLine));
+    // Badges and bold spot/target names slightly widen Line 1
+    let h = l1Lines * (lineH + 1.2) + 2;
+
+    const visibleDiffs = (grp.diffs || []).filter((d) =>
+      [...line1Keys, ...(allowL2 ? line2Keys : [])].some((k) =>
+        k === 'color' ? Boolean(d.fields?.colorObj) : Boolean(d.fields?.[k])
+      )
+    );
+    if (visibleDiffs.length > 0) {
+      const diffStr = visibleDiffs
+        .map((d) => {
+          const vals = [];
+          [...line1Keys, ...(allowL2 ? line2Keys : [])].forEach((k) => {
+            if (k === 'color' && d.fields?.colorObj?.text) vals.push(`[] ${d.fields.colorObj.text}`);
+            else if (k === 'time' && d.fields?.time) vals.push(`in ${d.fields.time}`);
+            else if (k === 'target' && d.fields?.target) vals.push(d.fields.target);
+            else if (k !== 'color' && d.fields?.[k]) vals.push(String(d.fields[k]));
+          });
+          return `${d.label}: ${vals.join(' · ')}`;
+        })
+        .join('  |  ');
+      const dLines = Math.max(1, estimateWrappedLines(diffStr, scriptCharsPerLine - 4));
+      h += 2.5 + dLines * (lineH * 0.96);
+    }
+
+    if (allowL2) {
+      const l2Parts = [];
+      line2Keys.forEach((k) => {
+        if (k === 'target') {
+          if (grp.common?.target) l2Parts.push(grp.common.target);
+          else if (grp.common?.targetRef) l2Parts.push(`(${grp.common.targetRef})`);
+        } else if (k === 'color' && grp.common?.colorObj?.text) {
+          l2Parts.push(`[] ${grp.common.colorObj.text}`);
+        } else if (k === 'time' && grp.common?.time) {
+          l2Parts.push(`in ${grp.common.time}`);
+        } else if (grp.common?.[k]) {
+          l2Parts.push(String(grp.common[k]));
+        }
+      });
+      if (l2Parts.length > 0) {
+        const l2Lines = Math.max(1, estimateWrappedLines(l2Parts.join(' · '), scriptCharsPerLine + 2));
+        h += 2.5 + l2Lines * (lineH * 0.92);
+      }
+    }
+
+    return h;
+  };
 
   const estimateEventH = (ev) => {
-    if (ev.type === 'warning') return 30 * scale;
-    const gCount = Math.max(1, (ev.groups || []).length);
-    const hasDiffs = (ev.groups || []).some((g) => g.diffs && g.diffs.length > 0);
-    if (ev.type === 'standby') {
-      return (
-        (16 +
-          gCount * (22 + (line2Enabled ? 15 : 0) + (hasDiffs ? 18 : 0)) +
-          (gCount > 1 ? (gCount - 1) * 6 : 0)) *
-        scale
-      );
+    const hasSubClock = ev.timeSec !== null && (ev.leadSec > 0 || ev.timeMode === 'rel');
+    const lookaheadLines =
+      ev.isCrossSectionLookahead && ev.sectionTitle
+        ? estimateWrappedLines(`→ ${ev.sectionTitle}`, secCharsPerLine)
+        : 0;
+
+    if (ev.type === 'warning') {
+      const leftH =
+        rowPadV +
+        lineH +
+        (hasSubClock ? lineH * 0.85 : 0) +
+        (lookaheadLines > 0 ? 3 + lookaheadLines * (lineH * 0.82) : 0);
+      const warnStr = `${ev.textHint || ''}${opts.speakCountdown && ev.leadSec > 0 ? ` · in ${ev.leadSec} seconds` : ''}`;
+      const rightH = rowPadV + Math.max(1, estimateWrappedLines(warnStr, scriptCharsPerLine)) * lineH + 2;
+      return Math.ceil(Math.max(leftH, rightH, 30 * scale) + 1);
     }
+
+    if (ev.type === 'standby') {
+      // Budget trigger height for every standby in case it lands last on a page separated from its GO
+      const stbTrigLines =
+        opts.showTrigger && ev.trigger
+          ? estimateWrappedLines(`On Cue ${ev.cueNum} · ${ev.trigger}`, timeCharsPerLine + 3)
+          : 0;
+      const leftH =
+        rowPadV +
+        lineH +
+        (hasSubClock ? lineH * 0.85 : 0) +
+        (stbTrigLines > 0 ? 3 + stbTrigLines * (lineH * 0.88) : 0) +
+        (lookaheadLines > 0 ? 3 + lookaheadLines * (lineH * 0.82) : 0);
+
+      const groups = ev.groups || [];
+      const allowL2 = line2Keys.length > 0;
+      const rightBody =
+        groups.reduce((acc, g) => acc + estimateGroupHeight(g, allowL2, ev.leadSec), 0) +
+        Math.max(0, groups.length - 1) * 6;
+      const rightH = rowPadV + rightBody;
+      return Math.ceil(Math.max(leftH, rightH, 30 * scale) + 1);
+    }
+
+    // GO event (+ optional trailingStandbyGroups rowSpan={2})
     const trigLines =
-      opts.showTrigger && ev.trigger ? Math.ceil(String(ev.trigger).length / globalColChars) : 0;
+      opts.showTrigger && ev.trigger
+        ? estimateWrappedLines(ev.trigger, timeCharsPerLine)
+        : 0;
     const noteLines =
-      opts.showCueNotes && ev.cueNotes ? Math.ceil(String(ev.cueNotes).length / globalColChars) : 0;
-    const leftGlobalH =
-      26 + (trigLines > 0 ? 4 + trigLines * 14 : 0) + (noteLines > 0 ? 6 + noteLines * 13 : 0);
-    const rightScriptH =
-      16 +
-      gCount * (22 + (showL2OnGo ? 15 : 0) + (hasDiffs ? 18 : 0)) +
-      (gCount > 1 ? (gCount - 1) * 6 : 0);
-    const trCount = (ev.trailingStandbyGroups || []).length;
-    const trH = trCount > 0 ? 14 + trCount * (22 + (line2Enabled ? 15 : 0)) : 0;
-    return Math.max(leftGlobalH, rightScriptH) * scale + trH * scale;
+      opts.showCueNotes && ev.cueNotes
+        ? estimateWrappedLines(ev.cueNotes, timeCharsPerLine + 1)
+        : 0;
+    const clockBaseH = ev.timeSec !== null ? lineH + (ev.timeMode === 'rel' ? lineH * 0.78 : 0) : lineH;
+    const leftH =
+      rowPadV +
+      clockBaseH +
+      (trigLines > 0 ? 4 + trigLines * (lineH * 0.96) : 0) +
+      (noteLines > 0 ? 6 + noteLines * (lineH * 0.9) : 0);
+
+    const groups = ev.groups || [];
+    const rightBody =
+      groups.reduce((acc, g) => acc + estimateGroupHeight(g, showL2OnGo, 0), 0) +
+      Math.max(0, groups.length - 1) * 6;
+    const rightH = rowPadV + rightBody;
+
+    let totalH = Math.max(leftH, rightH, 30 * scale) + 1;
+    const trGroups = ev.trailingStandbyGroups || [];
+    if (trGroups.length > 0) {
+      const trBody =
+        trGroups.reduce((acc, g) => acc + estimateGroupHeight(g, line2Keys.length > 0, 0), 0) +
+        Math.max(0, trGroups.length - 1) * 4;
+      const trBadgeMinH = 34 * scale;
+      totalH += Math.max(rowPadV + trBody, trBadgeMinH) + 1;
+    }
+    return Math.ceil(totalH);
   };
 
   const blocks = [];
