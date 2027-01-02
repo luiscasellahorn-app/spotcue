@@ -27,11 +27,20 @@ const VALID_UI_VIEWS = new Set([
   'print',
   'versions',
   'preferences',
-  'userDefaults',
-  'backups',
-  'account',
   'import'
 ]);
+
+const LEGACY_UI_VIEW_MAP = {
+  account: 'preferences',
+  userDefaults: 'preferences',
+  backups: 'projects'
+};
+
+function normalizeUiView(rawView) {
+  if (typeof rawView !== 'string') return null;
+  const mapped = LEGACY_UI_VIEW_MAP[rawView] || rawView;
+  return VALID_UI_VIEWS.has(mapped) ? mapped : null;
+}
 
 const VALID_SHEET_MODES = new Set(['table', 'timeline']);
 const VALID_FOLLOWSPOTS_TABS = new Set(['spots', 'crew']);
@@ -45,7 +54,7 @@ export function loadUiNavState() {
     const parsed = JSON.parse(raw);
     if (!parsed || typeof parsed !== 'object') return fallback;
     return {
-      activeView: VALID_UI_VIEWS.has(parsed.activeView) ? parsed.activeView : null,
+      activeView: normalizeUiView(parsed.activeView),
       sheetViewMode: VALID_SHEET_MODES.has(parsed.sheetViewMode) ? parsed.sheetViewMode : 'table',
       followspotsTab: VALID_FOLLOWSPOTS_TABS.has(parsed.followspotsTab)
         ? parsed.followspotsTab
@@ -61,8 +70,9 @@ export function saveUiNavState(patch = {}) {
   try {
     const current = loadUiNavState();
     const next = { ...current };
-    if (patch.activeView !== undefined && VALID_UI_VIEWS.has(patch.activeView)) {
-      next.activeView = patch.activeView;
+    if (patch.activeView !== undefined) {
+      const normalized = normalizeUiView(patch.activeView);
+      if (normalized) next.activeView = normalized;
     }
     if (patch.sheetViewMode !== undefined && VALID_SHEET_MODES.has(patch.sheetViewMode)) {
       next.sheetViewMode = patch.sheetViewMode;

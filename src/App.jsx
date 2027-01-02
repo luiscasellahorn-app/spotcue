@@ -58,9 +58,6 @@ import CastConfigView from './components/cast/CastConfigView.jsx';
 import PrintExportView from './components/print/PrintExportView.jsx';
 import ShowSettingsView from './components/views/ShowSettingsView.jsx';
 import PreferencesView from './components/views/PreferencesView.jsx';
-import UserDefaultsView from './components/views/UserDefaultsView.jsx';
-import BackupsView from './components/views/BackupsView.jsx';
-import AccountView from './components/views/AccountView.jsx';
 import {
   resolveDefaultPresets,
   buildFollowspotFromPresets
@@ -77,14 +74,7 @@ import {
 } from './utils/importBuilder.js';
 
 const MAX_UNDO_STEPS = 30;
-const PROJECT_FREE_VIEWS = new Set([
-  'projects',
-  'import',
-  'preferences',
-  'userDefaults',
-  'backups',
-  'account'
-]);
+const PROJECT_FREE_VIEWS = new Set(['projects', 'import', 'preferences']);
 
 function isTypingElement(target) {
   if (!target) return false;
@@ -124,9 +114,11 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
   const [previewVersionId, setPreviewVersionId] = useState(null);
   const [saveModalOpen, setSaveModalOpen] = useState(false);
   const [newProjectModalOpen, setNewProjectModalOpen] = useState(false);
+  const [openProjectsBackups, setOpenProjectsBackups] = useState(false);
   const [sealModalState, setSealModalState] = useState({
     open: false,
     exportLabel: '',
+    actionKind: 'print',
     onConfirmed: null
   });
 
@@ -344,13 +336,17 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
     }
   }, [effectiveProject, visibleSpotIds]);
 
-  const requestSealAndExport = useCallback((exportLabel, actionCallback) => {
-    setSealModalState({
-      open: true,
-      exportLabel,
-      onConfirmed: actionCallback
-    });
-  }, []);
+  const requestSealAndExport = useCallback(
+    (exportLabel, actionCallback, actionKind = 'print') => {
+      setSealModalState({
+        open: true,
+        exportLabel,
+        actionKind,
+        onConfirmed: actionCallback
+      });
+    },
+    []
+  );
 
   // Global Keyboard Shortcuts (Section 12)
   useEffect(() => {
@@ -367,7 +363,12 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
           return;
         }
         if (sealModalState.open) {
-          setSealModalState({ open: false, exportLabel: '', onConfirmed: null });
+          setSealModalState({
+            open: false,
+            exportLabel: '',
+            actionKind: 'print',
+            onConfirmed: null
+          });
           return;
         }
         if (
@@ -398,8 +399,10 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
           if (activeView !== 'print') {
             setActiveView('print');
           } else if (!saveModalOpen && !newProjectModalOpen && !sealModalState.open) {
-            requestSealAndExport(t('print.printPdf'), () =>
-              setTimeout(() => window.print(), 90)
+            requestSealAndExport(
+              t('print.printPdf'),
+              () => setTimeout(() => window.print(), 90),
+              'print'
             );
           }
         }
@@ -540,10 +543,20 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
     setActiveView('cuesheet');
   };
 
-  const handleCreateProject = ({ title, venue, folder, logoText, logoColor, logoImage = '', spotCount }) => {
+  const handleCreateProject = ({
+    title,
+    venue,
+    folder,
+    logoText,
+    logoColor,
+    logoImage = '',
+    productionLogo = '',
+    spotCount
+  }) => {
     const userDef = workspace.appPreferences?.userDefaults || null;
     const presets = resolveDefaultPresets(userDef);
-    const spots = Array.from({ length: spotCount }, (_, i) =>
+    const safeSpotCount = Math.max(1, Math.min(12, Number(spotCount) || presets.newShow.spotCount || 4));
+    const spots = Array.from({ length: safeSpotCount }, (_, i) =>
       buildFollowspotFromPresets(i, '', userDef)
     );
     const secId = generateId();
@@ -558,7 +571,7 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
       logoText,
       logoColor,
       logoImage,
-      productionLogo: '',
+      productionLogo,
       creativeTeam: [],
       commsConfig: createDefaultCommsConfig(generateId),
       intercomInfo: '',
@@ -655,6 +668,47 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
     if (workspace.activeProjectId === projectId) {
       setPreviewVersionId(null);
     }
+  };
+
+  const handleDeleteProjects = (projectIds) => {
+    const idSet = new Set(projectIds || []);
+    if (idSet.size === 0) return;
+    commitWorkspace((prev) => {
+      const remaining = prev.projects.filter((p) => !idSet.has(p.id));
+      if (remaining.length === 0) return prev;
+      const nextActiveId = idSet.has(prev.activeProjectId)
+        ? remaining[0]?.id || null
+        : prev.activeProjectId;
+      return {
+        ...prev,
+        projects: remaining,
+        activeProjectId: nextActiveId
+      };
+    });
+    if (idSet.has(workspace.activeProjectId)) {
+      setPreviewVersionId(null);
+    }
+  };
+
+  const handleMoveProjectsToFolder = (projectIds, folderPath) => {
+    const idSet = new Set(projectIds || []);
+    if (idSet.size === 0) return;
+    const cleanFolder = String(folderPath || '').trim();
+    commitWorkspace((prev) => {
+      let nextFolders = Array.isArray(prev.folders) ? prev.folders : [];
+      if (cleanFolder && !nextFolders.includes(cleanFolder)) {
+        nextFolders = [...nextFolders, cleanFolder];
+      }
+      return {
+        ...prev,
+        folders: nextFolders,
+        projects: (prev.projects || []).map((p) =>
+          idSet.has(p.id)
+            ? { ...p, folder: cleanFolder, updatedAt: new Date().toISOString() }
+            : p
+        )
+      };
+    });
   };
 
   const handleOpenProject = (projectId) => {
@@ -1007,7 +1061,12 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
     if (!realActiveProject) return;
     if (previewVersion) {
       const cb = sealModalState.onConfirmed;
-      setSealModalState({ open: false, exportLabel: '', onConfirmed: null });
+      setSealModalState({
+        open: false,
+        exportLabel: '',
+        actionKind: 'print',
+        onConfirmed: null
+      });
       if (typeof cb === 'function') {
         cb(effectiveProject, previewVersion);
       }
@@ -1022,9 +1081,32 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
       return { ...prev, projects: nextProjects };
     });
     const cb = sealModalState.onConfirmed;
-    setSealModalState({ open: false, exportLabel: '', onConfirmed: null });
+    setSealModalState({
+      open: false,
+      exportLabel: '',
+      actionKind: 'print',
+      onConfirmed: null
+    });
     if (typeof cb === 'function') {
       cb(sealedProject, sealedVersion);
+    }
+  };
+
+  const handleConfirmDraftExport = () => {
+    if (!effectiveProject) return;
+    const cb = sealModalState.onConfirmed;
+    setSealModalState({
+      open: false,
+      exportLabel: '',
+      actionKind: 'print',
+      onConfirmed: null
+    });
+    if (typeof cb === 'function') {
+      cb(effectiveProject, {
+        label: `${effectiveProject.currentVersion || 'v1.0'}-draft`,
+        isSealed: false,
+        isDraft: true
+      });
     }
   };
 
@@ -1046,11 +1128,6 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
     setShowCueIndex(0);
     commitWorkspace(nextWs);
     setActiveView(nextWs.activeProjectId ? 'cuesheet' : 'projects');
-  };
-
-  const handleResetDemoWorkspace = () => {
-    const demo = createDemoWorkspace();
-    handleRestoreWorkspace(demo);
   };
 
   // Cue Sheet & Cast Quick-Add Mutations
@@ -1577,7 +1654,10 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
           existingFolders={workspace.folders || []}
           operators={workspace.operators}
           onBack={() => setActiveView('projects')}
-          onGoToBackups={() => setActiveView('backups')}
+          onGoToBackups={() => {
+            setOpenProjectsBackups(true);
+            setActiveView('projects');
+          }}
           onApplyStructuredImport={handleApplyStructuredImport}
           onApplySpotcueNewProject={handleApplySpotcuePackageNew}
           onApplySpotcueMergeIntoActive={handleApplySpotcueMergeIntoActive}
@@ -1588,15 +1668,20 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
     if (activeView === 'projects' || !effectiveProject) {
       return (
         <ProjectsLibraryView
+          workspace={workspace}
           projects={workspace.projects}
           folders={workspace.folders || []}
           activeProjectId={workspace.activeProjectId}
+          initialBackupsOpen={openProjectsBackups}
+          onConsumeBackupsOpen={() => setOpenProjectsBackups(false)}
+          onRestoreWorkspace={handleRestoreWorkspace}
           onOpenProject={handleOpenProject}
           onOpenNewModal={() => setNewProjectModalOpen(true)}
           onDeleteProject={handleDeleteProject}
+          onDeleteProjects={handleDeleteProjects}
+          onMoveProjectsToFolder={handleMoveProjectsToFolder}
           onImportSpotcue={handleImportSpotcue}
           onOpenImportView={() => setActiveView('import')}
-          onBackToActive={() => setActiveView('cuesheet')}
           onCreateFolder={handleCreateFolder}
           onRenameFolder={handleRenameFolder}
           onDeleteFolder={handleDeleteFolder}
@@ -1894,40 +1979,8 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
       return (
         <PreferencesView
           appPreferences={workspace.appPreferences}
-          onUpdatePreferences={handleUpdatePreferences}
-          onSelectView={setActiveView}
-        />
-      );
-    }
-
-    if (activeView === 'userDefaults') {
-      return (
-        <UserDefaultsView
-          appPreferences={workspace.appPreferences}
           activeProject={realActiveProject}
           onUpdatePreferences={handleUpdatePreferences}
-          onSelectView={setActiveView}
-        />
-      );
-    }
-
-    if (activeView === 'backups') {
-      return (
-        <BackupsView
-          workspace={workspace}
-          onRestoreWorkspace={handleRestoreWorkspace}
-          onResetDemoWorkspace={handleResetDemoWorkspace}
-          onSelectView={setActiveView}
-        />
-      );
-    }
-
-    if (activeView === 'account') {
-      return (
-        <AccountView
-          appPreferences={workspace.appPreferences}
-          onUpdatePreferences={handleUpdatePreferences}
-          onSelectView={setActiveView}
         />
       );
     }
@@ -2002,14 +2055,23 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
         project={realActiveProject}
         isDirty={isDirty}
         exportLabel={sealModalState.exportLabel}
-        onClose={() => setSealModalState({ open: false, exportLabel: '', onConfirmed: null })}
+        actionKind={sealModalState.actionKind}
+        onClose={() =>
+          setSealModalState({
+            open: false,
+            exportLabel: '',
+            actionKind: 'print',
+            onConfirmed: null
+          })
+        }
         onConfirmSeal={handleConfirmSeal}
+        onConfirmDraft={handleConfirmDraftExport}
       />
 
       <NewProjectModal
         isOpen={newProjectModalOpen}
         existingProjects={workspace.projects}
-        defaultVenue={workspace.appPreferences?.defaultVenue || ''}
+        defaultVenue=""
         defaultSpotCount={
           resolveDefaultPresets(workspace.appPreferences?.userDefaults).newShow.spotCount
         }

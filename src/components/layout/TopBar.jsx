@@ -94,10 +94,9 @@ export default function TopBar({
                 {isSealed && (
                   <span
                     title={t('app.consolidatedTooltip')}
-                    className="spotcue-no-drag inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[10.5px] font-semibold text-emerald-300 cursor-help shrink-0"
+                    className="spotcue-no-drag inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[10.5px] font-semibold text-emerald-300 cursor-help shrink-0"
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
-                    <span>{t('app.consolidatedBadge')}</span>
+                    {t('app.consolidatedBadge')}
                   </span>
                 )}
               </span>

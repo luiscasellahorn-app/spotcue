@@ -4,7 +4,6 @@ import { useLang } from '../../i18n/LangContext.jsx';
 import { PROJECT_LOGO_COLORS } from '../../data/defaults.js';
 import { resizeProjectLogoFile } from '../../utils/storage.js';
 import { ProjectAvatar } from '../inputs/CommandIcons.jsx';
-import SegmentedControl from '../ui/SegmentedControl.jsx';
 
 function suggestLogoText(title) {
   const words = String(title || '')
@@ -48,14 +47,17 @@ export default function NewProjectModal({
   onSwitchToImport
 }) {
   const { t } = useLang();
-  const fileRef = useRef(null);
+  const iconFileRef = useRef(null);
+  const prodLogoFileRef = useRef(null);
+
   const [title, setTitle] = useState('');
-  const [venue, setVenue] = useState(defaultVenue);
+  const [venue, setVenue] = useState('');
   const [folder, setFolder] = useState(defaultFolder);
   const [logoText, setLogoText] = useState('SC');
   const [logoTouched, setLogoTouched] = useState(false);
   const [logoColor, setLogoColor] = useState(PROJECT_LOGO_COLORS[0]);
   const [logoImage, setLogoImage] = useState('');
+  const [productionLogo, setProductionLogo] = useState('');
   const [spotCount, setSpotCount] = useState(defaultSpotCount);
   const [error, setError] = useState('');
 
@@ -72,7 +74,8 @@ export default function NewProjectModal({
       setLogoTouched(false);
       setLogoColor(PROJECT_LOGO_COLORS[0]);
       setLogoImage('');
-      setSpotCount(Math.max(1, Math.min(6, Number(defaultSpotCount) || 4)));
+      setProductionLogo('');
+      setSpotCount(Math.max(1, Math.min(12, Number(defaultSpotCount) || 4)));
       setError('');
     }
   }, [isOpen, defaultVenue, defaultSpotCount, defaultFolder]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -91,12 +94,25 @@ export default function NewProjectModal({
     }
   };
 
-  const handleLogoUpload = async (e) => {
+  const handleIconUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
       const dataUrl = await resizeProjectLogoFile(file, 128);
       setLogoImage(dataUrl);
+    } catch {
+      setError('Invalid image file.');
+    } finally {
+      e.target.value = '';
+    }
+  };
+
+  const handleProdLogoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await resizeProjectLogoFile(file, 512);
+      setProductionLogo(dataUrl);
     } catch {
       setError('Invalid image file.');
     } finally {
@@ -123,7 +139,8 @@ export default function NewProjectModal({
       logoText: (logoText.trim() || suggestLogoText(trimmed)).slice(0, 4).toUpperCase(),
       logoColor,
       logoImage,
-      spotCount
+      productionLogo,
+      spotCount: Math.max(1, Math.min(12, Number(spotCount) || 4))
     });
     onClose();
   };
@@ -137,7 +154,7 @@ export default function NewProjectModal({
     >
       <form
         onSubmit={handleSubmit}
-        className="w-full max-w-md bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl overflow-hidden"
+        className="w-full max-w-lg bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl overflow-hidden"
       >
         <div className="px-4 py-3 border-b border-zinc-800 flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -147,6 +164,7 @@ export default function NewProjectModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label={t('cueSheet.cancel')}
             className="p-1 rounded text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800"
           >
             <X className="w-4 h-4" />
@@ -170,7 +188,7 @@ export default function NewProjectModal({
             {error && <p className="text-[11px] text-rose-400">{error}</p>}
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
               <label className="block text-[11px] font-semibold text-zinc-400">
                 {t('projects.venue')}
@@ -179,7 +197,7 @@ export default function NewProjectModal({
                 type="text"
                 value={venue}
                 onChange={(e) => setVenue(e.target.value)}
-                placeholder="Theatre / Venue"
+                placeholder={t('projects.venuePlaceholder')}
                 className="w-full bg-zinc-950 border border-zinc-700 rounded-md px-2.5 py-1.5 text-xs text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-[#0A84FF]"
               />
             </div>
@@ -203,11 +221,54 @@ export default function NewProjectModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label className="block text-[11px] font-semibold text-zinc-400">
-                {t('projects.logoText')}
-              </label>
+          <div className="space-y-1">
+            <label className="block text-[11px] font-semibold text-zinc-400">
+              {t('projects.spotCount')}
+            </label>
+            <div className="flex items-center gap-2">
+              <div className="inline-flex items-center h-[31px] bg-zinc-950 border border-zinc-700 rounded-md overflow-hidden">
+                <button
+                  type="button"
+                  disabled={spotCount <= 1}
+                  aria-label="Decrease followspots"
+                  onClick={() => setSpotCount((c) => Math.max(1, c - 1))}
+                  className="w-8 h-full flex items-center justify-center text-zinc-300 hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed font-bold"
+                >
+                  −
+                </button>
+                <span
+                  data-testid="np-spot-count-value"
+                  className="min-w-[36px] text-center font-mono text-xs font-bold tabular-nums text-zinc-100 border-x border-zinc-700 leading-[29px]"
+                >
+                  {spotCount}
+                </span>
+                <button
+                  type="button"
+                  disabled={spotCount >= 12}
+                  aria-label="Increase followspots"
+                  onClick={() => setSpotCount((c) => Math.min(12, c + 1))}
+                  className="w-8 h-full flex items-center justify-center text-zinc-300 hover:bg-zinc-800 disabled:opacity-30 disabled:cursor-not-allowed font-bold"
+                >
+                  +
+                </button>
+              </div>
+              <span className="font-mono text-[10.5px] text-zinc-500">1–12</span>
+            </div>
+          </div>
+
+          {/* Differentiated Graphic Identity: Icon (1:1) vs Production Logo */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-zinc-800">
+            {/* App Icon (1:1) */}
+            <div className="rounded-lg bg-zinc-950/70 border border-zinc-800 p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-zinc-200">
+                  {t('projects.appIconTitle')}
+                </span>
+                <span className="px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-800 font-mono text-[9.5px] text-zinc-400">
+                  {t('projects.appIconBadge')}
+                </span>
+              </div>
+
               <div className="flex items-center gap-2">
                 <ProjectAvatar
                   logoImage={logoImage}
@@ -224,77 +285,113 @@ export default function NewProjectModal({
                     setLogoTouched(true);
                     setLogoText(e.target.value.toUpperCase());
                   }}
-                  className="w-full bg-zinc-950 border border-zinc-700 rounded-md px-2.5 py-1.5 font-mono uppercase text-xs text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
+                  className="w-16 h-[29px] bg-zinc-950 border border-zinc-700 rounded-md px-2 font-mono uppercase text-xs text-zinc-100 focus:outline-none focus:border-[#0A84FF]"
                 />
+                <button
+                  type="button"
+                  onClick={() => iconFileRef.current?.click()}
+                  className="inline-flex items-center gap-1 h-[29px] px-2 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-medium text-zinc-200 shrink-0"
+                >
+                  <Upload className="w-3 h-3" />
+                  <span>{t('projects.uploadLogo')}</span>
+                </button>
+                <input
+                  ref={iconFileRef}
+                  type="file"
+                  accept="image/*"
+                  data-testid="np-icon-input"
+                  onChange={handleIconUpload}
+                  className="hidden"
+                />
+                {logoImage && (
+                  <button
+                    type="button"
+                    onClick={() => setLogoImage('')}
+                    aria-label={t('projects.removeLogo')}
+                    className="p-1.5 rounded-md bg-zinc-900 hover:bg-rose-950/60 border border-zinc-800 text-rose-300 shrink-0"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {PROJECT_LOGO_COLORS.map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    aria-label={`Color ${c}`}
+                    onClick={() => setLogoColor(c)}
+                    className={`w-5 h-5 rounded-full border-2 transition-transform ${
+                      logoColor === c
+                        ? 'border-white scale-110'
+                        : 'border-transparent opacity-75 hover:opacity-100'
+                    }`}
+                    style={{ backgroundColor: c }}
+                  />
+                ))}
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="block text-[11px] font-semibold text-zinc-400">
-                {t('projects.spotCount')}
-              </label>
-              <SegmentedControl
-                fullWidth
-                size="sm"
-                value={String(spotCount)}
-                onChange={(val) => setSpotCount(Number(val))}
-                options={[1, 2, 3, 4, 5, 6].map((n) => ({
-                  value: String(n),
-                  label: String(n)
-                }))}
-              />
-            </div>
-          </div>
+            {/* Production Logo (wide, 512px) */}
+            <div className="rounded-lg bg-zinc-950/70 border border-zinc-800 p-3 space-y-2.5 flex flex-col justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-bold text-zinc-200">
+                  {t('projects.prodLogoTitle')}
+                </span>
+                <span className="px-1.5 py-0.2 rounded bg-zinc-900 border border-zinc-800 font-mono text-[9.5px] text-zinc-400">
+                  {t('projects.prodLogoBadge')}
+                </span>
+              </div>
 
-          <div className="space-y-1.5">
-            <label className="block text-[11px] font-semibold text-zinc-400">
-              {t('projects.productionLogo')}
-            </label>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => fileRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-medium text-zinc-200"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>{t('projects.uploadLogo')}</span>
-              </button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                onChange={handleLogoUpload}
-                className="hidden"
-              />
-              {logoImage && (
+              {productionLogo ? (
+                <div className="flex items-center justify-between gap-2 rounded-md bg-zinc-900 border border-zinc-700 p-1.5">
+                  <img
+                    src={productionLogo}
+                    alt=""
+                    className="h-9 max-w-[140px] object-contain"
+                  />
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => prodLogoFileRef.current?.click()}
+                      className="px-2 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-[10.5px] font-medium text-zinc-200"
+                    >
+                      {t('projects.uploadLogo')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setProductionLogo('')}
+                      aria-label={t('projects.removeLogo')}
+                      className="p-1 rounded bg-zinc-950 hover:bg-rose-950/60 border border-zinc-800 text-rose-300"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              ) : (
                 <button
                   type="button"
-                  onClick={() => setLogoImage('')}
-                  className="inline-flex items-center gap-1 px-2 py-1.5 rounded-md bg-zinc-950 hover:bg-rose-950/60 border border-zinc-800 text-[11px] text-rose-300"
+                  onClick={() => prodLogoFileRef.current?.click()}
+                  className="h-12 w-full rounded-md border border-dashed border-zinc-700 hover:border-[#0A84FF] bg-zinc-950 flex items-center justify-center gap-1.5 text-[11px] font-medium text-zinc-400 hover:text-sky-300 transition-colors"
                 >
-                  <Trash2 className="w-3 h-3" />
-                  <span>{t('projects.removeLogo')}</span>
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>{t('projects.uploadWideLogo')}</span>
                 </button>
               )}
-            </div>
-          </div>
 
-          <div className="space-y-1.5">
-            <label className="block text-[11px] font-semibold text-zinc-400">
-              {t('projects.logoColor')}
-            </label>
-            <div className="flex items-center gap-2 flex-wrap">
-              {PROJECT_LOGO_COLORS.map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setLogoColor(c)}
-                  className={`w-6 h-6 rounded-full border-2 transition-transform ${
-                    logoColor === c ? 'border-white scale-110' : 'border-transparent opacity-75 hover:opacity-100'
-                  }`}
-                  style={{ backgroundColor: c }}
-                />
-              ))}
+              <input
+                ref={prodLogoFileRef}
+                type="file"
+                accept="image/*"
+                data-testid="np-prod-logo-input"
+                onChange={handleProdLogoUpload}
+                className="hidden"
+              />
+
+              <p className="text-[10px] text-zinc-500 leading-tight">
+                {t('projects.prodLogoHint')}
+              </p>
             </div>
           </div>
         </div>

@@ -445,15 +445,21 @@ export default function PrintExportView({
     .replace(/^-|-$/g, '');
 
   const handlePrintPdf = () => {
-    onRequestSeal(t('print.printPdf'), () => {
-      setTimeout(() => {
-        window.print();
-      }, 90);
-    });
+    onRequestSeal(
+      t('print.printPdf'),
+      () => {
+        setTimeout(() => {
+          window.print();
+        }, 90);
+      },
+      'print'
+    );
   };
 
   const handleExportCsv = () => {
-    onRequestSeal(t('print.exportCsv'), (sealedProject, sealedVersion) => {
+    onRequestSeal(
+      t('print.exportCsv'),
+      (sealedProject, sealedVersion) => {
       const te = (key, vars) => translateWithDict(lang, key, vars);
       const cues = getOrderedCues(sealedProject);
       const tracking = computeProjectTracking(sealedProject);
@@ -697,18 +703,24 @@ export default function PrintExportView({
         bom + rows.join('\r\n'),
         'text/csv;charset=utf-8'
       );
-    });
+      },
+      'csv'
+    );
   };
 
   const handleExportSpotcue = () => {
-    onRequestSeal(t('print.exportSpotcue'), (sealedProject, sealedVersion) => {
-      const payload = sanitizeProjectForSpotcueExport(sealedProject, operators);
-      triggerDownload(
-        `${slugTitle}_${sealedVersion.label}.spotcue`,
-        JSON.stringify(payload, null, 2),
-        'application/json'
-      );
-    });
+    onRequestSeal(
+      t('print.exportSpotcue'),
+      (sealedProject, sealedVersion) => {
+        const payload = sanitizeProjectForSpotcueExport(sealedProject, operators);
+        triggerDownload(
+          `${slugTitle}_${sealedVersion.label}.spotcue`,
+          JSON.stringify(payload, null, 2),
+          'application/json'
+        );
+      },
+      'spotcue'
+    );
   };
 
   const isPrintAtDefaults =

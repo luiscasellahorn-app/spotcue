@@ -70,7 +70,7 @@ export function resolveDefaultPresets(userDefaults = null) {
 
   return {
     newShow: {
-      spotCount: Math.max(1, Math.min(6, Number(ud.newShow?.spotCount) || 4)),
+      spotCount: Math.max(1, Math.min(12, Number(ud.newShow?.spotCount) || 4)),
       defaultFolder: String(ud.newShow?.defaultFolder || 'Season 2026').trim() || 'Season 2026'
     },
     opticalSwitches: {
@@ -210,6 +210,10 @@ export function resolveDefaultPresets(userDefaults = null) {
       showTooltips:
         ud.appPreferences?.showTooltips !== undefined
           ? Boolean(ud.appPreferences.showTooltips)
+          : true,
+      warnTrackingCollisions:
+        ud.appPreferences?.warnTrackingCollisions !== undefined
+          ? Boolean(ud.appPreferences.warnTrackingCollisions)
           : true
     }
   };
@@ -287,7 +291,7 @@ export function extractUserDefaultsFromProject(project, basePresets = resolveDef
   return resolveDefaultPresets({
     ...base,
     newShow: {
-      spotCount: Math.max(1, Math.min(6, (project.spots || []).length || base.newShow.spotCount)),
+      spotCount: Math.max(1, Math.min(12, (project.spots || []).length || base.newShow.spotCount)),
       defaultFolder: String(project.folder || base.newShow.defaultFolder).trim() || 'Season 2026'
     },
     showFormats: {

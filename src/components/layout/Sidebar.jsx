@@ -8,8 +8,6 @@ import {
   SlidersHorizontal,
   FolderKanban,
   Settings2,
-  HardDriveDownload,
-  UserCircle2,
   PanelLeftClose,
   PanelLeftOpen
 } from 'lucide-react';
@@ -39,11 +37,7 @@ export default function Sidebar({
     }
   ];
 
-  const appNav = [
-    { id: 'preferences', label: t('nav.preferences'), icon: Settings2 },
-    { id: 'backups', label: t('nav.backups'), icon: HardDriveDownload },
-    { id: 'account', label: t('nav.account'), icon: UserCircle2 }
-  ];
+  const appNav = [{ id: 'preferences', label: t('nav.preferences'), icon: Settings2 }];
 
   const navBtnClass = (isActive, disabled = false) =>
     `w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0A84FF]/60 ${
