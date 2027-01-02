@@ -4,7 +4,7 @@
 - **Repositorio:** `luiscasellahorn-app/spotcue` (rama `main`)
 - **Preview en producción (Vercel):** `https://spotcue-nu.vercel.app/`
 - **Etapa actual:** Etapa 1 — 100% local-first / offline PWA (`schemaVersion: 1`, `layoutRev: 16`)
-- **Estado de build:** `npm run build` OK (`0` errores) tras Sprint 0.
+- **Estado de build:** `npm run build` OK (`0` errores) tras Sprint 1.
 
 ---
 
@@ -12,10 +12,10 @@
 
 | Módulo | Ubicación | Estado | Notas clave |
 | :--- | :--- | :--- | :--- |
-| **Cue Sheet** | `src/components/cuesheet/` | 🔒 **Congelado** | Sin cambios en Sprint 0; ajustes puntuales previstos en Sprint 3. |
-| **Timeline** | `src/components/timeline/` | 🔒 **Congelado** | Sin cambios en Sprint 0; ajustes puntuales previstos en Sprint 3. |
+| **Cue Sheet** | `src/components/cuesheet/` | 🔒 **Congelado** | Sin cambios en Sprint 0–1; ajustes puntuales previstos en Sprint 3. |
+| **Timeline** | `src/components/timeline/` | 🔒 **Congelado** | Sin cambios en Sprint 0–1; ajustes puntuales previstos en Sprint 3. |
 | **Cue Inspector & Show Mode** | `src/components/cuesheet/CueInspector.jsx`, `src/components/show/` | 🔒 **Congelado** | Operación local; evolución a Live Calling queda fuera de estos sprints salvo descongelado explícito. |
-| **App Shell** | `src/components/layout/` | ✅ **Estable** | `TopBar` (`h-11`) + `StatusBar` inferior estilo QLab; pendiente homogeneizar en Sprint 1. |
+| **App Shell** | `src/components/layout/` | ✅ **Estable** | Sprint 1: `TopBar` unificado (identidad + `Consolidada` + `Guardar` a la izquierda, `Imprimir` a la derecha), `Sidebar` sin tarjeta redundante, `StatusBar` localizado, persistencia de vista (`spotcue_ui_nav_v1`), `⌘P`/`⌘,`, PWA `window-controls-overlay` y primitivas UI limpias. |
 | **Followspots & Crew** | `src/components/followspots/` | ✅ **Estable** | Funcional; rediseño según Contrato de Homogeneidad previsto en Sprint 4. |
 | **Cast** | `src/components/cast/` | ✅ **Estable** | Funcional; `Combobox` inline y ajustes de bloqueo previstos en Sprint 5. |
 | **Show Settings** | `src/components/settings/` | ✅ **Estable** | 4 tabs actuales; ajustes de identidad, `Equipo` y `Libraries` previstos en Sprint 5. |
@@ -30,7 +30,7 @@
 ## Hoja de Ruta — Cierre Etapa 1 (7 Bloques)
 
 - **`Sprint 0` (✅ Completado):** Memoria documental sin contradicciones, Contrato Maestro de Homogeneidad UI/UX, cabeceras CSP (`vercel.json`), protección anti-Zip Bomb (`ooxmlZip.js`), sanitización de snapshots en `privacy.js` y limpieza de `appPreferences` demo (`layoutRev: 16`).
-- **`Sprint 1` (Pendiente):** App Shell (`TopBar` + `Sidebar`), atajos `⌘P`/`⌘,`, persistencia de vista activa al recargar y primitivas UI (`ModuleHeader`, `SelectPopover`, footers de guardado).
+- **`Sprint 1` (✅ Completado):** App Shell homogeneizado (`TopBar` con `SpotCueLogo`, insignia `Cast` navegable sin popover, cápsula `Consolidada` solo si `isSealed`, `Imprimir`/`Print` único a la derecha; `Sidebar` sin `PROYECTO ACTIVO` ni candado en `Versiones`; `StatusBar` localizado), persistencia de vista al recargar (`spotcue_ui_nav_v1`), título dinámico, `⌘P`/`⌘,`, PWA `window-controls-overlay` y primitivas UI limpias (`ModuleHeader`, `SelectPopover` `>15`/`max-h-80`, `CardStatusBadges`, `BlockApplyFooter`, `SettingsApplyBar`). Verificado en build y Playwright ES/EN (`0` errores); pendiente revisión interactiva en Vercel.
 - **`Sprint 2` (Pendiente):** `Proyectos` (con `Respaldos` integrados), vista única de `Preferencias` (Perfil + Interfaz + Plantilla Obras Nuevas), `Versions` lineal y modo `Imprimir borrador (sin consolidar)`.
 - **`Sprint 3` (Pendiente):** `Cue Sheet` (columnas elásticas 1–4+ spots, contraste de pozos, tracking sin `↳`, `Frame 1` → `F1`, detector de colisiones en vivo) + `Timeline` (inicio en Cue 1, regla `MM:SS`, fix de secciones vacías en `Fit`).
 - **`Sprint 4` (Pendiente):** `Followspots` (nueva Ficha Técnica con Consumo/Circuito/Zoom/Foco, cascada y recuperación en `Beam Sizes`) + `Crew` (etiquetas, notas profesionales, asignación a obra activa, contacto personal vs. laboral, archivar vs. borrado total).

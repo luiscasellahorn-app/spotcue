@@ -1,13 +1,11 @@
 import React from 'react';
-import { Check, Copy } from 'lucide-react';
+import { Copy } from 'lucide-react';
 import { useLang } from '../../i18n/LangContext.jsx';
 
 /**
  * Per-card bottom-right buffered Apply / Apply to All Spots footer.
- * Persistent data-driven states:
- * - Clean + Synced All: emerald "Applied to all spots" badge + "Changes applied" badge
- * - Clean + Custom: "Apply to all spots" button + "Changes applied" badge
- * - Dirty: "Discard" + (optional "Apply to all spots") + primary "Apply" button
+ * Clean state omits redundant "Changes applied" badges; renders only
+ * "Apply to all spots" when applicable, or null otherwise.
  */
 export default function BlockApplyFooter({
   isDirty = false,
@@ -22,6 +20,9 @@ export default function BlockApplyFooter({
 
   if (isReadOnly) return null;
 
+  const showApplyAllBtn = canApplyAll && (isDirty || !isSyncedAll);
+  if (!isDirty && !showApplyAllBtn) return null;
+
   return (
     <div className="border-t border-zinc-800/80 pt-3 mt-3 flex flex-wrap items-center justify-end gap-2 text-xs">
       <div className="flex items-center gap-2 flex-wrap justify-end">
@@ -35,40 +36,24 @@ export default function BlockApplyFooter({
           </button>
         )}
 
-        {canApplyAll && (
-          !isDirty && isSyncedAll ? (
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300">
-              <Check className="w-3.5 h-3.5 shrink-0" />
-              <span>{t('followspots.appliedAllSpotsBadge')}</span>
-            </span>
-          ) : (
-            <button
-              type="button"
-              onClick={onApplyAll}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-200 transition-colors"
-            >
-              <Copy className="w-3 h-3 text-zinc-400" />
-              <span>{t('followspots.applyAllSpotsBtn')}</span>
-            </button>
-          )
+        {showApplyAllBtn && (
+          <button
+            type="button"
+            onClick={onApplyAll}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-zinc-950 hover:bg-zinc-800 border border-zinc-700 text-[11px] font-semibold text-zinc-200 transition-colors"
+          >
+            <Copy className="w-3 h-3 text-zinc-400" />
+            <span>{t('followspots.applyAllSpotsBtn')}</span>
+          </button>
         )}
 
-        {isDirty ? (
+        {isDirty && (
           <button
             type="button"
             onClick={onApply}
             className="px-3.5 py-1.5 rounded-md bg-[#0A84FF] hover:bg-[#409CFF] text-[11px] font-semibold text-white transition-colors"
           >
             {t('followspots.applyBtn')}
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-zinc-800/60 border border-zinc-800 text-[11px] font-medium text-zinc-400 cursor-default"
-          >
-            <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span>{t('followspots.appliedBadge')}</span>
           </button>
         )}
       </div>

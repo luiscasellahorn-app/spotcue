@@ -48,7 +48,7 @@ export default function ModuleHeader({
                 return (
                   <span
                     key={tab.value}
-                    title={tab.title || ''}
+                    title={tab.disabledReason || tab.title || ''}
                     aria-disabled="true"
                     className="relative inline-flex items-center gap-1.5 pb-2.5 text-[13px] font-semibold border-b-2 border-transparent -mb-px text-zinc-600 cursor-not-allowed select-none"
                   >
@@ -67,7 +67,7 @@ export default function ModuleHeader({
                   type="button"
                   title={tab.title || undefined}
                   onClick={() => onChangeSubTab?.(tab.value)}
-                  className={`relative inline-flex items-center gap-2 pb-2.5 text-[13px] font-semibold transition-colors border-b-2 -mb-px ${
+                  className={`relative inline-flex items-center gap-2 pb-2.5 text-[13px] font-semibold transition-colors border-b-2 -mb-px rounded-t-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0A84FF]/60 ${
                     isActive
                       ? 'text-white border-[#0A84FF]'
                       : 'text-zinc-400 hover:text-zinc-100 border-transparent'

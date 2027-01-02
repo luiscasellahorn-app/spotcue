@@ -35,10 +35,17 @@ export const es = {
     saved: 'Guardado',
     edited: 'Editado',
     save: 'Guardar',
-    exportBtn: 'Exportar',
-    exportTooltip: 'Imprimir / Exportar guiones',
+    saveTooltip: 'Guardar versión (⌘S / Ctrl+S)',
+    exportBtn: 'Imprimir',
+    exportTooltip: 'Imprimir guiones y documentación (⌘P / Ctrl+P)',
+    printTooltip: 'Imprimir (⌘P / Ctrl+P)',
     sealed: 'Sellado',
+    consolidatedBadge: 'Consolidada',
+    consolidatedTooltip:
+      'Versión consolidada al imprimir o exportar. Tus próximos cambios crearán una versión nueva sin alterar esta.',
+    castBadgeTooltip: 'Elenco activo · Clic para gestionar en Elenco',
     draft: 'Borrador',
+    showSection: 'OBRA',
     activeProject: 'PROYECTO ACTIVO',
     accountApp: 'APP',
     castLabel: 'Elenco',
@@ -47,7 +54,14 @@ export const es = {
     restoreVersion: 'Restaurar esta versión',
     backToDraft: 'Volver al actual'
   },
+  statusBar: {
+    editModeActive: 'Modo EDIT activo',
+    showModeActive: 'Modo SHOW activo',
+    editModeTooltip: 'Modo EDIT',
+    showModeTooltip: 'Modo SHOW activo'
+  },
   nav: {
+    showNavAria: 'Navegación de la obra',
     cueSheet: 'Cue Sheet',
     cast: 'Elenco',
     followspots: 'Followspots',
@@ -576,7 +590,7 @@ export const es = {
     create: 'Crear Proyecto'
   },
   print: {
-    title: 'Print & Export',
+    title: 'Imprimir',
     subtitle: 'Hojas paginadas de cabina, Portada, Ficha Técnica, CSV y paquetes .spotcue con auto-sellado.',
     documentType: 'Tipo de Documento',
     masterSheet: 'Guion Maestro (Todos / Seleccionados)',

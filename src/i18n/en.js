@@ -35,10 +35,17 @@ export const en = {
     saved: 'Saved',
     edited: 'Edited',
     save: 'Save',
-    exportBtn: 'Export',
-    exportTooltip: 'Print / Export cue sheets',
+    saveTooltip: 'Save version (⌘S / Ctrl+S)',
+    exportBtn: 'Print',
+    exportTooltip: 'Print cue sheets and documentation (⌘P / Ctrl+P)',
+    printTooltip: 'Print (⌘P / Ctrl+P)',
     sealed: 'Sealed',
+    consolidatedBadge: 'Consolidated',
+    consolidatedTooltip:
+      'Version consolidated when printing or exporting. Your next changes will create a new version without altering this one.',
+    castBadgeTooltip: 'Active cast · Click to manage in Cast',
     draft: 'Draft',
+    showSection: 'SHOW',
     activeProject: 'ACTIVE PROJECT',
     accountApp: 'APP',
     castLabel: 'Cast',
@@ -47,7 +54,14 @@ export const en = {
     restoreVersion: 'Restore this version',
     backToDraft: 'Back to current'
   },
+  statusBar: {
+    editModeActive: 'EDIT mode active',
+    showModeActive: 'SHOW mode active',
+    editModeTooltip: 'EDIT mode',
+    showModeTooltip: 'SHOW mode active'
+  },
   nav: {
+    showNavAria: 'Show navigation',
     cueSheet: 'Cue Sheet',
     cast: 'Cast',
     followspots: 'Followspots',
@@ -576,7 +590,7 @@ export const en = {
     create: 'Create Project'
   },
   print: {
-    title: 'Print & Export',
+    title: 'Print',
     subtitle: 'Paginated booth sheets, Cover, Tech Sheet, CSV and portable .spotcue packages.',
     documentType: 'Document Type',
     masterSheet: 'Master Sheet (All / Selected Spots)',

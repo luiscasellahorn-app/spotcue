@@ -11,6 +11,8 @@ import {
 import {
   loadWorkspace,
   saveWorkspace,
+  loadUiNavState,
+  saveUiNavState,
   generateId,
   importSpotcueProject,
   hydrateWorkspaceFromIndexedDB
@@ -75,6 +77,14 @@ import {
 } from './utils/importBuilder.js';
 
 const MAX_UNDO_STEPS = 30;
+const PROJECT_FREE_VIEWS = new Set([
+  'projects',
+  'import',
+  'preferences',
+  'userDefaults',
+  'backups',
+  'account'
+]);
 
 function isTypingElement(target) {
   if (!target) return false;
@@ -90,12 +100,20 @@ function isTypingElement(target) {
 function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
   const { t } = useLang();
 
-  const [activeView, setActiveView] = useState(() =>
-    workspace.activeProjectId ? 'cuesheet' : 'projects'
-  );
+  const initialNav = useMemo(() => loadUiNavState(), []);
+  const [activeView, setActiveView] = useState(() => {
+    const saved = initialNav.activeView;
+    if (saved) {
+      if (workspace.activeProjectId || PROJECT_FREE_VIEWS.has(saved)) {
+        return saved;
+      }
+      return 'projects';
+    }
+    return workspace.activeProjectId ? 'cuesheet' : 'projects';
+  });
   const [mode, setMode] = useState('edit'); // 'edit' | 'show'
-  const [sheetViewMode, setSheetViewMode] = useState('table'); // 'table' | 'timeline'
-  const [followspotsTab, setFollowspotsTab] = useState('spots'); // 'spots' | 'crew'
+  const [sheetViewMode, setSheetViewMode] = useState(() => initialNav.sheetViewMode); // 'table' | 'timeline'
+  const [followspotsTab, setFollowspotsTab] = useState(() => initialNav.followspotsTab); // 'spots' | 'crew'
   const [focusOperatorId, setFocusOperatorId] = useState(null);
   const [focusSpotId, setFocusSpotId] = useState(null);
   const [visibleSpotIds, setVisibleSpotIds] = useState(null); // null = All, array = subset
@@ -299,14 +317,20 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
 
   // Redirect to Projects automatically if no active project
   useEffect(() => {
-    if (
-      !realActiveProject &&
-      activeView !== 'projects' &&
-      !['import', 'preferences', 'backups', 'account'].includes(activeView)
-    ) {
+    if (!realActiveProject && !PROJECT_FREE_VIEWS.has(activeView)) {
       setActiveView('projects');
     }
   }, [realActiveProject, activeView]);
+
+  // Persist active UI navigation state independently of workspace/isDirty/Undo
+  useEffect(() => {
+    saveUiNavState({ activeView, sheetViewMode, followspotsTab });
+  }, [activeView, sheetViewMode, followspotsTab]);
+
+  // Dynamic browser/PWA window title reflecting active show
+  useEffect(() => {
+    document.title = effectiveProject ? `${effectiveProject.title} — SpotCue` : 'SpotCue';
+  }, [effectiveProject]);
 
   // Ensure valid visibleSpotIds when switching projects or deleting followspots
   useEffect(() => {
@@ -319,6 +343,14 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
       setVisibleSpotIds(filtered);
     }
   }, [effectiveProject, visibleSpotIds]);
+
+  const requestSealAndExport = useCallback((exportLabel, actionCallback) => {
+    setSealModalState({
+      open: true,
+      exportLabel,
+      onConfirmed: actionCallback
+    });
+  }, []);
 
   // Global Keyboard Shortcuts (Section 12)
   useEffect(() => {
@@ -357,6 +389,26 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
           e.preventDefault();
           setShowCueIndex((idx) => Math.max(0, idx - 1));
         }
+        return;
+      }
+
+      if (mod && e.key.toLowerCase() === 'p') {
+        e.preventDefault();
+        if (effectiveProject) {
+          if (activeView !== 'print') {
+            setActiveView('print');
+          } else if (!saveModalOpen && !newProjectModalOpen && !sealModalState.open) {
+            requestSealAndExport(t('print.printPdf'), () =>
+              setTimeout(() => window.print(), 90)
+            );
+          }
+        }
+        return;
+      }
+
+      if (mod && e.key === ',') {
+        e.preventDefault();
+        setActiveView('preferences');
         return;
       }
 
@@ -434,7 +486,9 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
     canRedo,
     handleUndo,
     handleRedo,
-    commitWorkspace
+    commitWorkspace,
+    requestSealAndExport,
+    t
   ]);
 
   // Shell & Versioning Handlers
@@ -948,14 +1002,6 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
       }
     });
   }, [handleImportSpotcue]);
-
-  const requestSealAndExport = (exportLabel, actionCallback) => {
-    setSealModalState({
-      open: true,
-      exportLabel,
-      onConfirmed: actionCallback
-    });
-  };
 
   const handleConfirmSeal = ({ tag }) => {
     if (!realActiveProject) return;
@@ -1893,7 +1939,6 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
     <div className="app-shell-print-reset h-screen w-screen flex flex-col bg-zinc-950 text-zinc-100 overflow-hidden">
       <TopBar
         activeProject={effectiveProject}
-        operators={workspace.operators}
         activeView={activeView}
         isDirty={isDirty}
         isSealed={isSealed}
@@ -1903,7 +1948,6 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
         onOpenSaveModal={() => setSaveModalOpen(true)}
         onOpenExport={() => setActiveView('print')}
         onNavigateHome={() => setActiveView(effectiveProject ? 'cuesheet' : 'projects')}
-        onUpdateProject={updateActiveProject}
         onOpenCast={() => setActiveView('cast')}
       />
 
@@ -1923,9 +1967,6 @@ function SpotCueShell({ workspace, setWorkspace, onMarkUserEdited }) {
             onSelectView={(v) => setActiveView(v)}
             collapsed={Boolean(workspace.appPreferences?.sidebarCollapsed)}
             onToggleCollapse={handleToggleSidebar}
-            onChangeCast={handleChangeCast}
-            isReadOnly={isReadOnly}
-            isSealed={isSealed}
             showTooltips={workspace.appPreferences?.showTooltips !== false}
           />
         )}

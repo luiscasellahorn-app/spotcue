@@ -53,8 +53,8 @@ export default function StatusBar({
 
             {/* External status LED outside the right border of the switch */}
             <span
-              aria-label={isShowMode ? 'SHOW mode active' : 'EDIT mode active'}
-              title={isShowMode ? 'SHOW mode active' : 'EDIT mode'}
+              aria-label={isShowMode ? t('statusBar.showModeActive') : t('statusBar.editModeActive')}
+              title={isShowMode ? t('statusBar.showModeTooltip') : t('statusBar.editModeTooltip')}
               className={`ml-2 w-2.5 h-2.5 rounded-full transition-all shrink-0 ${
                 isShowMode
                   ? 'bg-rose-500 border border-rose-300/80 shadow-[0_0_8px_2px_rgba(244,63,94,0.8)] animate-pulse'

@@ -15,7 +15,66 @@ import {
 } from '../data/demoArtwork.js';
 
 export const SPOTCUE_STORAGE_KEY = 'spotcue_workspace_v1';
+export const SPOTCUE_UI_NAV_KEY = 'spotcue_ui_nav_v1';
 export const CURRENT_SCHEMA_VERSION = 1;
+
+const VALID_UI_VIEWS = new Set([
+  'projects',
+  'cuesheet',
+  'followspots',
+  'cast',
+  'showSettings',
+  'print',
+  'versions',
+  'preferences',
+  'userDefaults',
+  'backups',
+  'account',
+  'import'
+]);
+
+const VALID_SHEET_MODES = new Set(['table', 'timeline']);
+const VALID_FOLLOWSPOTS_TABS = new Set(['spots', 'crew']);
+
+export function loadUiNavState() {
+  const fallback = { activeView: null, sheetViewMode: 'table', followspotsTab: 'spots' };
+  if (typeof window === 'undefined' || !window.localStorage) return fallback;
+  try {
+    const raw = window.localStorage.getItem(SPOTCUE_UI_NAV_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object') return fallback;
+    return {
+      activeView: VALID_UI_VIEWS.has(parsed.activeView) ? parsed.activeView : null,
+      sheetViewMode: VALID_SHEET_MODES.has(parsed.sheetViewMode) ? parsed.sheetViewMode : 'table',
+      followspotsTab: VALID_FOLLOWSPOTS_TABS.has(parsed.followspotsTab)
+        ? parsed.followspotsTab
+        : 'spots'
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export function saveUiNavState(patch = {}) {
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    const current = loadUiNavState();
+    const next = { ...current };
+    if (patch.activeView !== undefined && VALID_UI_VIEWS.has(patch.activeView)) {
+      next.activeView = patch.activeView;
+    }
+    if (patch.sheetViewMode !== undefined && VALID_SHEET_MODES.has(patch.sheetViewMode)) {
+      next.sheetViewMode = patch.sheetViewMode;
+    }
+    if (patch.followspotsTab !== undefined && VALID_FOLLOWSPOTS_TABS.has(patch.followspotsTab)) {
+      next.followspotsTab = patch.followspotsTab;
+    }
+    window.localStorage.setItem(SPOTCUE_UI_NAV_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
 
 export function generateId() {
   if (typeof globalThis !== 'undefined' && globalThis.crypto?.randomUUID) {
