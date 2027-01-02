@@ -85,9 +85,73 @@ export function formatPublicOperatorLabel(operator, unassignedLabel = 'Unassigne
   return safe.callsign ? `${safe.name} ("${safe.callsign}")` : safe.name;
 }
 
+const MAX_EXPORT_DATA_IMAGE_CHARS = 360000;
+const SAFE_RASTER_DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+
+function sanitizeRasterDataImage(raw) {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed || trimmed.length > MAX_EXPORT_DATA_IMAGE_CHARS) return '';
+  return SAFE_RASTER_DATA_IMAGE_RE.test(trimmed) ? trimmed : '';
+}
+
+function sanitizePerformersList(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map((p) => ({
+    id: String(p?.id || ''),
+    name: String(p?.name || ''),
+    role: String(p?.role || 'Principal'),
+    avatarImage: sanitizeRasterDataImage(p?.avatarImage),
+    contractTag: String(p?.contractTag || ''),
+    startDate: String(p?.startDate || ''),
+    endDate: String(p?.endDate || ''),
+    visualNotes: String(p?.visualNotes || '')
+  }));
+}
+
+function sanitizeCustomGelsList(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map((g) => ({
+    id: String(g?.id || ''),
+    code: String(g?.code || ''),
+    brand: String(g?.brand || 'Custom'),
+    name: String(g?.name || ''),
+    hex: String(g?.hex || '#38BDF8'),
+    ...(g?.hex2 ? { hex2: String(g.hex2) } : {}),
+    ...(g && Object.prototype.hasOwnProperty.call(g, 'refImage')
+      ? { refImage: sanitizeRasterDataImage(g.refImage) }
+      : {})
+  }));
+}
+
+function sanitizeCharactersList(list) {
+  if (!Array.isArray(list)) return [];
+  return list.map((ch) => ({
+    ...ch,
+    photoImage: sanitizeRasterDataImage(ch?.photoImage)
+  }));
+}
+
+function sanitizeFramesList(frames) {
+  if (!Array.isArray(frames)) return [];
+  return frames.map((f) => ({
+    id: f.id,
+    slot: f.slot,
+    code: f.code,
+    brand: f.brand,
+    name: f.name,
+    hex: f.hex,
+    ...(f.hex2 ? { hex2: f.hex2 } : {}),
+    ...(f && Object.prototype.hasOwnProperty.call(f, 'refImage')
+      ? { refImage: sanitizeRasterDataImage(f.refImage) }
+      : {})
+  }));
+}
+
 /**
- * Sanitizes an entire project for .spotcue file export, stripping all operator private fields
- * and creative team private contact details.
+ * Sanitizes an entire project for .spotcue file export, stripping all operator private fields,
+ * creative team private contact details, and unsafe (non-raster / oversized) image data URLs
+ * across both the live project and every historical version snapshot.
  */
 export function sanitizeProjectForSpotcueExport(project, operators = []) {
   const opById = new Map((operators || []).map((op) => [op.id, op]));
@@ -122,16 +186,7 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
           }))
         : undefined,
       assignedOperator: sanitizeOperatorBrief(op),
-      frames: (spot.frames || []).map((f) => ({
-        id: f.id,
-        slot: f.slot,
-        code: f.code,
-        brand: f.brand,
-        name: f.name,
-        hex: f.hex,
-        ...(f.hex2 ? { hex2: f.hex2 } : {}),
-        ...(f.refImage ? { refImage: f.refImage } : {})
-      }))
+      frames: sanitizeFramesList(spot.frames)
     };
   });
 
@@ -147,8 +202,8 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       venue: project.venue,
       logoText: project.logoText,
       logoColor: project.logoColor,
-      logoImage: project.logoImage || '',
-      productionLogo: project.productionLogo || '',
+      logoImage: sanitizeRasterDataImage(project.logoImage),
+      productionLogo: sanitizeRasterDataImage(project.productionLogo),
       creativeTeam: sanitizeCreativeTeamForExport(project.creativeTeam, false),
       commsConfig: project.commsConfig || null,
       intercomInfo: project.intercomInfo || '',
@@ -169,44 +224,20 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
         ? [...project.characterCategories]
         : [],
       performerRoles: Array.isArray(project.performerRoles) ? [...project.performerRoles] : [],
-      performers: Array.isArray(project.performers)
-        ? project.performers.map((p) => ({
-            id: String(p?.id || ''),
-            name: String(p?.name || ''),
-            role: String(p?.role || 'Principal'),
-            avatarImage: String(p?.avatarImage || ''),
-            contractTag: String(p?.contractTag || ''),
-            startDate: String(p?.startDate || ''),
-            endDate: String(p?.endDate || ''),
-            visualNotes: String(p?.visualNotes || '')
-          }))
-        : [],
+      performers: sanitizePerformersList(project.performers),
       targetDisplayMode: project.targetDisplayMode,
       defaultTimeMode: project.defaultTimeMode,
       intensityFormat: project.intensityFormat,
       beamNumericShortcuts: project.beamNumericShortcuts !== false,
       frameNumericShortcuts: project.frameNumericShortcuts !== false,
-      customGels: Array.isArray(project.customGels)
-        ? project.customGels.map((g) => ({
-            id: String(g?.id || ''),
-            code: String(g?.code || ''),
-            brand: String(g?.brand || 'Custom'),
-            name: String(g?.name || ''),
-            hex: String(g?.hex || '#38BDF8'),
-            ...(g?.hex2 ? { hex2: String(g.hex2) } : {}),
-            ...(g?.refImage ? { refImage: String(g.refImage) } : {})
-          }))
-        : [],
+      customGels: sanitizeCustomGelsList(project.customGels),
       beamSizes: [...(project.beamSizes || [])],
       stagePositions: [...(project.stagePositions || [])],
       globalWidth: project.globalWidth,
       globalCols: project.globalCols || [],
       spotCols: project.spotCols || [],
       spots: cleanSpots,
-      characters: (project.characters || []).map((ch) => ({
-        ...ch,
-        photoImage: String(ch?.photoImage || '')
-      })),
+      characters: sanitizeCharactersList(project.characters),
       sections: (project.sections || []).map((sec) => ({
         ...sec,
         pageBreakBefore: Boolean(sec.pageBreakBefore)
@@ -220,14 +251,32 @@ export function sanitizeProjectForSpotcueExport(project, operators = []) {
       versions: (project.versions || []).map((v) => ({
         ...v,
         snapshot: v.snapshot
-          ? {
-              ...v.snapshot,
-              creativeTeam: sanitizeCreativeTeamForExport(v.snapshot.creativeTeam, false),
-              spots: (v.snapshot.spots || []).map((s) => ({
-                ...s,
-                operatorId: ''
-              }))
-            }
+          ? (() => {
+              const { operators: _strippedOperators, ...snap } = v.snapshot;
+              return {
+                ...snap,
+                logoImage: sanitizeRasterDataImage(snap.logoImage),
+                productionLogo: sanitizeRasterDataImage(snap.productionLogo),
+                creativeTeam: sanitizeCreativeTeamForExport(snap.creativeTeam, false),
+                characters: sanitizeCharactersList(snap.characters),
+                performers: sanitizePerformersList(snap.performers),
+                customGels: sanitizeCustomGelsList(snap.customGels),
+                spots: Array.isArray(snap.spots)
+                  ? snap.spots.map((s) => {
+                      const {
+                        assignedOperator: _strippedAssignedOp,
+                        operator: _strippedOp,
+                        ...restSpot
+                      } = s || {};
+                      return {
+                        ...restSpot,
+                        operatorId: '',
+                        frames: sanitizeFramesList(restSpot.frames)
+                      };
+                    })
+                  : []
+              };
+            })()
           : null
       })),
       updatedAt: project.updatedAt

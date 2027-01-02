@@ -1706,8 +1706,8 @@ export function createDemoWorkspace() {
     schemaVersion: 1,
     appPreferences: {
       lang: 'en',
-      designerName: 'Alex Mercer (LD)',
-      defaultVenue: 'Royal Court Theatre',
+      designerName: '',
+      defaultVenue: '',
       sidebarCollapsed: true,
       showTooltips: true
     },

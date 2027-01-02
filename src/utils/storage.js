@@ -304,7 +304,7 @@ function alignSnapshotEntityIds(snapshot, canonicalProject) {
 
 function migrateWorkspaceLayout(ws) {
   if (!ws || !Array.isArray(ws.projects)) return ws;
-  if (ws.layoutRev === 15) return ws;
+  if (ws.layoutRev === 16) return ws;
 
   const projects = ws.projects.map((p) => {
     const upgraded = migrateSingleProjectState(p, true);
@@ -334,13 +334,21 @@ function migrateWorkspaceLayout(ws) {
     .filter(Boolean);
   const folders = Array.from(new Set([...existingFolders, ...projectFolders]));
 
+  const prevPrefs = ws.appPreferences || {};
+  const designerName =
+    prevPrefs.designerName === 'Alex Mercer (LD)' ? '' : prevPrefs.designerName;
+  const defaultVenue =
+    prevPrefs.defaultVenue === 'Royal Court Theatre' ? '' : prevPrefs.defaultVenue;
+
   return {
     ...ws,
-    layoutRev: 15,
+    layoutRev: 16,
     folders,
     operators,
     appPreferences: {
-      ...ws.appPreferences,
+      ...prevPrefs,
+      designerName,
+      defaultVenue,
       sidebarCollapsed: true
     },
     projects

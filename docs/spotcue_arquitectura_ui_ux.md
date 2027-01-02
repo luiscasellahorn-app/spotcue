@@ -1,7 +1,8 @@
 # SpotCue — Documento Ancla de Arquitectura, UI/UX y Especificación Técnica
 
-> **Propósito:** Fuente única de verdad estratégica, funcional, visual y técnica de **SpotCue**, una aplicación profesional *offline-first* para diseñar, editar, versionar, imprimir y operar guiones de seguidores (*followspot cue sheets*) en espectáculos en vivo.\
-> **Destino:** Plano maestro listo para implementación modular en **React + Vite + Tailwind CSS** (diseñado para ejecución asistida con **Google Antigravity**).
+> **⚠️ DOCUMENTO HISTÓRICO DE VISIÓN FUNDACIONAL:** Este archivo se conserva exclusivamente como referencia conceptual y fuente de contexto para futuros entregables académicos o el manual. **Ningún wireframe, barra, pestaña o detalle de UI de este documento debe usarse como especificación vigente.** Ante cualquier contradicción, prevalecen siempre [`docs/design_rules.md`](./design_rules.md) y [`docs/PROJECT_STATE.md`](./PROJECT_STATE.md).
+
+> **Propósito original:** Visión estratégica, funcional y técnica inicial de **SpotCue**, una aplicación profesional *offline-first* para diseñar, editar, versionar, imprimir y operar guiones de seguidores (*followspot cue sheets*) en espectáculos en vivo.
 
 ---
 

@@ -19,6 +19,26 @@ Toda modificación visual, de layout o de documentos impresos sigue **estrictame
 
 ---
 
+## 1.5. Contrato Maestro de Homogeneidad UI/UX (Cierre Etapa 1)
+
+Seis leyes obligatorias para todos los Sprints de cierre de Etapa 1:
+
+1. **Geometría y Control de Ancho:** Las vistas operativas densas (`Cue Sheet`, `Timeline`, lienzo de `Imprimir`) usan el 100% del viewport. Las vistas de configuración y formularios (`Followspots`, `Crew`, `Cast`, `Show Settings`, `Versions`, `Preferencias`) usan jerarquía **escalonada lineal** (título + bajada de 1 línea arriba a la izquierda y tarjeta debajo con ancho controlado `max-w-3xl` / `780px–840px`, permitiendo `max-w-5xl` solo en bloques reales de 2 columnas densas como `Biblioteca ↔ Asignados`). Prohibido estirar inputs cortos o filas `justify-between` a ancho libre. Todo campo es *sized-to-content*; los selectores de `Intercom` y `Radio` deben garantizar `12–18` caracteres visibles sin truncar.
+2. **Sistema Único de Listas Laterales Izquierdas (`280px`):** Mismo ancho, superficie y bordes en toda la app, con el botón `+ Sustantivo` ubicado **inmediatamente debajo del último ítem de la lista** (nunca duplicado arriba en `ModuleHeader` ni aislado en un zócalo fijo inferior). Dos variantes sobre la misma base:
+   - **Variante A Técnica** (`Followspots`, `Elencos`): sin tiradores `⋮⋮` fijos (reordenamiento tras botón discreto `Ordenar`) y archivados colapsados al pie solo si existen.
+   - **Variante B Personas/Roles** (`Crew`, `Personajes`, `Intérpretes`): fila compacta con buscador + filtro de etiquetas arriba, avatar circular 1:1 para personas reales y cuadrado redondeado para personajes.
+3. **Unificación de Selectores (Solo 2 Patrones):**
+   - **`Select` directo sin buscador** para listas cerradas de `<= 15` opciones (`max-h-80`, mostrando todas las opciones sin scroll).
+   - **`Combobox` inline** (tipeo directo sobre el mismo campo, igual que en `Cue Sheet`) cuando hay búsqueda en directorio o creación al vuelo.
+4. **Separación Estado vs. Botón, Foco y Controles Deshabilitados:** Una etiqueta/cápsula informa el estado actual (`Consolidada`, `Abierto`, `Guardado`, `Editado`) y nunca actúa como botón mutador disfrazado; eliminar cápsulas redundantes `✓ Changes applied` / `✓ Cambios aplicados` cuando el bloque está limpio. Todo botón tiene estética de botón y verbo positivo/descriptivo (`Proteger asignaciones`, `Desbloquear para editar`, `Aplicar cambios`). Prohibido dejar controles deshabilitados solo con cursor bloqueado: deben informar mediante tooltip/micro-ayuda **por qué** están inactivos y **qué acción los habilita**. Prohibido el `outline` nativo crudo en tabs/botones (`focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0A84FF]/60`).
+5. **Modelo Único de Privacidad en 3 Niveles:**
+   - **Nivel 1 — Público del Guion:** nombres, apodos, roles, equipo creativo (se imprime y exporta).
+   - **Nivel 2 — Contacto Laboral y Sala:** teléfonos/emails laborales, internos, camarines, accesos de sala (local, excluido de `.spotcue`/CSV públicos, incluible en Imprimir con `Incluir contactos laborales`).
+   - **Nivel 3 — Privado del Caller:** contacto personal de urgencia, cumpleaños, buena onda y notas profesionales del operador (100% local, jamás se imprime ni exporta).
+6. **Vocabulario Consistente:** El módulo de salida se llama **`Imprimir`** (ES) / **`Print`** (EN) en `TopBar`, `Sidebar` y encabezado del módulo. El campo de sala se llama **`Venue`** en EN y ES (sin `/ Theater / Ship`). Cero paréntesis artificiales `(UI)`, `(PRINT & COVERS)`, `(Stage 1)` y cero abreviaturas truncadas como `Indiv.`.
+
+---
+
 ## 2. Sistema de Diseño Global y Convenciones Aprobadas
 
 ### Shell de la Aplicación
