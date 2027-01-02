@@ -1312,6 +1312,7 @@ export const en = {
     udSpotDefaultsDesc: 'Initial cue values, optical switch placement and numeric keyboard shortcuts.',
     udFramesTitle: 'Base color frames',
     udFramesDesc: 'Default boomerang loaded on every new followspot (and when resetting frames).',
+    udBasePaletteColumn: 'Base Palette ({{count}})',
     udAddGelPlaceholder: 'Select filter from LEE / Rosco library...',
     udAddGelBtn: 'Filter',
     udDictionariesTitle: 'Base dictionaries',

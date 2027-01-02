@@ -1312,6 +1312,7 @@ export const es = {
     udSpotDefaultsDesc: 'Valores iniciales al crear acciones, ubicación de switches ópticos y atajos numéricos.',
     udFramesTitle: 'Color frames base',
     udFramesDesc: 'Boomerang cargado por defecto en cada nuevo seguidor (y al restaurar frames).',
+    udBasePaletteColumn: 'Paleta base ({{count}})',
     udAddGelPlaceholder: 'Elegir filtro de la librería LEE / Rosco...',
     udAddGelBtn: 'Filtro',
     udDictionariesTitle: 'Diccionarios base',
